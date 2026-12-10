@@ -276,6 +276,39 @@ ok('opsgdiag records sign', u.includes('S.calls.push(rec)')
 ok('opsgdiag diag', u.includes("'__solsticeOpsg'") && u.includes('version: () => S.signerVersion'));
 ok('sexploits docs', fs.existsSync(path.join(ROOT, 'solstice-docs', '1.0.0-接口漏洞挖掘-v88798.md')));
 
+/* 三套移植 UI（Samsara 默认 / Moon / Krs）作为 ClickGui style */
+ok('three ui skins present',
+  u.includes("window.__SXSEG='modules/Visual/SkinSamsara.js'")
+  && u.includes("window.__SXSEG='modules/Visual/SkinMoon.js'")
+  && u.includes("window.__SXSEG='modules/Visual/SkinKrs.js'"));
+ok('clickgui style has four skins',
+  u.includes('vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]')
+  && u.includes('v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]'));
+ok('astolfo ui skin present', u.includes("window.__SXSEG='modules/Visual/SkinAstolfo.js'")
+  && u.includes('drawAstolfoClickGui') && u.includes('AST_COLORS') && u.includes('__solsticeAst'));
+ok('clickgui dispatches astolfo', u.includes("stName==='Astolfo'&&typeof drawAstolfoClickGui==='function'"));
+ok('fatality search wired', u.includes("(typeof window.__solFilter === 'function') ? window.__solFilter(rawMods) : rawMods"));
+ok('fatality side index + smooth locate', u.includes('ftCardTargetY') && u.includes('FT_STATE.sideActive')
+  && u.includes('FT_STATE.sideScroll'));
+ok('fatality window move + persist', u.includes("localStorage.getItem('solstice-ft-layout')")
+  && u.includes("localStorage.setItem('solstice-ft-layout'") && u.includes('FT_STATE.winDrag'));
+ok('fatality toast + exponential motion', u.includes('ftToast(') && u.includes('Math.exp(-Math.max(0, Math.min(0.1, dt))'));
+ok('clickgui dispatches three skins',
+  u.includes("stName==='Samsara'&&typeof drawSamsaraClickGui==='function'")
+  && u.includes("stName==='Moon'&&typeof drawMoonClickGui==='function'")
+  && u.includes("stName==='Krs'&&typeof drawKrsClickGui==='function'"));
+ok('samsara opai palette dual', u.includes('SAMSARA_PAL') && u.includes("'Light Pink'") && u.includes('Lavender:'));
+ok('samsara island bus', u.includes('window.__solSamsaraIsland = {') && u.includes('toggle(label, on)'));
+ok('samsara hud support', u.includes('samDrawHud') && u.includes('hudMod = getMod(\'Hud\')') && u.includes('act.sort'));
+ok('samsara mobile touch', u.includes('__solSamHudScale') && u.includes('__solSamTargetReset')
+  && u.includes('samHit(gmx, gmy, col.x, col.y, SAM.COL_W, SAM.HEADER_H)'));
+ok('moon material seeds', u.includes('MOON_SEEDS') && u.includes('moonPal()') && u.includes('__solMoonScrollBy'));
+ok('krs nanovg palette', u.includes('krsPal()') && u.includes('[26,30,36]') && u.includes('__solKrsScrollBy'));
+ok('touch dispatch four skins', u.includes('style === 3') && u.includes('style === 4')
+  && u.includes('style === 5') && u.includes('style === 6'));
+ok('pinch hud scale wired', u.includes('__solSamHudScale') && u.includes('Math.hypot(a.clientX - b.clientX'));
+ok('ui skins docs', fs.existsSync(path.join(ROOT, 'solstice-docs', '1.0.0-三套UI接入-Samsara默认.md')));
+
 ok('nospread step', u.includes("['nospread', stepNoSpread]") && u.includes('cheatOf(g)'));
 ok('hud self-heal present', u.includes('ensureHudCanvas') && u.includes('stubCtx'));
 ok('mobile shell present', u.includes("BAR_ID = 'solstice-mobile-shell'") && u.includes('__solsticeMobileShell'));

@@ -789,6 +789,29 @@ function drawClickGui(dt){
       try{ drawVesperClickGui(a,dt||0.016); }catch(_ve){ try{ window.__vsErr=String((_ve&&_ve.stack)||_ve); }catch(__){} }
       return;
     }
+    // 三套新移植 UI（Samsara / Moon / Krs）：各自独立绘制整块面板，同样必须早退，
+    // 否则会和下面 Modern 那套分类卡片叠在同一张画布、两套交互抢同一次点击。
+    if(stName==='Samsara'&&typeof drawSamsaraClickGui==='function'){
+      if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_sd){} }
+      try{ drawSamsaraClickGui(a,dt||0.016); }catch(_se){ try{ window.__samsaraErr=String((_se&&_se.stack)||_se); }catch(__){} }
+      return;
+    }
+    if(stName==='Moon'&&typeof drawMoonClickGui==='function'){
+      if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_md){} }
+      try{ drawMoonClickGui(a,dt||0.016); }catch(_me){ try{ window.__moonErr=String((_me&&_me.stack)||_me); }catch(__){} }
+      return;
+    }
+    if(stName==='Krs'&&typeof drawKrsClickGui==='function'){
+      if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_kd){} }
+      try{ drawKrsClickGui(a,dt||0.016); }catch(_ke){ try{ window.__krsErr=String((_ke&&_ke.stack)||_ke); }catch(__){} }
+      return;
+    }
+    // Astolfo：彩色分类列 + 左键拖列 / 右键展开，独立绘制后早退
+    if(stName==='Astolfo'&&typeof drawAstolfoClickGui==='function'){
+      if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_ad){} }
+      try{ drawAstolfoClickGui(a,dt||0.016); }catch(_ae){ try{ window.__astolfoErr=String((_ae&&_ae.stack)||_ae); }catch(__){} }
+      return;
+    }
   }
   if(bgImg){
     // 整页 img 挂 backdrop blur 很贵，而且逐帧写 style 会让合成器不停重建图层，
@@ -1217,7 +1240,9 @@ register({
   nm:{l:"clickgui",ls:"click gui",n:"ClickGui",ns:"Click Gui"},
   disp:"Style",
   settings:[
-    {t:"e",n:"Style",d:"The style of the ClickGui.",v:(typeof SOLSTICE_MOBILE!=="undefined"&&SOLSTICE_MOBILE)?1:0,vals:["Modern","Fatality","Vesper"]},
+    {t:"e",n:"Style",d:"The style of the ClickGui.",v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]},
+    {t:"e",n:"Opai Color",d:"Samsara 配色（Lavender / Light Pink）。",v:0,vals:["Lavender","Light Pink"]},
+    {t:"e",n:"Moon Color",d:"Moon 配色种子（Material 3 / HCT）。",v:0,vals:["Seed1","Seed2","Seed3","Seed4","Seed5","Seed6"]},
     {t:"e",n:"Animation",d:"The animation of the ClickGui.",v:1,vals:["Zoom","Bounce"]},
     {t:"n",n:"Blur Strength",d:"The strength of the blur.",v:7.0,min:0.0,max:20.0,step:0.1},
     {t:"n",n:"Midclick Rounding",d:"The value to round to when middle-clicking a NumberSetting.",v:1.0,min:0.01,max:1.0,step:0.01},
@@ -1272,8 +1297,24 @@ const FT_STATE = {
   anim: new Map(),
   drag: null,
   lastContent: 0,
-  ready: false
+  ready: false,
+  /* BanCN-Re 参考：侧栏模块索引 + 点击平滑定位；窗口拖拽/缩放与位置记忆 */
+  sideActive: null,     // 当前高亮的模块名
+  sideScroll: 0,        // 侧栏自身的滚动
+  sideMax: 0,
+  win: { x: null, y: null, w: 744, h: 540 }, // 设计坐标下的窗口位置/尺寸（null=居中默认）
+  winDrag: null,        // {mode:'move'|'resize', mx,my, x,y,w,h}
+  toast: '', toastAt: 0
 };
+function ftToast(msg){ FT_STATE.toast = String(msg||''); FT_STATE.toastAt = (typeof performance!=='undefined'?performance.now():Date.now()); }
+
+/* 帧率无关的指数阻尼（参考 FaMotion.toward：1 - exp(-dt*speed)，不超调） */
+function ftMotion(key, target, dt, speed) {
+  const cur = FT_STATE.anim.has(key) ? FT_STATE.anim.get(key) : target;
+  const n = cur + (target - cur) * (1 - Math.exp(-Math.max(0, Math.min(0.1, dt)) * (speed || 14)));
+  FT_STATE.anim.set(key, Math.abs(target - n) < 0.001 ? target : n);
+  return FT_STATE.anim.get(key);
+}
 
 /* 触屏（Via / 安卓）：不缩放整块面板，改用「大控件 + 单列瀑布流 + 窄侧栏」重排，
    744x540 若是直接缩到手机宽度，字号只剩 5px，点都点不到。 */
@@ -1384,6 +1425,22 @@ function ftCardHeight(mod) {
   return FTL.TITLE_H + ftRows(mod).length * FTL.ROW_H + FTL.GROUP_BOTTOM;
 }
 
+/* 侧栏模块索引：点击某模块 → 算出它在瀑布流里的 y，平滑滚过去。
+   与 drawContent 用同一套列分配算法（最短列优先），保证定位落点准确。 */
+function ftCardTargetY(mods, targetName, contentW, cols, colW) {
+  if (!mods || !mods.length) return 0;
+  const heights = new Array(cols).fill(0);
+  for (const mod of mods) {
+    let col = 0;
+    for (let i = 1; i < cols; i += 1) {
+      if (heights[i] < heights[col] - 0.5) col = i;
+    }
+    if (mod.name === targetName) return heights[col];
+    heights[col] += ftCardHeight(mod) + FTL.GROUP_GAP;
+  }
+  return 0;
+}
+
 /* ── 绘制 ──────────────────────────────────────────────────────────────── */
 
 function drawFatalityClickGui(a, dt) {
@@ -1416,10 +1473,32 @@ function drawFatalityClickGui(a, dt) {
     s = Math.max(0.35, Math.min((W * 0.90) / FTL.W, (H * 0.82) / FTL.H, 1.5));
     winW = FTL.W * s;
     winH = FTL.H * s;
+    /* 参考项目：窗口位置记忆。松手时存 localStorage，重开还原；尺寸仍按屏幕自适应。 */
+    try {
+      if (!FT_STATE.win._loaded) {
+        const saved = JSON.parse(localStorage.getItem('solstice-ft-layout') || 'null');
+        if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+          FT_STATE.win.x = saved.x;
+          FT_STATE.win.y = saved.y;
+        }
+        FT_STATE.win._loaded = true;
+      }
+    } catch (_) {}
   }
 
-  const ox = Math.round((W - winW) / 2);
-  const oy = Math.round((H - winH) / 2);
+  /* 默认居中；若拖动/还原过则用设计坐标位置（乘 s 换回屏幕像素） */
+  let ox, oy;
+  if (!FT_MOBILE && FT_STATE.win.x != null && FT_STATE.win.y != null) {
+    ox = Math.round(FT_STATE.win.x * s);
+    oy = Math.round(FT_STATE.win.y * s);
+  } else {
+    ox = Math.round((W - winW) / 2);
+    oy = Math.round((H - winH) / 2);
+    if (!FT_MOBILE) { FT_STATE.win.x = ox / s; FT_STATE.win.y = oy / s; }
+  }
+  /* 保证窗口不会被拖出屏幕：标题栏至少留 80px 可见 */
+  ox = clamp(ox, -(winW - 80), W - 80);
+  oy = clamp(oy, 0, Math.max(0, H - FTL.HEADER * s - 4));
   const alpha = a * blend;
 
   if (alpha <= 0.005) {
@@ -1435,6 +1514,28 @@ function drawFatalityClickGui(a, dt) {
 
   if (!S.down[0]) {
     FT_STATE.drag = null;
+    /* 窗口拖动结束：把设计坐标位置持久化（参考项目 saveLayout） */
+    if (FT_STATE.winDrag && !FT_MOBILE) {
+      try { localStorage.setItem('solstice-ft-layout', JSON.stringify({ x: FT_STATE.win.x, y: FT_STATE.win.y, cat: FT_STATE.cat })); } catch (_) {}
+    }
+    FT_STATE.winDrag = null;
+  }
+
+  /* 标题栏拖动移动窗口：gmy 落在 header 内、且不在最右侧 config 文字上 */
+  if (!FT_MOBILE) {
+    const inHeader = gmx >= 0 && gmx <= FTL.W && gmy >= 0 && gmy <= FTL.HEADER;
+    if (S.clicked[0] && inHeader) {
+      FT_STATE.winDrag = { mx: S.mx, my: S.my, x: FT_STATE.win.x, y: FT_STATE.win.y };
+    }
+    if (FT_STATE.winDrag && S.down[0]) {
+      FT_STATE.win.x = FT_STATE.winDrag.x + (S.mx - FT_STATE.winDrag.mx) / s;
+      FT_STATE.win.y = FT_STATE.winDrag.y + (S.my - FT_STATE.winDrag.my) / s;
+      /* clamp 同绘制：标题栏留 80px */
+      const maxX = (W - 80) / s, minX = -(winW - 80) / s;
+      const maxY = (H - FTL.HEADER * s - 4) / s;
+      FT_STATE.win.x = clamp(FT_STATE.win.x, minX, maxX);
+      FT_STATE.win.y = clamp(FT_STATE.win.y, 0, maxY);
+    }
   }
 
   ctx.save();
@@ -1522,7 +1623,10 @@ function drawFatalityClickGui(a, dt) {
   const contentTop = sideY + FTL.PAD;
   const contentH = sideH - FTL.PAD * 2;
 
-  const mods = BY_CAT[FT_STATE.cat] || [];
+  /* 全局搜索（Ctrl+F / 右上角搜索栏）：与其余 style 共用同一套 __solFilter，
+     让 BanCN-Re 参考项目里的「按名称与配置实时过滤」在 Fatality 里也生效。 */
+  const rawMods = BY_CAT[FT_STATE.cat] || [];
+  const mods = (typeof window.__solFilter === 'function') ? window.__solFilter(rawMods) : rawMods;
   const cols = Math.max(1, Math.floor((contentW + FTL.COL_GAP) / (FTL.MIN_COL + FTL.COL_GAP)));
   const colW = (contentW - (cols - 1) * FTL.COL_GAP) / cols;
   const colHeights = new Array(cols).fill(0);
@@ -1544,6 +1648,49 @@ function drawFatalityClickGui(a, dt) {
 
   const totalH = Math.max(...colHeights, contentH);
   const maxScroll = Math.max(0, totalH - contentH);
+
+  /* ── 侧栏模块索引（BanCN-Re 参考：当前分类模块实时列出 + 点击平滑定位）──
+     位置在分类 tabs 下方、底部统计上方；x 在侧栏内，不与内容卡片重叠。 */
+  if (FT_STATE.cat < CATS.length && mods.length) {
+    const idxTop = sideY + ftTabGap() + (CATS.length + 1) * tabStep + 8;
+    const idxBottom = Y + FTL.H - FTL.FOOTER - 54;
+    const idxAvail = Math.max(0, idxBottom - idxTop);
+    const idxRow = FT_MOBILE ? 30 : 14;
+    const visibleN = Math.max(0, Math.floor(idxAvail / idxRow));
+    FT_STATE.sideMax = Math.max(0, mods.length - visibleN);
+    if (S.wheel !== 0 && hits(2, idxTop, FTL.SIDEBAR - 4, idxAvail)) {
+      FT_STATE.sideScroll = clamp(FT_STATE.sideScroll + S.wheel, 0, FT_STATE.sideMax);
+      S.wheel = 0;
+    }
+    FT_STATE.sideScroll = clamp(FT_STATE.sideScroll, 0, FT_STATE.sideMax);
+    try {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(2, idxTop - 2, FTL.SIDEBAR - 4, idxAvail + 4);
+      ctx.clip();
+      let iy = idxTop;
+      setFont(FT_MOBILE ? 11 : 9, false);
+      for (let i = FT_STATE.sideScroll | 0; i < Math.min(mods.length, (FT_STATE.sideScroll | 0) + visibleN + 1); i += 1) {
+        const m = mods[i];
+        const active = FT_STATE.sideActive === m.name;
+        if (active) {
+          fillRR(4, iy - 1, FTL.SIDEBAR - 8, idxRow - 1, 2, FTC.tabActive, 1, 0);
+          fillRR(4, iy + (idxRow - 1) * 0.22, 2, (idxRow - 1) * 0.56, 1, FTC.accent, 1, 0);
+        }
+        const c = active ? FTC.sideTextActive
+          : (m.on ? FTC.sideTextEnabled : FTC.sideText);
+        text(FT_MOBILE ? 12 : 11, iy + (idxRow - 10) / 2, ftFit(modName ? modName(m) : m.name, FT_MOBILE ? 11 : 9, false, FTL.SIDEBAR - 16), c, 1, false, false, FT_MOBILE ? 11 : 9);
+        if (S.clicked[0] && hits(2, iy - 1, FTL.SIDEBAR - 4, idxRow)) {
+          FT_STATE.sideActive = m.name;
+          const targetY = ftCardTargetY(mods, m.name, contentW, cols, colW);
+          FT_STATE.scroll = clamp(targetY, 0, maxScroll);
+          ftToast(modName ? modName(m) : m.name);
+        }
+        iy += idxRow;
+      }
+      ctx.restore();
+    } catch (_) {}
+  }
 
   if (typeof S.__ftScroll === 'number' && S.__ftScroll !== 0) {
     FT_STATE.scroll += S.__ftScroll;
@@ -1617,10 +1764,28 @@ function drawFatalityClickGui(a, dt) {
   fillRR(X, footY, FTL.W, 1, 0, FTC.divider, 1, 0);
 
   setFont(9, false);
-  const footTip = FT_MOBILE ? '拖动滚动  ·  长按 = 右键  ·  点标题开关' : 'INSERT toggle  ·  RMB bind  ·  wheel scroll';
+  const footTip = FT_MOBILE ? '拖动滚动  ·  长按 = 右键  ·  点标题开关' : 'INSERT toggle  ·  drag header to move  ·  wheel scroll';
   text(FTL.PAD + 2, footY + (FTL.FOOTER - 9) / 2 - 0.5, footTip, FTC.muted, 0.9, false, false, 9);
   const footRight = FT_STATE.cat >= CATS.length ? ('Config · ' + cfgList().length) : (CATS[FT_STATE.cat] + ' · ' + mods.length);
   text(FTL.W - FTL.PAD - tw(footRight, 9, false), footY + (FTL.FOOTER - 9) / 2 - 0.5, footRight, FTC.sideText, 0.9, false, false, 9);
+
+  /* 参考项目的 Config Save Toast：点侧栏索引 / 保存配置时短暂浮出 */
+  if (FT_STATE.toast) {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const age = now - FT_STATE.toastAt;
+    if (age < 2200) {
+      const ta = ftMotion('__toast', 1, dt, 10) * clamp((2200 - age) / 300, 0, 1);
+      setFont(10, false);
+      const tw2 = tw(FT_STATE.toast, 10, false);
+      const tx = (FTL.W - tw2) / 2, ty = footY - 26;
+      fillRR(tx - 12, ty - 5, tw2 + 24, 22, 3, [12, 12, 12], 0.96 * ta, 0);
+      fillRR(tx - 12, ty - 5, tw2 + 24, 1, 0, FTC.accent, ta, 0);
+      text(tx, ty, ftFit(FT_STATE.toast, 10, false, tw2), FTC.label, ta, false, false, 10);
+    } else {
+      FT_STATE.toast = '';
+      FT_STATE.anim.set('__toast', 0);
+    }
+  }
 
   /* ── 颜色选择器沿用 Sol 的 ── */
   if (typeof drawPicker === 'function') {

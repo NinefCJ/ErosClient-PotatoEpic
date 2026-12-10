@@ -686,6 +686,80 @@ eq('opsg hook installed', hookSigner(), true);
 eq('opsg hook idempotent', hookSigner(), false);
 eq('opsg version captured', opsgState.signerVersion, '1.2.3');
 
+/* ── 三套移植 UI 的纯逻辑行为测试 ───────────────────────────────────────── */
+// Samsara 色板：双配色都存在，argb 拆分正确（0xAARRGGBB → [r,g,b]）
+const samSa = grab('modules/Visual/SkinSamsara.js', '_sa');
+const sa = new Function(samSa + '; return _sa;')();
+eq('samsara argb split', sa(0xFFA8B0E7), { c: [168, 176, 231], a: 1 });
+eq('samsara argb half alpha', sa(0x80112233).a, 128 / 255);
+
+// 弹簧/指数动画：向目标收敛，dt 越大越接近
+const samAnimSrc = grab('modules/Visual/SkinSamsara.js', 'samAnim');
+const samAnim = new Function(samAnimSrc + '; return samAnim;')();
+const a1 = samAnim(0, 10, 0.016, 30);
+const a2 = samAnim(0, 10, 0.05, 30);
+eq('samsara anim moves toward target', a1 > 0 && a1 < 10, true);
+eq('samsara anim larger dt closer', a2 > a1, true);
+
+// 三个风格的设置值格式化：bool/number/enum/color 都正确
+const samValSrc = grab('modules/Visual/SkinSamsara.js', 'samVal');
+const samVal = new Function(samValSrc + '; return samVal;')();
+eq('samsara val bool', samVal({ t: 'b', v: 1 }), 'true');
+eq('samsara val number step', samVal({ t: 'n', v: 3.14, step: 0.01 }), '3.14');
+eq('samsara val enum', samVal({ t: 'e', v: 1, vals: ['Lavender', 'Light Pink'] }), 'Light Pink');
+eq('samsara val color', samVal({ t: 'c', v: [255, 0, 0] }), '#ff0000');
+
+const mValSrc = grab('modules/Visual/SkinMoon.js', 'mVal');
+const mVal = new Function(mValSrc + '; return mVal;')();
+eq('moon val bool', mVal({ t: 'b', v: 0 }), 'false');
+eq('moon val number', mVal({ t: 'n', v: 2.5 }), '2.5');
+
+const kValSrc = grab('modules/Visual/SkinKrs.js', 'kVal');
+const kVal = new Function(kValSrc + '; return kVal;')();
+eq('krs val enum', kVal({ t: 'e', v: 2, vals: ['a', 'b', 'c'] }), 'c');
+eq('krs val color', kVal({ t: 'c', v: [26, 30, 36] }), '#1a1e24');
+
+// 命中判定：三点（内/边/外）
+const samHitSrc = grab('modules/Visual/SkinSamsara.js', 'samHit');
+const samHit = new Function(samHitSrc + '; return samHit;')();
+eq('samsara hit inside', samHit(5, 5, 0, 0, 10, 10), true);
+eq('samsara hit outside', samHit(11, 5, 0, 0, 10, 10), false);
+
+// Moon/Krs 色板取自各自源码常量
+const moonSrc = fs.readFileSync(path.join(SRC, 'modules/Visual/SkinMoon.js'), 'utf8');
+eq('moon material seeds present', /Seed1:\[103,80,164\]/.test(moonSrc) && /Seed2:\[33,150,180\]/.test(moonSrc), true);
+const krsSrc = fs.readFileSync(path.join(SRC, 'modules/Visual/SkinKrs.js'), 'utf8');
+eq('krs nanovg accent', /acc:\[26,30,36\]/.test(krsSrc) && /pTop:\[255,255,255\]/.test(krsSrc), true);
+
+/* ── Fatality 增强：指数阻尼收敛 + 瀑布流侧栏定位算法 ── */
+try {
+  // ftMotion：帧率无关指数阻尼，单调逼近且不超调
+  const ftState = { anim: new Map() };
+  const ftMotionSrc = grab('mods/visual.js', 'ftMotion');
+  const ftMotion = new Function('FT_STATE', 'clamp', 'Math', ftMotionSrc + '\nreturn ftMotion;')(ftState, (v,a,b)=>Math.max(a,Math.min(b,v)), Math);
+  let mv = 0;
+  for (let i = 0; i < 40; i++) mv = ftMotion('k', 100, 0.016, 14);
+  eq('fatality motion converges', Math.abs(mv - 100) < 0.5, true);
+  eq('fatality motion never overshoots', mv <= 100, true);
+  // ftCardTargetY：最短列优先，第二列卡片 y 落在第一列卡片高度之后
+  const FTLmock = { TITLE_H: 15, ROW_H: 25.5, GROUP_BOTTOM: 10, GROUP_GAP: 16 };
+  const ftCardHeightSrc = grab('mods/visual.js', 'ftCardHeight');
+  const ftRowsSrc = grab('mods/visual.js', 'ftRows');
+  const ftTargetSrc = grab('mods/visual.js', 'ftCardTargetY');
+  const fn = new Function('FTL', 'MODS', 'clamp', 'SOLSTICE_MOBILE',
+    ftRowsSrc + '\n' + ftCardHeightSrc + '\n' + ftTargetSrc +
+    '\nreturn { ftCardHeight, ftCardTargetY };')(FTLmock, [], (v,a,b)=>Math.max(a,Math.min(b,v)), false);
+  const fm = [{ name:'A', settings:[] }, { name:'B', settings:[] }, { name:'C', settings:[] }];
+  const cardH = fn.ftCardHeight({ settings: [] }); // 15 + 0 + 10 = 25
+  const yB = fn.ftCardTargetY(fm, 'B', 500, 2, 240); // cols=2：A→col0, B→col1(y=0), C→col0
+  eq('fatality side locate first-column y0', fn.ftCardTargetY(fm, 'A', 500, 2, 240), 0);
+  eq('fatality side locate second-column y0', yB, 0);
+  const yC = fn.ftCardTargetY(fm, 'C', 500, 2, 240); // C 落到 col0，y=cardH+gap
+  eq('fatality side locate falls to shortest column', yC, cardH + 16);
+} catch (e) {
+  eq('fatality enhancement behaviour', false, e && e.message);
+}
+
 fakeSigner.sign('/api/account/me', 'deadbeef').then((sig) => {
   eq('opsg passthrough signature', sig, 'SIG:/api/account/me:deadbeef');
   eq('opsg records one call', opsgState.calls.length, 1);

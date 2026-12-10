@@ -72,7 +72,21 @@
 
 ### 视觉与 UI
 
-灵动岛（轮廓 clip、弹簧动画、FPS Sparkline、Quick Actions）、ClickGui 三套换肤、HUD、
+**ClickGui 七套风格**（`Style` 设置切换）：
+
+| 索引 | 风格 | 说明 |
+| --- | --- | --- |
+| 0–2 | Modern / **Fatality** / Vesper | 原有三套；Fatality 对照 `BanCN-Re/FatalityClickGui` 完善：全局搜索、侧栏模块索引+平滑定位、标题栏拖动+位置记忆、toast、指数阻尼动画 |
+| **3（默认）** | **Samsara** | 移植自 SamsaraUI Opai 界面：五列、Lavender/Light Pink 双色板、弹簧动画、灵动岛通知；**特别维护**，含移动端触摸（拖列/长按展开/双指缩放/双击复位）与 HUD（ArrayList 滑入 + TargetHUD） |
+| 4 | Moon | 移植自 MoonUI：Material 3 / HCT 白底、6 组配色种子 |
+| 5 | Krs | 移植自 KrsUI：NanoVG 浅色卡片、7 分类 |
+| 6 | Astolfo | 移植自 `perzeroo/Astolfo-Like-Clickgui`：彩色分类列、左键拖列/右键展开、模块彩色高亮、布尔/模式/数值三种设置行 |
+
+Samsara/Moon/Krs 支持 `Opai Color` / `Moon Color` 配色切换，手机端页签分类 + 长按展开设置。
+移植规格与来源见 [`solstice-docs/1.0.0-三套UI接入-Samsara默认.md`](solstice-docs/1.0.0-三套UI接入-Samsara默认.md)
+与 [`solstice-docs/1.0.0-Astolfo接入与Fatality完善.md`](solstice-docs/1.0.0-Astolfo接入与Fatality完善.md)。
+
+灵动岛（轮廓 clip、弹簧动画、FPS Sparkline、Quick Actions）、HUD、
 水印、音乐播放器、Offscreen、RangeRing、HitRate 等。
 
 ### 方块模式（生存/创造才有意义）
@@ -108,6 +122,7 @@
 node unified-tools/build-unified.js     # 产出 solstice-1.0.0/
 node unified-tools/verify-unified.js    # 全产物断言
 node unified-tools/smoke-unified.js     # 运行时冒烟
+node unified-tools/smoke-skins.js       # 四套移植 ClickGui 绘制冒烟（mock ctx 真实跑一帧）
 node unified-tools/audit-dups.js        # 重名/同 id 审计
 node unified-tools/pack-all-plugins.js  # 打根目录 All-Plugins 包
 ```
@@ -163,6 +178,7 @@ SOLSTICE_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 | `window.__solsticeModApi` | PotatoMod 官方 api（world/entities/命令/按键） |
 | `window.__solsticeOpsg.report()` / `.version()` | opsg 签名调用记录 |
 | `window.__solsticeFX.stats()` / `window.__solsticeACF.report()` | 战斗统计 / 反作弊自检 |
+| `window.__solsticeAst.report()` | Astolfo ClickGui 列状态与诊断 |
 
 ---
 
@@ -189,6 +205,8 @@ SOLSTICE_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 | [游戏接口地图](solstice-docs/游戏接口地图.md) | 全局对象与调用链地图 |
 | [1.0.0-反作弊对抗与静默Aura](solstice-docs/1.0.0-反作弊对抗与静默Aura.md) | v88798 anticheat 全向量、Silent Aim 原理 |
 | [1.0.0-接口漏洞挖掘-v88798](solstice-docs/1.0.0-接口漏洞挖掘-v88798.md) | 账号/房间/官方 Mod 入口挖掘报告 |
+| [1.0.0-三套UI接入-Samsara默认](solstice-docs/1.0.0-三套UI接入-Samsara默认.md) | Samsara / Moon / Krs 移植规格，Samsara 特别维护 |
+| [1.0.0-Astolfo接入与Fatality完善](solstice-docs/1.0.0-Astolfo接入与Fatality完善.md) | Astolfo 彩色列移植；Fatality 对照参考工程补齐搜索/索引/拖动/toast |
 
 ---
 

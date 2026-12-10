@@ -29,6 +29,11 @@
   WS 实例 Proxy 构造陷阱、host/guest P2P 帧代理。
 - **灵动岛**：轮廓 clip 根治越界、临界阻尼弹簧动画、FPS Sparkline、Quick Actions、
   透明态热区回收；油猴版桥接改为当前窗自发自收 + 心跳重发。
+- **ClickGui 交互基线推广**：把右键展开/收起模块设置从 Astolfo/Fatality/Vesper
+  推广到 Samsara/Moon/Krs（桌面右键 = 移动端长按，右键枚举设置反向切一档）。
+  四套移植 UI 字号同步放大 ~1.32×、移除「全局 K + 自带 fit」双重缩小，
+  修复 Moon 标题与首行重叠；浏览器实测右键展开 4/4 通过。
+  详见 `solstice-docs/1.0.0-ClickGui交互与尺寸修复.md`。
 
 ### 修复
 

@@ -121,13 +121,26 @@ function __dragBusy() {
   if (typeof window.__solVsDragBusy === 'function') {
     try { if (window.__solVsDragBusy()) return true; } catch (_) { }
   }
+  // 四套移植 UI 的滑条/取色器/列拖动：调值或拖列时不能抢滚动
+  ['__solSamDragBusy','__solMoonDragBusy','__solKrsDragBusy','__solAstDragBusy'].forEach(function (k) {
+    if (typeof window[k] === 'function') { try { if (window[k]()) S.__skinDragBusy = true; } catch (_) {} }
+  });
+  if (S.__skinDragBusy) { S.__skinDragBusy = false; return true; }
   return false;
 }
 function __scrollDispatch(dy, s) {
   /* 1.9.18：Config 面板开着时滚动先给它，别让分类卡片跟着滚 */
   if (typeof window.__solCfgScrollBy === 'function' && window.__solCfgScrollBy(-dy / (s || 1))) return;
   const style = __cgStyleIdx();
-  if (style === 2) {
+  if (style === 3) {
+    if (typeof window.__solSamScrollBy === 'function') { window.__solSamScrollBy(dy / s); return; }
+  } else if (style === 4) {
+    if (typeof window.__solMoonScrollBy === 'function') { window.__solMoonScrollBy(dy / s); return; }
+  } else if (style === 5) {
+    if (typeof window.__solKrsScrollBy === 'function') { window.__solKrsScrollBy(dy / s); return; }
+  } else if (style === 6) {
+    if (typeof window.__solAstScrollBy === 'function') { window.__solAstScrollBy(dy / s); return; }
+  } else if (style === 2) {
     if (typeof window.__solVsScrollBy === 'function') { window.__solVsScrollBy(-dy / s); return; }
   } else if (style === 1) {
     const g = __ftGeom();
@@ -174,11 +187,28 @@ canvas.addEventListener('touchstart', e => {
   if (!uiShouldShow()) return;
   const t = e.touches && e.touches[0];
   if (!t) return;
+  // Samsara TargetHUD 双击复位：面板关闭时独立记点，不依赖 __tap（关闭态不建 __tap）
+  if (!S.open && e.touches.length === 1) {
+    const now = Date.now();
+    if (S.__lastTapAt && now - S.__lastTapAt < 300 &&
+        Math.abs(t.clientX - (S.__lastTapX || 0)) < 30 &&
+        Math.abs(t.clientY - (S.__lastTapY || 0)) < 30) {
+      try { if (typeof window.__solSamTargetReset === 'function') window.__solSamTargetReset(); } catch (_) {}
+      S.__lastTapAt = 0;
+    } else {
+      S.__lastTapAt = now; S.__lastTapX = t.clientX; S.__lastTapY = t.clientY;
+    }
+  }
   // 第二根手指：直接判定为「这一下不是点击」，避免双指时误开模块
   if (e.touches && e.touches.length > 1) {
     __stopLong();
     __tclk[0] = false; __tclk[1] = false; __tclk[2] = false;
     S.down[0] = false;
+    // Samsara HUD 双指缩放：记录初始指距，touchmove 里按比值缩放 TargetHUD
+    if (e.touches.length >= 2 && !S.open) {
+      const a = e.touches[0], b = e.touches[1];
+      S.__pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1 };
+    }
     if (!__tap) {
       __tap = { x: t.clientX, y: t.clientY, lastY: t.clientY, moved: true, lock: true, style: __cgStyleIdx(), sol: null };
     } else {
@@ -205,6 +235,18 @@ canvas.addEventListener('touchstart', e => {
 }, { passive: false });
 
 window.addEventListener('touchmove', e => {
+  // Samsara TargetHUD 双指缩放（面板关闭时，避免与 ClickGUI 滚动冲突）
+  if (S.__pinch && e.touches && e.touches.length >= 2) {
+    const a = e.touches[0], b = e.touches[1];
+    const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+    const mul = d / S.__pinch.d;
+    if (Math.abs(mul - 1) > 0.02) {
+      try { if (typeof window.__solSamHudScale === 'function') window.__solSamHudScale(mul); } catch (_) {}
+      S.__pinch.d = d;
+    }
+    e.preventDefault();
+    return;
+  }
   if (!__tap) return;
   const t = e.touches && e.touches[0];
   if (!t) return;
@@ -237,6 +279,7 @@ function __tapEnd() {
   const tap = __tap;
   __stopLong();
   __tap = null;
+  S.__pinch = null;
   S.down[0] = false;
   S.pickerDrag = null;
   if (!S.down[2]) S.dragSetting = null;
