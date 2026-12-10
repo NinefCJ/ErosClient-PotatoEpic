@@ -2317,7 +2317,14 @@ function drawVesperClickGui(a, dt) {
       if (cy > viewTop + viewH || cy + VSP.CARD_H < viewTop) continue;
       if (vsHit(gmx, gmy, cx, cy, cw, VSP.CARD_H)) {
         rowIdx = i;
-        if (gmx > cx + cw - 30) chevHit = i; else cardHit = i;
+        /* 开关占 [cx+cw-13-CHIP, cx+cw-13]，chevron 单独放在其左侧 15px 处。
+           旧代码用 gmx>cx+cw-30 判 chevron，热区正好压在开关右半边，
+           导致「点开关打开设置、设置箭头和开关叠在一起」。 */
+        const swX = cx + cw - 13 - VSP.CHIP;
+        const chX = swX - 15;
+        if (gmx >= swX) cardHit = i;                                   // 开关：切模块
+        else if (gmx >= chX - 8 && gmx <= chX + 8) chevHit = i;         // 箭头：开设置
+        else cardHit = i;                                              // 卡片其余：切模块
         break;
       }
     }
@@ -2490,7 +2497,8 @@ function drawVesperClickGui(a, dt) {
     // 描述（高度够才画）
     const desc = String(m.desc || '');
     if (desc) {
-      const maxW = cw - 13 - 44 - 30;
+      /* 描述需在 chevron 热区左边缘（cx+cw-13-CHIP-15-8）之前收尾 */
+      const maxW = cw - 13 - VSP.CHIP - 15 - 8 - 6;
       let d = desc;
       vsFont(10, false);
       if (ctx.measureText(d).width > maxW) {
@@ -2508,7 +2516,7 @@ function drawVesperClickGui(a, dt) {
     ctx.save();
     ctx.strokeStyle = rgb(VSC.text, clamp(chA, 0, 1));
     ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const chx = cx + cw - 30 + (openDrawer ? 2 : 0), chy = cy + VSP.CARD_H / 2;
+    const chx = cx + cw - 13 - VSP.CHIP - 15 + (openDrawer ? 2 : 0), chy = cy + VSP.CARD_H / 2;
     ctx.beginPath();
     if (openDrawer) { ctx.moveTo(chx + 4, chy - 2.5); ctx.lineTo(chx + 1.5, chy); ctx.lineTo(chx + 4, chy + 2.5); }
     else { ctx.moveTo(chx, chy - 2.5); ctx.lineTo(chx + 2.5, chy); ctx.lineTo(chx, chy + 2.5); }

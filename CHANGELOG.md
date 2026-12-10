@@ -34,6 +34,11 @@
   四套移植 UI 字号同步放大 ~1.32×、移除「全局 K + 自带 fit」双重缩小，
   修复 Moon 标题与首行重叠；浏览器实测右键展开 4/4 通过。
   详见 `solstice-docs/1.0.0-ClickGui交互与尺寸修复.md`。
+- **Astolfo 模块列表接入**：修正 `BY_CAT[col.cat]`（字符串键）为数字索引 `col.ci`；
+  真实 `BY_CAT` 是 `CATS.map(...)` 数组，旧写法取空且 `astSyncCols` 每帧覆盖 `mods`，
+  导致只剩分类标题、模块全空。浏览器实测每列模块数 3/2/1/2/1。
+- **Vesper 按钮分离**：设置箭头 chevron 从模块开关上方移到开关左侧，点击热区同步分离
+  （开关 `gmx>=swX` 切模块，箭头热区开设置），新增 `verify-vesper-geom.js` 几何回归断言。
 
 ### 修复
 

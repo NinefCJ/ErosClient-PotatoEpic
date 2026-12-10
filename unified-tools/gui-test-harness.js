@@ -91,8 +91,10 @@ var S={inScale:1,mx:800,my:700,clicked:[false,false,false],down:[false,false,fal
 var CATS=['Combat','Movement','Player','Visual','Misc'];
 function mkMod(name,on){return {name:name,on:on,cat:'Combat',nm:{l:name.toLowerCase(),ls:name,n:name,ns:name},settings:[{t:'b',n:'Enabled',v:1},{t:'n',n:'Range',v:3,min:1,max:10,step:0.5},{t:'e',n:'Mode',v:0,vals:['A','B','C']},{t:'c',n:'Color',v:[255,0,0]}]};}
 var MODS=[mkMod('Aura',true),mkMod('ESP',false),mkMod('AimBot',true),mkMod('TriggerBot',false),mkMod('ClickGui',true),mkMod('Hud',true),mkMod('Arraylist',true),mkMod('DynamicIsland',true),mkMod('TargetHUD',true)];
-var BY_CAT=[MODS.slice(0,3),MODS.slice(3,5),MODS.slice(5,6),MODS.slice(6,8),MODS.slice(8,9)];
-CATS.forEach(function(k,i){BY_CAT[k]=BY_CAT[i];});
+/* BY_CAT 必须与真实 core.js 一致：CATS.map(...) 得到的数组，键是数字索引。
+   此前这里给数组额外挂了字符串键（BY_CAT['Combat']），掩盖了 Astolfo
+   误用字符串键取模块导致列表全空的真实 bug——务必保持纯数组。 */
+var BY_CAT=[MODS.slice(0,3),MODS.slice(3,5),MODS.slice(5,6),MODS.slice(6,8),MODS.slice(8,9),MODS.slice(0,2)];
 function rgb(c,a){return 'rgba('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+','+(a===undefined?1:a)+')';}
 function lerpC(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
 function lerp(a,b,t){return a+(b-a)*t;}
@@ -168,8 +170,16 @@ function testFontSize(key){
   var min=Math.min.apply(null,sizes),max=Math.max.apply(null,sizes);
   return {style:labels[key],fontMin:Math.round(min*100)/100,fontMax:Math.round(max*100)/100};
 }
+function testAstModules(){
+  // 用纯数组 BY_CAT（与真实 core.js 一致）验证 Astolfo 每列是否真的接入了模块。
+  // 修复前 astSyncCols 每帧用 BY_CAT[col.cat] 字符串键取空数组并覆盖 mods -> 全 0。
+  var sk=window.__skins.astolfo;
+  reset();drawMany('astolfo',6);
+  var ins=sk.inspect();
+  return ins.cols.map(function(c){return {cat:c.cat,mods:c.mods.length};});
+}
 function runAll(){
-  var out={viewport:W+'x'+H,rightClick:order.map(testRightClick),fontSize:order.map(testFontSize),errors:__SX_ERRS};
+  var out={viewport:W+'x'+H,astModules:testAstModules(),rightClick:order.map(testRightClick),fontSize:order.map(testFontSize),errors:__SX_ERRS};
   document.getElementById('RESULT').textContent=JSON.stringify(out,null,2);
   window.__RESULT=out;
   return out;

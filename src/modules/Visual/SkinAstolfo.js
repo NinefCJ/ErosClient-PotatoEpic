@@ -101,24 +101,36 @@ function astColHeight(col) {
   return Math.max(h + 2, AST.HEAD_H + 20);
 }
 
+/* BY_CAT 在 core.js 里是 CATS.map(...) 得到的【数组】，键是数字索引；
+   早期版本误用 BY_CAT[col.cat]（字符串键）导致取不到模块，astSyncCols
+   每帧又把 mods 清空成 []，表现就是「分类标题有、模块列表全空」。
+   这里统一用数字索引 ci，字符串键仅作为 mock/兼容兜底。 */
+function astCatMods(col) {
+  if (typeof BY_CAT !== 'undefined' && BY_CAT) {
+    const byIdx = BY_CAT[col.ci];
+    if (byIdx && byIdx.length) return byIdx;
+    const byName = BY_CAT[col.cat];
+    if (byName && byName.length) return byName;
+  }
+  return (typeof MODS !== 'undefined' && MODS) ? MODS : [];
+}
+
 function astInit() {
   const cats = (typeof CATS !== 'undefined') ? CATS : ['Combat','Movement','Player','Visual','Misc','Sandbox'];
   AST_STATE.cols = cats.map((cat, i) => ({
-    x: AST.COL_X + i * AST.COL_STEP, y: 4, cat: cat, color: astColor(cat, i),
+    x: AST.COL_X + i * AST.COL_STEP, y: 4, cat: cat, ci: i, color: astColor(cat, i),
     open: true, drag: null, offX: 0, offY: 0,
     mods: []
   }));
   for (const col of AST_STATE.cols) {
-    const raw = (typeof BY_CAT !== 'undefined' && BY_CAT[col.cat] ? BY_CAT[col.cat] : null)
-      || (typeof MODS !== 'undefined' ? MODS : []);
-    col.mods = raw.map(mod => ({ mod: mod, open: false }));
+    col.mods = astCatMods(col).map(mod => ({ mod: mod, open: false }));
   }
   AST_STATE.inited = true;
 }
 
 function astSyncCols() {
   for (const col of AST_STATE.cols) {
-    const raw = (typeof BY_CAT !== 'undefined' && BY_CAT[col.cat] ? BY_CAT[col.cat] : null) || [];
+    const raw = astCatMods(col);
     const names = raw.map(m => m.name).join('|');
     if (col._sig === names) continue;
     col._sig = names;
