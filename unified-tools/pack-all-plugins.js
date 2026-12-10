@@ -2,7 +2,7 @@
  *
  *   extensions/Solstice-v<ver>-<variant>.zip   ×4
  *   userscripts/Solstice-v<ver>[-Mobile].user.js ×2
- *   1.9.28-说明.md / 服务端权威面.md / 游戏接口地图.md / 1.9.28-接口清单.md / 1.9.28-枪战改造.md
+ *   1.0.0-说明.md / 服务端权威面.md / 游戏接口地图.md / 1.0.0-接口清单.md / 1.0.0-枪战改造.md
  *
  * 历史包（根目录那两个 105MB / 3MB 的 Solstice-All-*.zip）是所有版本堆在一起，
  * 这里不再复刻那条路径 —— 版本一多，包就没法看了。

@@ -1,0 +1,38 @@
+# 构建产物：每次构建都会重建，不进版本库
+solstice-1.0.*/
+solstice-1.9.*/
+Solstice-v*.user.js
+Solstice-v*.zip
+
+# 逆向新版资源与去混淆中间产物（第三方站点内容，不上传）
+_newver/
+
+# 扩展骨架（manifest + 字体/纹理，体积大，由使用者自备）
+solstice-1.9.27/
+base/
+
+# 合并前分段源码备份
+solstice-unified/_src-backup-*/
+
+# 逆向资料与抓包（含第三方站点内容，不上传）
+potatoepic-re/
+potatoepic-re-source/
+potatoepic-re-source.zip
+potatoepic-re.zip
+capture/
+
+# 依赖与临时文件
+node_modules/
+__pycache__/
+*.pyc
+*.log
+*.tmp
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 工作区记忆与个人配置
+.workbuddy/

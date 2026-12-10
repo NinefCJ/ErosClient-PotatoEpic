@@ -3,7 +3,7 @@
 本包为统一分段源码 + 构建工具链，可独立重建全部产物。
 
 ## 目录
-- `src/` — 31 个分段源文件（userscript / game bundle / ui bundle 的共同来源）
+- `src/` — 34 个分段源文件（userscript / game bundle / ui bundle 的共同来源）
 - `solstice-unified/tools/segments.json` — **版本真相源**（version=1.0.0）与分段顺序
 - `unified-tools/` — build / verify / smoke / pack / audit 工具链
 - `zip-solstice-1926.py` — 打包依赖

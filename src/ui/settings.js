@@ -52,7 +52,10 @@
       { t: 'b', n: 'Through Walls', k: 'walls', v: 0 },
       { t: 's', n: 'CPS', k: 'cps', v: 12, min: 1, max: 20, step: 1 },
       { t: 's', n: 'Max Targets', k: 'maxTargets', v: 1, min: 1, max: 6, step: 1 },
-      { t: 'b', n: 'Auto Attack', k: 'autoAttack', d: '自动出手，关掉只转视角', v: 1 }
+      { t: 'b', n: 'Auto Attack', k: 'autoAttack', d: '自动出手，关掉只转视角', v: 1 },
+      { t: 'b', n: 'Silent Aim', k: 'silent', d: '不瞄准自动打：视角完全不动，直接对目标结算（服务端/P2P 无视线校验）', v: 0 },
+      { t: 'b', n: 'Silent Swing', k: 'silentSwing', d: '静默出手：只结算不播挥臂动画', v: 1 },
+      { t: 's', n: 'Silent Range', k: 'netRange', d: '无视线路径的出手距离，仍受 ACF 距离闸约束', v: 3.5, min: 1, max: 8, step: 0.1 }
     ],
     KillAura: [
       { t: 's', n: 'Range', k: 'range', v: 4.5, min: 1, max: 16, step: 0.5 },
@@ -2045,7 +2048,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
   /* ── GodMode：帧内拦截兜底 ─────────────────────────────────────────── */
   REG({
     name: 'GodMode',
-    desc: '血量、伤害、击退、死亡、落地、燃烧、虚空逐个拦，联机通道可单独接管。',
+    desc: '血量、伤害、击退、死亡、落地、燃烧、虚空逐个拦；也可直接切到游戏原生创造模式（不走逐帧拦截）。',
     cat: 'Player',
     settings: [
       B('Net Lock', 'net', '接管联机包通道，关掉 LoginSpoof 也能单开', 1),
@@ -2056,7 +2059,9 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
       B('Death Guard', 'death', '死亡标记实时撤销', 1),
       B('No Fall', 'fall', '落地伤害免疫', 1),
       B('No Fire', 'fire', '燃烧与持续伤害免疫', 1),
-      B('Void Save', 'void', '落虚空拉回安全高度', 0)
+      B('Void Save', 'void', '落虚空拉回安全高度', 0),
+    B('Creative Mode', 'creative', '直接调用游戏原生创造模式：不掉血/不耗物品/5格距离。枪战页每帧会把创造打回生存，此开关会自动重断言', 0),
+    B('Creative NoClip', 'creativeNoclip', '创造模式下同时开启穿墙飞行；只想要无敌不要穿墙可关掉', 1)
     ]
   });
 

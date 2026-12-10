@@ -206,6 +206,76 @@ ok('bugfix double-click after hot zones', (() => {
 ok('bugfix bridge heartbeat', u.includes('const HEARTBEAT_MS = 1000;')
   && u.includes('if (!beat && payload === last)') && u.includes('lastBeat = now;'));
 ok('bugfix transparent clears hot zones', u.includes('ID.cells=null; ID.grip=null; ID.tabs=null; ID.quick=null; ID.hotDot=-1; ID.hotCell=-1; ID.hotQuick=-1;'));
+/* 第十五轮：GodMode 直接调用游戏原生创造模式 */
+ok('godmode creative functions', u.includes('function godCreativeState()')
+  && u.includes('function godCreativeApply(') && u.includes('function godCreativeRelease(')
+  && u.includes('function stepGodCreative('));
+ok('godmode creative reasserts POTATO downgrade', u.includes("g.mode !== 'creative'")
+  && u.includes('POTATO') && u.includes('stepGodCreative(g);'));
+ok('godmode creative bypasses setMode', u.includes('直接写 g.mode 和玩家标志，绕开会降级的 setMode')
+  && u.includes("g.mode = 'creative'"));
+ok('godmode creative settings', u.includes("B('Creative Mode', 'creative'")
+  && u.includes("B('Creative NoClip', 'creativeNoclip'"));
+ok('godmode creative skips redundant guards', u.includes('const creativeOn = flag(\'godmode\', \'creative\', false) && godCreativeState().active')
+  && u.includes('if (creativeOn)'));
+
+/* 第十六轮：ACEvasion v3 —— 新版 v88798 反作弊对抗 */
+ok('acevasion module present', u.includes('window.__SXSEG=\'modules/Misc/ACEvasion.js\'')
+  && u.includes('ACEvasion'));
+ok('acevasion targets v88798', u.includes("target: 'v88798'") && u.includes("ver: '3.0.0'"));
+ok('acevasion dual report hook', u.includes('function hookNet(g)') && u.includes('function hookLink(link)')
+  && u.includes('p.t === \'flag\''));
+ok('acevasion DataChannel peers', u.includes('g.p2pHost.peers.values()') && u.includes('g.p2pGuest.link'));
+ok('acevasion scan five vectors', u.includes('/^__sw/i.test(key)') && u.includes("'mark:' + k")
+  && u.includes("'creative'") && u.includes("'breakSpeed'") && u.includes('.sw-root, .sw-panel'));
+ok('acevasion uses closure not scan attr', u.includes('不是 AntiCheat.scan')
+  && u.includes('function simulateScan()'));
+ok('acevation clears peer.ac ledger', u.includes('peer.ac') && u.includes('ac.flags = 0')
+  && u.includes('ac.hits = []') && u.includes('ac.lowY = undefined'));
+ok('acevasion telemetry on false', u.includes('T.on = function aceOn() { return false; }')
+  && u.includes('T.flush = function aceFlush()'));
+ok('acevasion new telemetry subsystems', u.includes("'Crumbs', 'Instances', 'SensorProbe'")
+  && u.includes('/api/telemetry'));
+ok('acevasion native disguise', u.includes('function native(fn, raw)') && u.includes('[native code]'));
+ok('acevasion exposed diag', u.includes("'__solsticeACE'") && u.includes('simulateScan'));
+
+/* 第十七轮：Silent Aim —— 不瞄准自动打 */
+ok('aura silent setting', u.includes("n: 'Silent Aim', k: 'silent'")
+  && u.includes('不瞄准自动打'));
+ok('aura silent swing setting', u.includes("n: 'Silent Swing', k: 'silentSwing'"));
+ok('aura pick silent bypass', u.includes('const silent = !!o.silent;')
+  && u.includes('if (!silent && fov < 180 && ang > fov)')
+  && u.includes('if (!silent && !walls && !lineOk'));
+ok('aura silent skips aim gate', u.includes("const silent = flag(id, 'silent', false);")
+  && u.includes('if (!silent) {') && u.includes('const off = aim(g, p, primary, id, dt, instant);'));
+ok('aura silent multi-target', u.includes('if (!silent && aim(g, p, e, id, dt, instant) > 8)'));
+ok('aura quiet swing', u.includes('const quietSwing = silent && flag(id, \'silentSwing\', true);')
+  && u.includes('if (!quietSwing && flag(id, \'swing\', true))'));
+ok('aura protocol no look', u.includes("net.send({ t: 'attack', id: nid })")
+  && u.includes('服务端按 id 结算，不需要挥击上下文'));
+ok('acevasion docs', fs.existsSync(path.join(ROOT, 'solstice-docs', '1.0.0-反作弊对抗与静默Aura.md')));
+
+/* 第十八轮：PotatoMod 官方桥接 + opsg 签名诊断（v88798 新挖接口） */
+ok('modbridge module present', u.includes("window.__SXSEG='modules/Misc/ModBridge.js'")
+  && u.includes("name: 'ModBridge'"));
+ok('modbridge official entry', u.includes("self.PotatoMod || window.PotatoMod")
+  && u.includes("p.code(ID, (api) =>") && u.includes("p._hook()"));
+ok('modbridge commands', u.includes("add('sx', function ()") && u.includes("add('sxmods', function ()")
+  && u.includes("add('sxapi', function ()") && u.includes("add('sxworld', function ()"));
+ok('modbridge world api exposure', u.includes("window.__solsticeModApi = api")
+  && u.includes('worldKeys: S.api && S.api.world ? Object.keys(S.api.world) : []'));
+ok('modbridge diag', u.includes("'__solsticeBridge'") && u.includes('ready: () => Boolean(S.ready)'));
+ok('opsgdiag module present', u.includes("window.__SXSEG='modules/Misc/OpsgDiag.js'")
+  && u.includes("name: 'OpsgDiag'"));
+ok('opsgdiag hooks signer', u.includes("self.__opsg || window.__opsg")
+  && u.includes("'__sxOpsgRawSign'") && u.includes("o.sign = async function (path, pt)"));
+ok('opsgdiag strip branch', u.includes("opt('strip', 0) ? '' : out")
+  && u.includes('无签名分支'));
+ok('opsgdiag records sign', u.includes('S.calls.push(rec)')
+  && u.includes('path: String(path || \'\'), pt: String(pt || \'\')'));
+ok('opsgdiag diag', u.includes("'__solsticeOpsg'") && u.includes('version: () => S.signerVersion'));
+ok('sexploits docs', fs.existsSync(path.join(ROOT, 'solstice-docs', '1.0.0-接口漏洞挖掘-v88798.md')));
+
 ok('nospread step', u.includes("['nospread', stepNoSpread]") && u.includes('cheatOf(g)'));
 ok('hud self-heal present', u.includes('ensureHudCanvas') && u.includes('stubCtx'));
 ok('mobile shell present', u.includes("BAR_ID = 'solstice-mobile-shell'") && u.includes('__solsticeMobileShell'));

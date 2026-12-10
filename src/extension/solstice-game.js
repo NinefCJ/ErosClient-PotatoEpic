@@ -5183,6 +5183,106 @@
     return hit;
   }
 
+  /* ---------------------------------------------------------------------------
+   * GodMode · Creative Mode —— 直接调用游戏原生创造模式
+   *
+   * 游戏本体 `Game.prototype.setMode('creative')` 一次调用即拿到：
+   *   - 挖掘/放置不消耗物品、不受可采集限制
+   *   - 5 格超长 reach（survival 只有 4.5）
+   *   - 原生不结算大部分生存伤害/耐久
+   * 比逐帧拦 hurt / 锁血更根本，也更贴近游戏自身语义。
+   *
+   * 但枪战页 global `self.POTATO === true` 时，game.js 主循环每帧都跑
+   *   `self.POTATO && this.mode === 'creative' && this.setMode('survival', true)`
+   * 把创造模式打回生存；而且 setMode 内部也有同样的降级。
+   * 因此这里不依赖一次性 setMode，而是每帧「重断言」：
+   *   进模式时记录 prevMode，之后只要 g.mode 被改写回 survival 就立刻重设。
+   * 直接写 g.mode 和玩家标志，绕开会降级的 setMode；不碰全局 POTATO
+   * （那会影响存档 key、死亡处理、UI 文案等一堆东西，风险太高）。
+   * ------------------------------------------------------------------------- */
+  function godCreativeState() {
+    if (!store.godCreative) {
+      store.godCreative = { active: false, prevMode: null, applies: 0, lastAt: 0 };
+    }
+
+    return store.godCreative;
+  }
+
+  /** 直接把游戏置入创造模式（绕过 setMode 的 POTATO 降级）。 */
+  function godCreativeApply(g) {
+    if (!g || !g.player) {
+      return false;
+    }
+
+    const st = godCreativeState();
+    const p = g.player;
+
+    if (!st.active) {
+      st.prevMode = g.mode || 'survival';
+      st.active = true;
+    }
+
+    g.mode = 'creative';
+    p.flying = true;
+    p.noClip = flag('godmode', 'creativeNoclip', true);
+    p.vel && (p.vel[1] = 0);
+    st.applies += 1;
+    st.lastAt = performance.now();
+
+    return true;
+  }
+
+  /** 关闭创造模式：恢复进入前的模式与相应玩家标志。 */
+  function godCreativeRelease(g) {
+    const st = godCreativeState();
+
+    if (!st.active) {
+      return false;
+    }
+
+    const back = st.prevMode || 'survival';
+    st.active = false;
+    st.prevMode = null;
+
+    if (g) {
+      g.mode = back;
+
+      if (g.player) {
+        if (back === 'spectator') {
+          g.player.flying = true;
+          g.player.noClip = true;
+        } else {
+          g.player.flying = false;
+          g.player.noClip = false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  function stepGodCreative(g) {
+    const want = on('godmode') && flag('godmode', 'creative', false);
+    const st = godCreativeState();
+
+    if (!want) {
+      if (st.active) {
+        godCreativeRelease(g);
+      }
+
+      return;
+    }
+
+    if (!g || !g.player) {
+      return;
+    }
+
+    /* POTATO 每帧会把它打回 survival；这里同样每帧重断言。 */
+    if (g.mode !== 'creative' || !g.player.flying) {
+      godCreativeApply(g);
+    }
+  }
+
   function exposeGodDiag() {
     if (window.__solsticeGod) {
       return;
@@ -5201,12 +5301,21 @@
         kbs: st.kbs,
         voids: st.voids,
         netIn: st.netIn,
-        netOut: st.netOut
+        netOut: st.netOut,
+        creative: (() => {
+          const c = godCreativeState();
+
+          return { active: c.active, prevMode: c.prevMode, applies: c.applies, lastAt: c.lastAt };
+        })()
       };
     };
   }
 
   function stepGodMode(g) {
+    /* 创造模式独立于逐帧拦截：即使 GodMode 其它开关全关，只要 creative 开着也要跑。
+       放在 on('godmode') 判定之前，并在关闭时负责释放模式。 */
+    stepGodCreative(g);
+
     if (!on('godmode')) {
       return;
     }
@@ -5216,6 +5325,19 @@
     const p = g && g.player;
 
     if (!p) {
+      return;
+    }
+
+    /* 走原生创造模式后，hp/dmg/death/fall/fire/kb 这些逐帧拦截与它重复且会干扰
+       （例如锁血每帧写回 maxHealth、death 撤销，会覆盖游戏的自然恢复）。
+       有 creative 时跳过这些补洞，只保留网络通道与虚空救援。 */
+    const creativeOn = flag('godmode', 'creative', false) && godCreativeState().active;
+
+    if (creativeOn) {
+      if (flag('godmode', 'void', false)) {
+        godNoVoid(g, p);
+      }
+
       return;
     }
 

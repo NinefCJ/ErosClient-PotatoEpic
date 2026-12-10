@@ -535,6 +535,43 @@ const holder = { a: 0, va: 0 };
 spring.idSpring2(holder, 'a', 'va', 1, 1 / 60, 15);
 eq('island spring2 writes back', holder.a > 0 && holder.va > 0, true);
 
+// ── GodMode Creative Mode：直接调用游戏原生创造模式 ────────────────────────
+// 用真实函数验证：应用 → POTATO 每帧降级后重断言 → 关闭恢复原模式
+const gsrc = fs.readFileSync(path.join(SRC, 'extension/solstice-game.js'), 'utf8');
+function grabRange(a, b) {
+  const i = gsrc.indexOf(a), j = gsrc.indexOf(b, i);
+  if (i < 0 || j < 0) throw new Error('range missing ' + a + ' .. ' + b);
+  return gsrc.slice(i, j);
+}
+const creativeSrc = grabRange('function godCreativeState()', 'function exposeGodDiag()');
+const cfgGod = { godmode: { on: true, creative: true, creativeNoclip: true } };
+const store = {};
+const creativeApi = new Function('store', 'S', 'flag', 'on', 'performance',
+  creativeSrc + '\nreturn { godCreativeState, godCreativeApply, godCreativeRelease, stepGodCreative };')(
+  store, cfgGod,
+  (id, k, fb) => (cfgGod[id] && k in cfgGod[id]) ? Boolean(cfgGod[id][k]) : fb,
+  (id) => !!(cfgGod[id] && cfgGod[id].on),
+  { now: () => 1000 }
+);
+const g = { mode: 'survival', player: { flying: false, noClip: false, vel: [0, 0, 0] } };
+// 首次：want=true 且 mode 不是 creative → 应用
+creativeApi.stepGodCreative(g);
+eq('god creative enters', g.mode, 'creative');
+eq('god creative flying', g.player.flying, true);
+eq('god creative noclip', g.player.noClip, true);
+eq('god creative remembers prev mode', creativeApi.godCreativeState().prevMode, 'survival');
+// 模拟 POTATO 主循环把 mode 打回 survival
+g.mode = 'survival';
+creativeApi.stepGodCreative(g);
+eq('god creative reasserts after downgrade', g.mode, 'creative');
+eq('god creative applies counted', creativeApi.godCreativeState().applies >= 2, true);
+// 关掉开关 → 释放回原模式
+cfgGod.godmode.creative = false;
+creativeApi.stepGodCreative(g);
+eq('god creative releases mode', g.mode, 'survival');
+eq('god creative releases flying', g.player.flying, false);
+eq('god creative state cleared', creativeApi.godCreativeState().active, false);
+
 // ── 回归：本轮修复的逻辑 bug（先复现，再修） ──────────────────────────────
 // bug1: idTarget 的 else-if 分支重复判 Array.isArray(st.targets)，单个 target 对象读不到
 const targetSrc = visualSrc.slice(visualSrc.indexOf('function idTarget()'), visualSrc.indexOf('function idMusic()'));
@@ -556,5 +593,114 @@ eq('hot zone clears double-click timer', /hotQuick>=0\|\|ID\.hotDot>=0\|\|ID\.ho
 const pushSrc = bridgeSrc.slice(bridgeSrc.indexOf('  let last = '), bridgeSrc.indexOf('  setInterval(push'));
 eq('bridge has heartbeat re-send', /lastBeat|HEARTBEAT/.test(pushSrc), true);
 
-console.log('\nSMOKE FAILURES:', fail);
-process.exit(fail ? 1 : 0);
+// ── ACEvasion v3：DataChannel flag 拦截行为 ────────────────────────────────
+// 复现 ACF 的盲区：ACF 只 hook WebSocket.prototype.send，P2P 的 link.send 走 DataChannel。
+// 这里验证 ACEvasion 的 hookLink 能把 {t:'flag'} 拦下、把其它帧原样透传。
+const aceSrc = fs.readFileSync(path.join(SRC, 'modules/Misc/ACEvasion.js'), 'utf8');
+const hookLinkSrc = (() => {
+  const m = /function hookLink\(link\) \{/.exec(aceSrc);
+  if (!m) throw new Error('missing hookLink');
+  let d = 0, end = -1;
+  const open = aceSrc.indexOf('{', m.index);
+  for (let j = open; j < aceSrc.length; j++) {
+    if (aceSrc[j] === '{') d++;
+    else if (aceSrc[j] === '}') { d--; if (!d) { end = j + 1; break; } }
+  }
+  return aceSrc.slice(m.index, end);
+})();
+const aceState = { dcBlock: true, netBlock: true, blockedDc: 0, blockedNet: 0, recon: 0 };
+const nativeStub = (fn) => fn;
+const mkLink = new Function('S', 'native', hookLinkSrc + '\nreturn hookLink;')(aceState, nativeStub);
+const sent = [];
+const rawLink = { send: (p) => { sent.push(p); return 'ok'; } };
+mkLink(rawLink);
+eq('ACE link patched', rawLink.send !== undefined && rawLink.send.name !== '', true);
+eq('ACE drops flag frame', rawLink.send({ t: 'flag', what: 'tick' }), undefined);
+eq('ACE flag counter', aceState.blockedDc, 1);
+eq('ACE flag not forwarded', sent.length, 0);
+eq('ACE passes hit frame', rawLink.send({ t: 'hit', id: 3, dmg: 5 }), 'ok');
+eq('ACE hit forwarded', sent.length, 1);
+eq('ACE idempotent hook', (() => { const before = rawLink.send; mkLink(rawLink); return rawLink.send === before; })(), true);
+
+// ── Silent Aim：不瞄准自动打的选择门 ───────────────────────────────────────
+// 复现：目标在视野外且被墙挡住。默认 aura 应过滤掉，Silent Aim 应仍选中。
+const auraSrc = fs.readFileSync(path.join(SRC, 'ext/plus-aura.js'), 'utf8');
+const pickSrc = (() => {
+  const m = /function pick\(g, p, o\) \{/.exec(auraSrc);
+  if (!m) throw new Error('missing pick');
+  let d = 0, end = -1;
+  const open = auraSrc.indexOf('{', m.index);
+  for (let j = open; j < auraSrc.length; j++) {
+    if (auraSrc[j] === '{') d++;
+    else if (auraSrc[j] === '}') { d--; if (!d) { end = j + 1; break; } }
+  }
+  return auraSrc.slice(m.index, end);
+})();
+const deps = {
+  numOr: (v, d) => (Number.isFinite(+v) ? +v : d),
+  eyeOf: () => [0, 0, 0],
+  viewDir: () => [0, 0, -1],
+  players: () => [{ pos: [0, 0, -3], h: 1.8, health: 10 }],
+  aliveEntity: () => true,
+  isAlly: () => false,
+  aimPointOf: (e) => e.pos,
+  partName: () => 'body',
+  angleTo: () => 120,          // 视野外
+  lineOk: () => false,          // 被墙挡住
+  hpOf: (e) => e.health,
+  dist: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+};
+const pickFn = new Function(...Object.keys(deps), pickSrc + '\nreturn pick;')(...Object.values(deps));
+const p = { pos: [0, 0, 0] };
+eq('default aura rejects offscreen walled target', pickFn({}, p, { range: 4, fov: 60, walls: false }).length, 0);
+eq('silent aura accepts offscreen walled target', pickFn({}, p, { range: 4, fov: 60, walls: false, silent: true }).length, 1);
+
+// ── ModBridge：PotatoMod 官方命令注册 ──────────────────────────────────────
+const mbSrc = grab('modules/Misc/ModBridge.js', 'regCommands');
+const mbState = { api: null, cmds: [], errs: [] };
+const registered = [];
+const fakeApi = { command: (name, fn) => { registered.push(name); return fn; } };
+const regCommands = new Function('S', 'opt', 'safe', 'say', mbSrc + '\nreturn regCommands;')(
+  mbState,
+  (k, fb) => fb,
+  (label, fn) => fn(),
+  () => {}
+);
+mbState.api = fakeApi;
+regCommands(fakeApi);
+eq('modbridge registers command family', registered, ['sx', 'sxmods', 'sxapi', 'sxworld']);
+eq('modbridge tracks registered names', mbState.cmds, ['sx', 'sxmods', 'sxapi', 'sxworld']);
+
+// ── OpsgDiag：sign 观察 / 无签名兼容分支 ───────────────────────────────────
+const opsgSrc = grab('modules/Misc/OpsgDiag.js', 'hookSigner');
+const opsgState = { enabled: 1, observe: 1, strip: 0, maxCalls: 120, calls: [], hooks: 0, polls: 0, signerVersion: '', at: 0 };
+const opsgOpts = { enabled: 1, observe: 1, strip: 0, maxCalls: 120 };
+const fakeSigner = { v: '1.2.3', sign: async (path, pt) => 'SIG:' + path + ':' + pt };
+const hookSigner = new Function('S', 'signer', 'opt', 'push', opsgSrc + '\nreturn hookSigner;')(
+  opsgState,
+  () => fakeSigner,
+  (k, fb) => (k in opsgOpts ? opsgOpts[k] : fb),
+  (rec) => opsgState.calls.push(rec)
+);
+eq('opsg hook installed', hookSigner(), true);
+eq('opsg hook idempotent', hookSigner(), false);
+eq('opsg version captured', opsgState.signerVersion, '1.2.3');
+
+fakeSigner.sign('/api/account/me', 'deadbeef').then((sig) => {
+  eq('opsg passthrough signature', sig, 'SIG:/api/account/me:deadbeef');
+  eq('opsg records one call', opsgState.calls.length, 1);
+  eq('opsg records path', opsgState.calls[0].path, '/api/account/me');
+  eq('opsg records pt tail', opsgState.calls[0].pt, 'deadbeef');
+  opsgOpts.strip = 1;
+  return fakeSigner.sign('/api/account/bili', 'cafebabe');
+}).then((sig) => {
+  eq('opsg strip returns empty (unsigned branch)', sig, '');
+  eq('opsg records both calls', opsgState.calls.length, 2);
+  console.log('\nSMOKE FAILURES:', fail);
+  process.exit(fail ? 1 : 0);
+}).catch((e) => {
+  console.log('FAIL opsg async test threw ::', e && e.message);
+  fail += 1;
+  console.log('\nSMOKE FAILURES:', fail);
+  process.exit(1);
+});

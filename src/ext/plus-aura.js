@@ -1603,6 +1603,7 @@
     const fov = numOr(o.fov, 180);
     const limit = Math.max(1, Math.round(numOr(o.max, 1)));
     const prio = Math.round(numOr(o.priority, 0));
+    const silent = !!o.silent;
     const eye = eyeOf(p);
     const fwd = viewDir(p);
 
@@ -1648,11 +1649,13 @@
       const pt = aimPointOf(e, partName(o.part), o.predict);
       const ang = angleTo(eye, fwd, pt);
 
-      if (fov < 180 && ang > fov) {
+      // Silent Aim：不瞄准自动打。服务端 h 帧裁决无视线校验、P2P hit 无朝向字段，
+      // 所以静默路径完全跳过 FOV 与遮挡门 —— 视角不动也能结算。
+      if (!silent && fov < 180 && ang > fov) {
         continue;
       }
 
-      if (!walls && !lineOk(g, eye, pt)) {
+      if (!silent && !walls && !lineOk(g, eye, pt)) {
         continue;
       }
 
@@ -1741,6 +1744,8 @@
     }
 
     const cps = numOr(num(id, 'netCps', num(id, 'cps', 8)), 8);
+    const silent = flag(id, 'silent', false);
+    const quietSwing = silent && flag(id, 'silentSwing', true);
 
     if (!rateOk('auraNet', cps)) {
       return false;
@@ -1751,7 +1756,9 @@
     try {
       net.send({ t: 'attack', id: nid });
 
-      if (flag(id, 'swing', true)) {
+      // Silent Aim 下默认不发 swing 包、不播挥臂：服务端按 id 结算，不需要挥击上下文，
+      // 视角与手臂都不动才是真正的"不瞄准自动打"。
+      if (!quietSwing && flag(id, 'swing', true)) {
         net.send({ t: 'swing' });
       }
 
@@ -1762,12 +1769,14 @@
     }
 
     if (ok) {
-      try {
-        if (typeof p.swing === 'function') {
-          p.swing();
+      if (!quietSwing) {
+        try {
+          if (typeof p.swing === 'function') {
+            p.swing();
+          }
+        } catch {
+          /* 动画失败不影响发包 */
         }
-      } catch {
-        /* 动画失败不影响发包 */
       }
 
       // 本地蓄力归零：手臂动画 + 下一轮 attackStrength 重新起算
@@ -2014,8 +2023,13 @@
       const walls = flag(id, 'walls', false);
       const max = numOr(num(id, 'maxTargets', 1), 1);
       const prio = numOr(num(id, 'priority', 0), 0);
+      // Silent Aim：不瞄准自动打。视角/手臂完全不动，跳过 FOV、遮挡与转向门。
+      const silent = flag(id, 'silent', false);
 
-      let list = pick(g, p, { range, walls, max, priority: prio, part: num(id, 'part', 0), predict: num(id, 'predict', 0) });
+      let list = pick(g, p, {
+        range, walls, max, priority: prio, silent,
+        part: num(id, 'part', 0), predict: num(id, 'predict', 0)
+      });
 
       if (list.length === 0) {
         st.target = null;
@@ -2045,11 +2059,16 @@
       }
 
       const instant = !!net;
-      const off = aim(g, p, primary, id, dt, instant);
 
-      // 转未到位（>6 度）就先不打，让服务端看到的位姿是准的
-      if (off > 6) {
-        continue;
+      // 默认路径：真的转过去再打，让服务端 move 包里的位姿与 attack 一致。
+      // Silent 路径：完全不转，服务端 h 帧无视线校验、P2P hit 无朝向字段，
+      // 所以按 id 直发即可结算，这正是"不瞄准自动打"的核心。
+      if (!silent) {
+        const off = aim(g, p, primary, id, dt, instant);
+
+        if (off > 6) {
+          continue;
+        }
       }
 
       const autoAttack = flag(id, 'autoAttack', true);
@@ -2077,7 +2096,7 @@
             continue;
           }
 
-          if (aim(g, p, e, id, dt, instant) > 8) {
+          if (!silent && aim(g, p, e, id, dt, instant) > 8) {
             continue;
           }
 

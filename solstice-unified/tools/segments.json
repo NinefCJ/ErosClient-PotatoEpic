@@ -28,6 +28,9 @@
     "modules/Visual/LevelInfo.js",
     "modules/Misc/CustomServer.js",
     "modules/Misc/ACFortify.js",
+    "modules/Misc/ACEvasion.js",
+    "modules/Misc/ModBridge.js",
+    "modules/Misc/OpsgDiag.js",
     "ui/main.js",
     "ext/ui-bridge.js",
     "_shell-end.js"
