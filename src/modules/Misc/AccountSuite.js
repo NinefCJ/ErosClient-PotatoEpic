@@ -1,0 +1,1017 @@
+;window.__SXSEG='modules/Misc/AccountSuite.js';
+
+try{
+
+/*
+ * AccountSuite —— LoginSpoof + BiliRegister 合并后的双模式账号模块。
+ *
+ * 面板里仍然只有一个模块：LoginSpoof（保持 id 不变，旧存档与配置键兼容）。
+ *   Mode=0 Spoof    : 只走原有本地登录闸门伪装（原 LoginSpoof 行为）
+ *   Mode=1 Register : 只走邮箱验证码注册 / 登录，产出真 token
+ *   Mode=2 Both     : 注册成功后把 cookie 写进浏览器，并把真 token 推送到游戏 iframe，
+ *                     再由游戏侧的 LoginSpoof 用真 token 完成伪装
+ *
+ * 注册接口与 Node 版 B站小号注册机逐条对齐：MD5、encodeParam、signParams、commonParams。
+ * Cookie 写入逻辑取自 solstice-goldenhour/modules/Misc/CookieLogin.js。
+ */
+(() => {
+  'use strict';
+
+  const APPKEY = 'bb3101000e232e27';
+  const SECRET = '36efcfed79309338ced0380abd824ac1';
+  const URL_SEND = 'https://passport.bilibili.com/x/passport-login/email/send';
+  const URL_LOGIN = 'https://passport.bilibili.com/x/passport-login/login/email';
+  const URL_ZONE = 'https://api.bilibili.com/x/web-interface/zone';
+  const TOKEN_KEY = 'solstice.bilireg.token';
+  const GAME_ORIGIN = 'https://www.bilibilitoy.com';
+  const ACCOUNT_CHANNEL = 'solstice-account';
+  const PARENT_ORIGIN = 'https://www.bilibili.com';
+
+  /* ------------------------------------------------------------------ MD5 */
+  function md5(input) {
+    const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : new Uint8Array(input);
+    const len = bytes.length;
+    const bitLen = len * 8;
+    const padded = new Uint8Array((Math.floor((len + 8) / 64) + 1) * 64);
+    padded.set(bytes);
+    padded[len] = 0x80;
+    const dv = new DataView(padded.buffer);
+    dv.setUint32(padded.length - 8, bitLen >>> 0, true);
+    dv.setUint32(padded.length - 4, Math.floor(bitLen / 4294967296), true);
+
+    const S = [
+      7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+      5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+      4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+      6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
+    ];
+    const K = new Uint32Array(64);
+    for (let i = 0; i < 64; i += 1) {
+      K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+    }
+
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    const M = new Uint32Array(16);
+
+    for (let off = 0; off < padded.length; off += 64) {
+      for (let j = 0; j < 16; j += 1) M[j] = dv.getUint32(off + j * 4, true);
+      let A = a0, B = b0, C = c0, D = d0;
+      for (let i = 0; i < 64; i += 1) {
+        let F, g;
+        if (i < 16) { F = (B & C) | (~B & D); g = i; }
+        else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+        else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+        else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+        const tmp = (A + F + K[i] + M[g]) >>> 0;
+        const rot = ((tmp << S[i]) | (tmp >>> (32 - S[i]))) >>> 0;
+        A = D; D = C; C = B; B = (B + rot) >>> 0;
+      }
+      a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0;
+      c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+    }
+
+    const out = new Uint8Array(16);
+    const ov = new DataView(out.buffer);
+    ov.setUint32(0, a0, true); ov.setUint32(4, b0, true);
+    ov.setUint32(8, c0, true); ov.setUint32(12, d0, true);
+    return Array.from(out).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function encodeParam(value) {
+    let out = '';
+    for (const b of new TextEncoder().encode(String(value))) {
+      if ((b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5a) ||
+          (b >= 0x61 && b <= 0x7a) ||
+          b === 0x2d || b === 0x2e || b === 0x5f || b === 0x7e) {
+        out += String.fromCharCode(b);
+      } else if (b === 0x20) {
+        out += '+';
+      } else {
+        out += '%' + b.toString(16).toUpperCase().padStart(2, '0');
+      }
+    }
+    return out;
+  }
+
+  function signParams(params, secret) {
+    const query = Object.keys(params).sort()
+      .map((k) => encodeParam(k) + '=' + encodeParam(params[k])).join('&');
+    return md5(query + (secret || SECRET));
+  }
+
+  function commonParams(email) {
+    return {
+      actionKey: 'appkey',
+      appkey: APPKEY,
+      build: '6040000',
+      channel: 'master',
+      device: 'phone',
+      disable_rcmd: '0',
+      mobi_app: 'android',
+      platform: 'android',
+      statistics: JSON.stringify({ appId: 1, platform: 3, version: '6.4.0' }),
+      ts: String(Math.floor(Date.now() / 1000)),
+      email: String(email || '')
+    };
+  }
+
+  function failHint(json) {
+    const code = json && json.code;
+    if (code === -404) return '返回 -404：国内 IP 会被拦，请挂海外代理/VPN 后重试';
+    if (code === -3) return '返回 -3 签名错误：参数编码或 appkey/secret 不匹配';
+    if (code === -400) return '返回 -400 请求错误：参数缺失或被风控（可能需要验证码/设备信息）';
+    if (code === -105) return '返回 -105：验证码错误或已过期';
+    if (code === -1) return '返回 -1：账号被风控，需人工验证';
+    return '接口返回 code=' + code + '：' + (((json || {}).message) || '');
+  }
+
+  /* ------------------------------------------------------------- settings */
+  function mod() {
+    try {
+      return (typeof getMod === 'function' && getMod('LoginSpoof')) || null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function opt(key, fallback) {
+    const m = mod();
+    const hit = m && (m.settings || []).find((s) => s && s.k === key);
+    return hit ? hit.v : fallback;
+  }
+  function mode() {
+    const n = Number(opt('mode', 0));
+    return Number.isFinite(n) ? Math.max(0, Math.min(2, Math.round(n))) : 0;
+  }
+  function wantRegister() { return mode() >= 1; }
+  function wantPush() { return !!opt('pushToken', 1) && mode() === 2; }
+
+  /* ------------------------------------------------------------- transport */
+  function backgroundFetch(url, method, body) {
+    return new Promise((resolve, reject) => {
+      let rt = null;
+      try {
+        rt = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) ||
+             (typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage);
+      } catch (_) {}
+      if (!rt) { reject(new Error('NO_BACKGROUND')); return; }
+      try {
+        rt({ type: 'solstice-bili-http', url, method, body }, (res) => {
+          const err = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.lastError)
+            ? chrome.runtime.lastError.message : null;
+          if (err) { reject(new Error(err)); return; }
+          if (!res || !res.ok) { reject(new Error((res && res.error) || 'background fetch failed')); return; }
+          resolve(res.text || '');
+        });
+      } catch (e) { reject(e); }
+    });
+  }
+
+  async function request(url, params) {
+    const body = Object.keys(params).map((k) => encodeParam(k) + '=' + encodeParam(params[k])).join('&');
+    let text = '';
+    // 枚举 v 是 vals 的数字下标：0=Direct，1=Background
+    if (Number(opt('transport', 0)) === 1) {
+      try {
+        text = await backgroundFetch(url, 'POST', body);
+      } catch (e) {
+        throw new Error('后台代理不可用：' + (e && e.message ? e.message : e));
+      }
+    } else {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 20000);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+          credentials: 'omit',
+          signal: ctl.signal
+        });
+        text = await res.text();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    try { return JSON.parse(text); }
+    catch (_) { throw new Error('HTTP 响应不是 JSON：' + String(text).slice(0, 200)); }
+  }
+
+  async function checkRegion() {
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 10000);
+      let text;
+      try {
+        const res = await fetch(URL_ZONE, { signal: ctl.signal, credentials: 'omit' });
+        text = await res.text();
+      } finally { clearTimeout(timer); }
+      const j = JSON.parse(text);
+      const d = (j && j.data) || {};
+      return { country: d.country || '?', ip: d.addr || '?', code: d.country_code };
+    } catch (_) { return null; }
+  }
+
+  /* ------------------------------------------------------------------- API */
+  const state = { captchaKey: '', sendRes: null, lastResult: null };
+
+  async function sendCode(email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''))) throw new Error('邮箱格式不对');
+    const params = commonParams(email);
+    params.sign = signParams(params);
+    const json = await request(URL_SEND, params);
+    state.sendRes = json;
+    if (json.code !== 0) throw new Error(failHint(json));
+    state.captchaKey = (json.data && json.data.captcha_key) || '';
+    return {
+      isNew: !!(json.data && json.data.is_new === true),
+      recaptchaUrl: (json.data && json.data.recaptcha_url) || '',
+      raw: json
+    };
+  }
+
+  async function login(email, code) {
+    if (!/^\d{4,8}$/.test(String(code || '').trim())) throw new Error('验证码格式不对（4-8 位数字）');
+    const params = commonParams(email);
+    params.code = String(code).trim();
+    params.captcha_key = state.captchaKey || '';
+    params.sign = signParams(params);
+    const json = await request(URL_LOGIN, params);
+    if (json.code !== 0) throw new Error(failHint(json));
+    const data = json.data || {};
+    const token = data.token_info || {};
+    const result = {
+      email: String(email || ''),
+      is_new: !!data.is_new,
+      mid: token.mid,
+      access_token: token.access_token,
+      refresh_token: token.refresh_token,
+      fast_login_token: token.fast_login_token,
+      expires_in: token.expires_in,
+      cookie_info: data.cookie_info,
+      cookies: (data.cookie_info && data.cookie_info.cookies) || data.cookies || [],
+      domains: (data.cookie_info && data.cookie_info.domains) || data.domains || [],
+      raw: json,
+      at: Date.now()
+    };
+    state.lastResult = result;
+    try {
+      if (opt('saveToken', 1)) localStorage.setItem(TOKEN_KEY, JSON.stringify(result));
+    } catch (_) {}
+    if (wantPush()) pushToken(result);
+    if (opt('applyCookie', 1)) applyCookies(result);
+    return result;
+  }
+
+  /* ------------------------------------------------------- cookie / token */
+  function cookiesFromToken(token) {
+    const lists = [
+      token && token.cookie_info && token.cookie_info.cookies,
+      token && token.raw && token.raw.data && token.raw.data.cookie_info && token.raw.data.cookie_info.cookies,
+      token && token.raw && token.raw.cookie_info && token.raw.cookie_info.cookies,
+      token && token.cookies,
+      Array.isArray(token) ? token : null
+    ];
+    const list = lists.find(Array.isArray);
+    if (!list) return [];
+    return list.filter((c) => c && typeof c.name === 'string' && typeof c.value === 'string')
+      .map((c) => ({
+        name: c.name,
+        value: c.value,
+        expires: Number(c.expires) || 0,
+        httpOnly: Boolean(c.http_only || c.httpOnly),
+        secure: Boolean(c.secure)
+      }));
+  }
+
+  function domainsFromToken(token) {
+    const lists = [
+      token && token.cookie_info && token.cookie_info.domains,
+      token && token.raw && token.raw.data && token.raw.data.cookie_info && token.raw.data.cookie_info.domains,
+      token && token.domains
+    ];
+    const list = lists.find(Array.isArray);
+    return list && list.length
+      ? list.filter((d) => typeof d === 'string')
+      : ['.bilibili.com'];
+  }
+
+  function writeDirect(cookies) {
+    let n = 0;
+    for (const c of cookies) {
+      try {
+        let line = c.name + '=' + c.value + '; path=/; domain=.bilibili.com';
+        if (c.expires) line += '; expires=' + new Date(c.expires * 1000).toUTCString();
+        if (c.secure) line += '; secure';
+        document.cookie = line;
+        n += 1;
+      } catch (_) {}
+    }
+    return n;
+  }
+
+  function writeViaExtension(cookies, domains) {
+    return new Promise((resolve) => {
+      let rt = null;
+      try {
+        rt = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) ||
+             (typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage);
+      } catch (_) {}
+      if (!rt) { resolve(-1); return; }
+      try {
+        rt({ type: 'solstice-cookie-set', cookies, domains }, (res) => {
+          resolve(res && res.ok ? Number(res.count) || 0 : -1);
+        });
+      } catch (_) { resolve(-1); }
+    });
+  }
+
+  async function applyCookies(token) {
+    const cookies = cookiesFromToken(token);
+    const domains = domainsFromToken(token);
+    if (!cookies.length) return { count: 0, via: 'none' };
+    const viaExtension = await writeViaExtension(cookies, domains);
+    if (viaExtension >= 0) return { count: viaExtension, via: 'extension' };
+    return { count: writeDirect(cookies), via: 'document.cookie' };
+  }
+
+  function gameFrames() {
+    const out = [];
+    try {
+      for (const f of document.querySelectorAll('iframe')) {
+        try {
+          const u = new URL(f.src, location.href);
+          if (u.origin === GAME_ORIGIN && u.pathname.indexOf('/toy/potatoepic/') === 0) out.push(f);
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function pushToken(token) {
+    let n = 0;
+    for (const f of gameFrames()) {
+      try {
+        f.contentWindow.postMessage({ channel: ACCOUNT_CHANNEL, type: 'token', token }, GAME_ORIGIN);
+        n += 1;
+      } catch (_) {}
+    }
+    return n;
+  }
+
+
+  /* =================================================================
+   * 小号机全自动 —— 临时邮箱 -> 验证码 -> 注册/登录 -> 令牌池
+   *
+   * 流程：gen mailbox -> sendCode -> poll inbox -> 提取验证码 -> login
+   *       -> 令牌入池（带 expires_in 时限）-> 可选写 cookie / 推游戏
+   *
+   * 时限两层：
+   *   1. 注册冷却 coolMs：连续注册的间隔，防风控（默认 45s）
+   *   2. 令牌有效期 expires_in：B站签发的秒数，过期自动标记并可轮换
+   * ================================================================= */
+  const POOL_KEY = 'solstice.bilireg.pool';
+
+  function loadPool() {
+    try {
+      const raw = localStorage.getItem(POOL_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function savePool(arr) {
+    try { localStorage.setItem(POOL_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  function poolAdd(tok) {
+    const arr = loadPool();
+    arr.push(Object.assign({}, tok, {
+      at: Date.now(),
+      expAt: Date.now() + (Number(tok.expires_in) || 30 * 86400) * 1000
+    }));
+    savePool(arr);
+    return arr;
+  }
+  function poolValid() {
+    const now = Date.now();
+    return loadPool().filter((t) => !t.expAt || t.expAt > now);
+  }
+  function poolStats() {
+    const all = loadPool();
+    const now = Date.now();
+    const live = all.filter((t) => !t.expAt || t.expAt > now);
+    const soon = live.filter((t) => t.expAt && t.expAt - now < 3 * 86400 * 1000);
+    return { total: all.length, live: live.length, dead: all.length - live.length, soon: soon.length };
+  }
+
+  /* -------- 临时邮箱：mail.tm（主）+ 1secmail（备） -------- */
+  function randStr(n) {
+    const A = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let o = '';
+    for (let i = 0; i < n; i += 1) o += A[Math.floor(Math.random() * A.length)];
+    return o;
+  }
+
+  async function jfetch(url, opts) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const res = await fetch(url, Object.assign({ signal: ctl.signal }, opts || {}));
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch (_) {}
+      return { ok: res.ok, status: res.status, text, json };
+    } finally { clearTimeout(timer); }
+  }
+
+  async function mailtmCreate() {
+    const domains = await jfetch('https://api.mail.tm/domains');
+    const list = domains.json && domains.json['hydra:member'];
+    const dom = list && list[0] ? list[0].domain : 'indigobook.com';
+    const address = randStr(10) + '@' + dom;
+    const password = randStr(12) + 'A1!';
+    const acc = await jfetch('https://api.mail.tm/accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address, password })
+    });
+    if (!acc.ok) throw new Error('mail.tm 建号失败 ' + acc.status + ' ' + String(acc.text).slice(0, 80));
+    const tok = await jfetch('https://api.mail.tm/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address, password })
+    });
+    const token = tok.json && tok.json.token;
+    if (!token) throw new Error('mail.tm 取 token 失败');
+    return {
+      provider: 'mail.tm',
+      address,
+      async poll() {
+        const r = await jfetch('https://api.mail.tm/messages', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const arr = (r.json && r.json['hydra:member']) || [];
+        return arr.map((m) => ({ id: m.id, from: (m.from && m.from.address) || '', subject: m.subject || '', intro: m.intro || '' }));
+      },
+      async read(id) {
+        const r = await jfetch('https://api.mail.tm/messages/' + id, {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const j = r.json || {};
+        return String(j.text || j.intro || '') + String.fromCharCode(10) + String(j.html || '');
+      }
+    };
+  }
+
+  async function secmailCreate() {
+    const r = await jfetch('https://www.1secmail.com/api/v1/?action=genRandomMailbox&count=1');
+    const address = r.json && r.json[0] ? String(r.json[0]) : '';
+    if (!address) throw new Error('1secmail 建号失败');
+    const parts = address.split('@');
+    return {
+      provider: '1secmail',
+      address,
+      async poll() {
+        const q = await jfetch('https://www.1secmail.com/api/v1/?action=getMessages&login=' +
+          encodeURIComponent(parts[0]) + '&domain=' + encodeURIComponent(parts[1]));
+        return (q.json || []).map((m) => ({ id: m.id, from: m.from || '', subject: m.subject || '', intro: m.intro || '' }));
+      },
+      async read(id) {
+        const q = await jfetch('https://www.1secmail.com/api/v1/?action=readMessage&login=' +
+          encodeURIComponent(parts[0]) + '&domain=' + encodeURIComponent(parts[1]) + '&id=' + encodeURIComponent(id));
+        const j = q.json || {};
+        return String(j.textBody || j.htmlBody || '') + String.fromCharCode(10) + String(j.body || '');
+      }
+    };
+  }
+
+  async function makeMailbox() {
+    try { return await mailtmCreate(); }
+    catch (e1) {
+      try { return await secmailCreate(); }
+      catch (e2) {
+        throw new Error('临时邮箱都不可用：' + (e1 && e1.message) + ' / ' + (e2 && e2.message));
+      }
+    }
+  }
+
+  function extractCode(text) {
+    const s = String(text || '');
+    const m = s.match(/验证码[^0-9]{0,20}(\d{4,8})/) || s.match(/(\d{6})/) || s.match(/(\d{4,8})/);
+    return m ? m[1] : '';
+  }
+
+  const farmState = { running: false, done: 0, fail: 0, last: 0 };
+
+  /** 全自动一轮：建临时邮 -> 发码 -> 收码 -> 注册/登录 -> 入池 */
+  async function farmOne(log) {
+    const say = typeof log === 'function' ? log : () => {};
+    const box = await makeMailbox();
+    say('邮箱 ' + box.provider + ' -> ' + box.address);
+    const sent = await sendCode(box.address);
+    say('验证码已发 · is_new=' + sent.isNew);
+
+    let code = '';
+    for (let i = 0; i < 40; i += 1) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const msgs = await box.poll();
+      const hit = msgs.find((m) => /bili|验证|register|code/i.test(m.subject + m.intro)) || msgs[0];
+      if (hit) {
+        const body = await box.read(hit.id);
+        code = extractCode(body);
+        if (code) { say('取到验证码 ' + code); break; }
+      }
+      if (i % 4 === 3) say('等待验证码… ' + (i + 1) * 3 + 's');
+    }
+    if (!code) throw new Error('60s 内没等到验证码');
+
+    const r = await login(box.address, code);
+    poolAdd(r);
+    say('注册成功 · mid=' + r.mid + ' · expires_in=' + r.expires_in + 's');
+    return r;
+  }
+
+  /** 全自动 N 个，带冷却时限 */
+  /* -------- 小号机后端：默认走本地服务，避开浏览器 CORS / UA 限制 -------- */
+  function farmApiBase() {
+    const v = Number(opt('farmApi', 1));
+    if (v === 1) return 'http://127.0.0.1:8844';
+    if (v === 2) {
+      try { return String(localStorage.getItem('solstice.bili.farm.url') || '').replace(/\/+$/, ''); }
+      catch (_) { return ''; }
+    }
+    return '';
+  }
+
+  /** 本地服务可用时整条链在后端跑；失败明确报错，不静默降级到必被 CORS 拦的直连 */
+  async function farmViaApi(count, coolMs, say) {
+    const base = farmApiBase();
+    if (!base) return null;
+    const url = base + '/api/bili/farm';
+    const payload = JSON.stringify({ count: count, coolMs: coolMs });
+    let text = '';
+    /* 本地 HTTP 后端在 https 页面里会被混合内容拦，扩展后台优先；没有后台再直连。 */
+    let bg = false;
+    try {
+      bg = !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) ||
+           !!(typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage);
+    } catch (_) { bg = false; }
+    if (bg || Number(opt('transport', 0)) === 1) {
+      text = await backgroundFetch(url, 'POST', payload);
+    } else {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 300000);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload, credentials: 'omit', signal: ctl.signal
+        });
+        text = await res.text();
+      } finally { clearTimeout(timer); }
+    }
+    let j = null;
+    try { j = JSON.parse(text); } catch (_) { throw new Error('小号机后端响应不是 JSON：' + String(text).slice(0, 120)); }
+    if (!j || j.ok === false) throw new Error('小号机后端失败：' + ((j && j.error) || 'unknown'));
+    (j.log || []).forEach((line) => say(line));
+    return { done: j.done, fail: j.fail, stats: j.stats, viaApi: true };
+  }
+  async function farmAuto(count, coolMs, log) {
+    if (farmState.running) throw new Error('小号机正在跑，等它结束');
+    const say0 = typeof log === 'function' ? log : () => {};
+    if (farmApiBase()) {
+      say0('走小号机后端 ' + farmApiBase() + '（Node 版签名，与参考文件一致）');
+      try { return await farmViaApi(count, coolMs, say0); }
+      catch (e) { throw new Error('后端模式失败：' + (e && e.message ? e.message : e) +'; 若要改用页面直发请把 Farm API 设为 Browser'); }
+    }
+    farmState.running = true;
+    farmState.done = 0;
+    farmState.fail = 0;
+    const say = typeof log === 'function' ? log : () => {};
+    const n = Math.max(1, Math.min(20, Number(count) || 1));
+    const cool = Math.max(5000, Number(coolMs) || 45000);
+    try {
+      for (let i = 0; i < n; i += 1) {
+        if (i > 0) {
+          say('冷却 ' + Math.round(cool / 1000) + 's（时限，防风控）…');
+          await new Promise((r) => setTimeout(r, cool));
+        }
+        try {
+          await farmOne((m) => say('[' + (i + 1) + '/' + n + '] ' + m));
+          farmState.done += 1;
+          farmState.last = Date.now();
+        } catch (e) {
+          farmState.fail += 1;
+          say('[' + (i + 1) + '/' + n + '] 失败：' + (e && e.message ? e.message : e));
+        }
+      }
+    } finally { farmState.running = false; }
+    const st = poolStats();
+    say('小号机结束：成功 ' + farmState.done + ' 失败 ' + farmState.fail +
+      ' · 池内有效 ' + st.live + '/' + st.total + ' · 快过期 ' + st.soon);
+    return { done: farmState.done, fail: farmState.fail, stats: st };
+  }
+
+  /* =================================================================
+   * 伪登录 —— 对接自建签发服务（默认 :8843）
+   *
+   * 服务端配合：potatoepic-re/auth-server/pseudo-login.js
+   *   POST /api/account/bili  {openId,nickname,avatar,device} -> {token,account,code}
+   *   POST /api/account/code  {code,device}                    -> {token,account}
+   *   POST /api/potato/ticket {_t}                             -> {ticket,exp}
+   *   GET  /api/gate                                          -> 全放行 gate
+   *
+   * 官方服不认假 openId（回「异常账号」），伪登录只对自建/私有服有效。
+   * ================================================================= */
+  function pseudoBase() {
+    const PRE = [
+      'https://xz.honghemc.cn:8843',
+      'http://127.0.0.1:8843',
+      'http://127.0.0.1:8787'
+    ];
+    const m = mod();
+    const hit = m && (m.settings || []).find((s) => s && s.k === 'pseudoUrl');
+    const idx = Number(hit && hit.v) || 0;
+    if (idx === 3) {
+      try {
+        const c = String(localStorage.getItem('solstice.pseudo.url') || '').trim();
+        if (c) return c.replace(/\/+$/, '');
+      } catch (_) {}
+      return PRE[0];
+    }
+    return PRE[idx] || PRE[0];
+  }
+
+  async function pseudoLogin(name, openId) {
+    const base = pseudoBase();
+    const nick = String(name || 'Player' + Math.floor(1000 + Math.random() * 9000)).slice(0, 16);
+    const oid = String(openId || ('pseudo-' + randStr(12)));
+    const device = 'Windows · Chrome';
+    const body = JSON.stringify({ openId: oid, nickname: nick, avatar: '', device });
+    const r = await jfetch(base + '/api/account/bili', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body
+    });
+    if (!r.ok || !r.json || r.json.error) {
+      throw new Error('伪登录失败 ' + r.status + ' ' + ((r.json && r.json.error) || String(r.text).slice(0, 80)));
+    }
+    const j = r.json;
+    const result = {
+      email: 'pseudo@' + oid,
+      is_new: true,
+      mid: j.account && j.account.uid,
+      access_token: j.token,
+      refresh_token: '',
+      fast_login_token: '',
+      expires_in: Number(j.expires_in) || 30 * 86400,
+      cookies: [],
+      domains: [],
+      pseudo: true,
+      account: j.account,
+      code: j.code || '',
+      raw: j,
+      at: Date.now()
+    };
+    state.lastResult = result;
+    try {
+      if (opt('saveToken', 1)) localStorage.setItem(TOKEN_KEY, JSON.stringify(result));
+    } catch (_) {}
+    poolAdd(result);
+    if (wantPush()) pushToken(result);
+    return result;
+  }
+
+  /** 把任意 token 注入游戏 Account（真 token / 伪 token 通用） */
+  function installGameToken(tok) {
+    if (!tok) return false;
+    let acc = null;
+    try {
+      if (typeof window.Account !== 'undefined' && window.Account) acc = window.Account;
+    } catch (_) {}
+    if (!acc) return false;
+    try {
+      const t = tok.access_token || tok.token || '';
+      if (t) acc.token = t;
+      if (tok.account && typeof tok.account === 'object') {
+        acc.data = tok.account;
+      } else if (tok.mid != null) {
+        acc.data = acc.data || {};
+        acc.data.uid = tok.mid;
+        acc.data.name = tok.email || acc.data.name || 'Player';
+      }
+      try { acc.offline = false; } catch (_) {}
+      if (typeof acc.save === 'function') acc.save();
+      return true;
+    } catch (_) { return false; }
+  }
+
+  const api = {
+    md5, encodeParam, signParams, commonParams, failHint,
+    checkRegion, sendCode, login, applyCookies, pushToken,
+    cookiesFromToken, domainsFromToken, mode, wantRegister,
+    loadPool, savePool, poolAdd, poolValid, poolStats, farmOne, farmAuto, farmState, farmApiBase,
+    makeMailbox, extractCode, pseudoLogin, pseudoBase, installGameToken,
+    get token() { return state.lastResult; },
+    loadToken() {
+      try {
+        const raw = localStorage.getItem(TOKEN_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    },
+    clearToken() {
+      try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
+      state.lastResult = null;
+    },
+    onEnable() {},
+    onRender() {
+      const m = mod();
+      if (!m) return;
+      const hit = (m.settings || []).find((s) => s && s.k === 'openPanel');
+      if (hit && hit.v) {
+        hit.v = 0;
+        togglePanel(true);
+      }
+    }
+  };
+
+  try {
+    Object.defineProperty(window, '__solsticeAccount', {
+      value: api, configurable: false, enumerable: false, writable: false
+    });
+  } catch (_) {}
+
+  /* ----------------------------------------------------------- game frame */
+  function inGameFrame() {
+    try {
+      const u = new URL(location.href);
+      return u.origin === GAME_ORIGIN && u.pathname.indexOf('/toy/potatoepic/') === 0;
+    } catch (_) { return false; }
+  }
+
+  if (inGameFrame()) {
+    const gstate = { applied: 0, at: 0, mid: null };
+    function accountObject() {
+      try {
+        if (typeof window.Account !== 'undefined' && window.Account) return window.Account;
+      } catch (_) {}
+      try { return window.eval('Account') || null; } catch (_) { return null; }
+    }
+    function installToken(token) {
+      const acc = accountObject();
+      if (!acc || !token) return false;
+      const access = token.access_token || '';
+      const refresh = token.refresh_token || '';
+      const fast = token.fast_login_token || '';
+      try {
+        if (access) acc.token = access;
+        if ('access_token' in acc && access) acc.access_token = access;
+        if ('refresh_token' in acc && refresh) acc.refresh_token = refresh;
+        if ('fast_login_token' in acc && fast) acc.fast_login_token = fast;
+        if (acc.data && typeof acc.data === 'object') acc.data.mid = token.mid || acc.data.mid;
+        gstate.applied += 1;
+        gstate.at = Date.now();
+        gstate.mid = token.mid || null;
+        return true;
+      } catch (_) { return false; }
+    }
+    window.addEventListener('message', (e) => {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (e.data.channel !== ACCOUNT_CHANNEL || e.data.type !== 'token') return;
+      installToken(e.data.token);
+    });
+    try {
+      Object.defineProperty(window, '__solsticeAccountGame', {
+        value: { report: () => Object.assign({}, gstate), installToken },
+        configurable: false, enumerable: false, writable: false
+      });
+    } catch (_) {}
+  }
+
+  /* ------------------------------------------------------------------- UI */
+  let panel = null;
+  const CSS = [
+    'position:fixed;right:18px;top:74px;width:360px;max-height:calc(100vh - 100px);',
+    'overflow:auto;z-index:2147483006;padding:14px;border-radius:14px;',
+    'background:rgba(10,14,22,.96);border:1px solid rgba(255,255,255,.16);',
+    'color:#e8eef8;font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;',
+    'box-shadow:0 18px 48px rgba(0,0,0,.65);backdrop-filter:blur(14px)'
+  ].join('');
+
+  function log(line) {
+    const box = panel && panel.querySelector('.sx-acct-log');
+    if (!box) return;
+    const row = document.createElement('div');
+    row.textContent = String(line);
+    row.style.cssText = 'white-space:pre-wrap;word-break:break-all;padding:3px 0;color:#b9c9df';
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+    while (box.childNodes.length > 120) box.removeChild(box.firstChild);
+  }
+
+  function button(label, primary) {
+    const b = document.createElement('div');
+    b.textContent = label;
+    b.style.cssText = 'flex:1;min-height:34px;line-height:34px;text-align:center;border-radius:9px;' +
+      'border:1px solid rgba(255,255,255,.18);background:' + (primary ? '#2f6df6' : '#232833') + ';' +
+      'color:#fff;font-weight:600;cursor:pointer;user-select:none;touch-action:manipulation;';
+    return b;
+  }
+
+  function field(label, type, placeholder, value) {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'margin-bottom:10px';
+    const lab = document.createElement('div');
+    lab.textContent = label;
+    lab.style.cssText = 'font-size:11px;color:#93a6bf;margin-bottom:5px;letter-spacing:.04em';
+    const inp = document.createElement('input');
+    inp.type = type || 'text';
+    inp.placeholder = placeholder || '';
+    if (value) inp.value = value;
+    inp.style.cssText = 'width:100%;box-sizing:border-box;height:36px;padding:0 10px;border-radius:9px;' +
+      'background:#171c25;border:1px solid rgba(255,255,255,.16);color:#fff;outline:none;font:13px system-ui';
+    wrap.appendChild(lab);
+    wrap.appendChild(inp);
+    return { wrap, inp };
+  }
+
+  function buildPanel() {
+    if (panel) return panel;
+    const root = document.createElement('div');
+    root.id = 'pot-account-suite';
+    root.setAttribute('data-pot', '1');
+    root.className = 'sx-acct-root';
+    root.style.cssText = CSS;
+
+    const title = document.createElement('div');
+    title.textContent = 'Account Suite · Spoof / Register';
+    title.style.cssText = 'font-weight:700;font-size:14px;margin-bottom:4px;color:#fff';
+    root.appendChild(title);
+
+    const hint = document.createElement('div');
+    hint.textContent = 'Mode: ' + ['Spoof', 'Register', 'Both'][mode()] +
+      ' · 注册结果在 Both 模式下自动推送到游戏';
+    hint.style.cssText = 'font-size:11px;color:#8fa6c4;margin-bottom:10px';
+    root.appendChild(hint);
+
+    const email = field('邮箱', 'text', 'name@example.com');
+    const code = field('验证码（4-8 位）', 'text', '收到后填写');
+    root.appendChild(email.wrap);
+    root.appendChild(code.wrap);
+
+    const row1 = document.createElement('div');
+    row1.style.cssText = 'display:flex;gap:8px;margin-bottom:8px';
+    const bZone = button('出口检测', false);
+    const bSend = button('发送验证码', true);
+    row1.appendChild(bZone); row1.appendChild(bSend);
+    root.appendChild(row1);
+
+    const row2 = document.createElement('div');
+    row2.style.cssText = 'display:flex;gap:8px;margin-bottom:8px';
+    const bLogin = button('登录 / 注册', true);
+    const bCookie = button('写入 Cookie', false);
+    row2.appendChild(bLogin); row2.appendChild(bCookie);
+    root.appendChild(row2);
+
+    const rowA = document.createElement('div');
+    rowA.style.cssText = 'display:flex;gap:8px;margin-bottom:8px';
+    const bFarm = button('小号机全自动', true);
+    const bPseudo = button('伪登录 8843', false);
+    rowA.appendChild(bFarm); rowA.appendChild(bPseudo);
+    root.appendChild(rowA);
+
+    const row3 = document.createElement('div');
+    row3.style.cssText = 'display:flex;gap:8px;margin-bottom:10px';
+    const bPush = button('推送游戏', false);
+    const bCopy = button('复制 / 下载 Token', false);
+    row3.appendChild(bPush); row3.appendChild(bCopy);
+    root.appendChild(row3);
+
+    const logBox = document.createElement('div');
+    logBox.className = 'sx-acct-log';
+    logBox.style.cssText = 'max-height:190px;overflow:auto;border-top:1px solid rgba(255,255,255,.12);' +
+      'padding-top:8px;font:11px/1.5 ui-monospace,Consolas,monospace';
+    root.appendChild(logBox);
+
+    const close = document.createElement('div');
+    close.textContent = '×';
+    close.style.cssText = 'position:absolute;right:12px;top:10px;width:20px;height:20px;line-height:18px;' +
+      'text-align:center;border-radius:6px;cursor:pointer;color:#93a6bf;font-size:17px';
+    close.onclick = () => { panel.style.display = 'none'; };
+    root.style.position = 'fixed';
+    root.appendChild(close);
+
+    bZone.onclick = async () => {
+      log('检测出口 IP ...');
+      try {
+        const z = await checkRegion();
+        log(z ? ('出口：' + z.ip + ' (' + z.country + ') code=' + z.code +
+          (z.code === 86 ? ' · 国内 IP 可能触发 -404' : '')) : '出口检测失败（CORS / 网络）');
+      } catch (e) { log('出口检测失败：' + (e && e.message)); }
+    };
+
+    bSend.onclick = async () => {
+      const v = email.inp.value.trim();
+      log('发送验证码 → ' + v);
+      try {
+        const r = await sendCode(v);
+        log('已发送 · is_new=' + r.isNew + '（true 表示新邮箱，登录时自动注册）');
+        if (r.recaptchaUrl) log('需要人机验证：' + r.recaptchaUrl);
+      } catch (e) { log('发送失败：' + (e && e.message ? e.message : e)); }
+    };
+
+    bLogin.onclick = async () => {
+      const v = email.inp.value.trim();
+      const c = code.inp.value.trim();
+      log('提交验证码 ...');
+      try {
+        const r = await login(v, c);
+        log('成功 · mid=' + r.mid + ' · is_new=' + r.is_new + ' · expires_in=' + r.expires_in);
+        log('access_token=' + String(r.access_token || '').slice(0, 24) + '...');
+      } catch (e) { log('登录失败：' + (e && e.message ? e.message : e)); }
+    };
+
+    bCookie.onclick = async () => {
+      const t = api.loadToken() || state.lastResult;
+      if (!t) { log('本地没有 token'); return; }
+      try {
+        const r = await applyCookies(t);
+        log('Cookie 已写入 ' + r.count + ' 条（' + r.via + '）');
+      } catch (e) { log('Cookie 写入失败：' + (e && e.message)); }
+    };
+
+    bPush.onclick = () => {
+      const t = api.loadToken() || state.lastResult;
+      if (!t) { log('本地没有 token'); return; }
+      const n = pushToken(t);
+      log(n ? ('已推送 token 到 ' + n + ' 个游戏帧') : '没有找到游戏 iframe');
+    };
+
+    bCopy.onclick = async () => {
+      const t = api.loadToken() || state.lastResult;
+      if (!t) { log('本地没有 token'); return; }
+      const text = JSON.stringify(t, null, 2);
+      try {
+        await navigator.clipboard.writeText(text);
+        log('token JSON 已复制到剪贴板');
+      } catch (_) {
+        const blob = new Blob([text], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'bili_token.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+        log('token JSON 已下载为 bili_token.json');
+      }
+    };
+
+    bFarm.onclick = async () => {
+      if (farmState.running) { log('小号机正在跑…'); return; }
+      const n = Number((email.inp.value || '').trim()) || 1;
+      const cool = Number((code.inp.value || '').trim()) || 45000;
+      log('小号机启动 · 批量 ' + n + ' · 冷却 ' + Math.round(cool / 1000) + 's（邮箱框填数量，验证码框填冷却毫秒）');
+      try {
+        await farmAuto(n, cool, (m) => log(m));
+      } catch (e) { log('小号机失败：' + (e && e.message ? e.message : e)); }
+    };
+
+    bPseudo.onclick = async () => {
+      log('伪登录 → ' + pseudoBase());
+      try {
+        const r = await pseudoLogin();
+        log('伪登录成功 · mid=' + r.mid + ' · token=' + String(r.access_token || '').slice(0, 12) + '...');
+        if (r.code) log('识别码 ' + r.code);
+        const ok = installGameToken(r);
+        log(ok ? '已注入游戏 Account' : '游戏 Account 还没加载（进一次游戏再点）');
+      } catch (e) { log('伪登录失败：' + (e && e.message ? e.message : e)); }
+    };
+
+    panel = root;
+    (document.body || document.documentElement).appendChild(root);
+    return root;
+  }
+
+  function togglePanel(force) {
+    if (inGameFrame()) return;
+    const p = buildPanel();
+    const show = typeof force === 'boolean' ? force : p.style.display === 'none';
+    p.style.display = show ? 'block' : 'none';
+    if (show) log('Mode=' + ['Spoof', 'Register', 'Both'][mode()] +
+      ' · Transport=' + (Number(opt('transport', 0)) === 1 ? 'Background' : 'Direct'));
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey && e.shiftKey)) return;
+    if (e.key !== 'B' && e.key !== 'b') return;
+    e.preventDefault();
+    togglePanel();
+  }, true);
+
+  window.addEventListener('message', (e) => {
+    if (!e.data || typeof e.data !== 'object') return;
+    if (e.origin !== PARENT_ORIGIN && e.origin !== GAME_ORIGIN) return;
+    if (e.data.channel !== ACCOUNT_CHANNEL) return;
+    if (e.data.type === 'open') togglePanel(true);
+    if (e.data.type === 'log') log('[game] ' + String(e.data.text || ''));
+  });
+})();
+}catch(_e){try{window.__SX_FAIL.push('modules/Misc/AccountSuite.js')}catch(_){};__SX_ERRS.push('SEG@modules/Misc/AccountSuite.js: '+(_e&&_e.message));}
+;try{window.__SX_SEGS.push('modules/Misc/AccountSuite.js')}catch(_){}

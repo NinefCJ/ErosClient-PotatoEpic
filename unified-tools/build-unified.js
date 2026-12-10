@@ -1,0 +1,296 @@
+/* 从 solstice-unified/src 构建 Solstice v1.9.28 全部产物。
+ *
+ * v1.9.28 相比 1.9.27 的构建变化：
+ *   1. UI / game bundle 改成「按 segments.json 全量重拼」，不再往旧 bundle 里追加代码。
+ *      追加式注入只能带新文件，源码里已经合并掉的重复模块（Radar/ESP/两个 Aura …）
+ *      会原样留在旧 bundle 里，等于没合并。
+ *   2. 合并后的断言写进 verify-unified.js：同名模块只能出现一次。
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+// 仓库根 = 本文件所在目录的上一级。以前这里写死 H:/Opencode/Workspace/1，
+// clone 到别处就构建不了，上 GitHub 必须先改掉。
+const ROOT = process.env.SOLSTICE_ROOT || path.resolve(__dirname, '..');
+const UNIFIED = path.join(ROOT, 'solstice-unified');
+const SRC = path.join(UNIFIED, 'src');
+const TOOLS = path.join(UNIFIED, 'tools');
+
+const SEGS = JSON.parse(fs.readFileSync(path.join(TOOLS, 'segments.json'), 'utf8'));
+
+/* 版本号单一来源：segments.json。改版本只改一处，build/verify/smoke 一起跟。 */
+const VERSION = SEGS.version || '1.0.0';
+
+const OUT = path.join(ROOT, 'solstice-' + VERSION);
+// 扩展骨架（manifest + 字体/纹理等二进制资源）不进仓库：
+//   SOLSTICE_BASE 指到任意一版解包后的扩展目录即可，默认 solstice-<base>。
+const BASE = process.env.SOLSTICE_BASE || path.join(ROOT, 'solstice-' + (SEGS.base || '1.9.27'));
+const TMP = path.join(require('os').tmpdir(), 'solstice_build_' + VERSION.replace(/\./g, ''));
+// Python 只用来打 zip（保持与历史产物一致的压缩参数），可用 PYTHON 覆盖
+const PY = process.env.PYTHON || 'python';
+const ZIPPY = path.join(ROOT, 'zip-solstice-1926.py');
+
+// 增量目录（旧版本名的那份）补进根目录的文件，构建结束时打进 build-manifest.json 便于核对
+const MERGED = [];
+
+const STANDALONE = [
+  'modules/Misc/AccountSuite.js',
+  'modules/Misc/ACFortify.js',
+  'modules/Plus/DeepPack.js',
+  'modules/Combat/InfAmmo.js',
+  'modules/Combat/FastShot.js',
+  'modules/Misc/UIDSpoof.js',
+  'modules/Player/CreativeInv.js',
+  'modules/Visual/LevelInfo.js',
+  'modules/Misc/CustomServer.js',
+  'extension/solstice-deep.js'
+];
+
+function mkdir(p) { fs.mkdirSync(p, { recursive: true }); }
+function rm(p) { if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true }); }
+function read(p) { return fs.readFileSync(p, 'utf8'); }
+function write(p, s) { mkdir(path.dirname(p)); fs.writeFileSync(p, s, 'utf8'); }
+function src(p) { return read(path.join(SRC, p)); }
+function zip(dir, out) { execFileSync(PY, [ZIPPY, dir, out], { stdio: 'inherit' }); }
+function unzip(zipPath, dest) {
+  mkdir(dest);
+  execFileSync('unzip', ['-q', '-o', zipPath, '-d', dest], { stdio: 'inherit' });
+}
+
+const userOrder = SEGS.userscript;
+const gameOrder = SEGS.game;
+const uiOrder = SEGS.ui;
+
+/* ------------------------------------------------------------ userscript */
+function buildUserscript(mobile) {
+  let s = src('_preamble.js');
+  s = s.replace(/^\/\/ @version\s+.*$/m, '// @version        ' + VERSION);
+
+  if (mobile) {
+    s = s.replace(/^\/\/ @name\s+.*$/m, '// @name         Solstice Mobile - PotatoEpic');
+    s = s.replace(/^\/\/ @description.*$/m,
+      '// @description  手机版（Via / 触屏浏览器）· 账号双模式 · 深水包（商店/签到/矿脉/生物）· ACF v2 自检');
+  } else {
+    s = s.replace(/^\/\/ @description.*$/m,
+      '// @description  PotatoEpic 统一源码版 · 账号双模式 · 深水包 · 模块合并重写 · ACF v2 自检');
+  }
+
+  return s + userOrder.map(src).join('');
+}
+
+/* ---------------------------------------------------------------- bundles */
+function bundleBody(paths) {
+  const chunks = [];
+
+  for (const p of paths) {
+    let s = src(p);
+    s = s.replace(/^;window\.__SXSEG='[^']+';\s*\n?/, '');
+    s = s.replace(/^;try\{window\.__SX_SEGS\.push\('[^']+'\)\}catch\(_\)\{\}\s*$/gm, '');
+    if (!/^\/\* ={3,}/.test(s)) s = '/* ===== ' + p + ' ===== */\n' + s;
+    chunks.push(s.trimEnd() + '\n');
+  }
+
+  return chunks.join('\n');
+}
+
+/* --------------------------------------------------------------- manifest */
+function patchManifest(text, variant) {
+  let j;
+  try { j = JSON.parse(text); } catch (_) { return text; }
+  j.version = VERSION;
+  const add = ['https://passport.bilibili.com/*', 'https://api.bilibili.com/*', 'http://127.0.0.1:8844/*'];
+  const hp = Array.isArray(j.host_permissions) ? j.host_permissions : [];
+  for (const h of add) if (!hp.includes(h)) hp.push(h);
+  j.host_permissions = hp;
+  const perms = Array.isArray(j.permissions) ? j.permissions : [];
+  if (!perms.includes('cookies')) perms.push('cookies');
+  if (j.manifest_version === 2) {
+    for (const h of add) if (!perms.includes(h)) perms.push(h);
+  }
+  j.permissions = perms;
+  if (!j.background && ['firefox', 'mobile'].indexOf(variant) >= 0) {
+    j.background = { scripts: ['background-360.js'], persistent: false };
+  }
+  return JSON.stringify(j, null, 2) + '\n';
+}
+
+const COOKIE_BRIDGE = `
+// Solstice cookie bridge —— AccountSuite 的 Cookie 写入通道
+(function () {
+  if (self.__solCookieBridge) return;
+  self.__solCookieBridge = true;
+  var api = (typeof chrome !== 'undefined' && chrome.cookies)
+    ? chrome.cookies
+    : ((typeof browser !== 'undefined' && browser.cookies) ? browser.cookies : null);
+  function reply(res, obj) { try { res(obj); } catch (e) {} }
+  function listener(msg, sender, res) {
+    if (!msg || msg.type !== 'solstice-cookie-set') return false;
+    if (!api || !api.set) { reply(res, { ok: false, count: -1 }); return false; }
+    var cookies = Array.isArray(msg.cookies) ? msg.cookies : [];
+    var domains = Array.isArray(msg.domains) && msg.domains.length ? msg.domains : ['.bilibili.com'];
+    var count = 0;
+    var jobs = [];
+    for (var i = 0; i < cookies.length; i += 1) {
+      var c = cookies[i];
+      if (!c || !c.name || !c.value) continue;
+      var url = 'https://' + String(domains[0]).replace(/^\\.+/, '') + '/';
+      var data = { url: url, name: c.name, value: c.value, path: '/', secure: Boolean(c.secure) };
+      if (c.expires) data.expirationDate = Number(c.expires);
+      if (domains.length > 1) data.domain = domains[0];
+      jobs.push(new Promise(function (resolve) {
+        api.set(data, function () { count += 1; resolve(); });
+      }));
+    }
+    Promise.all(jobs).then(function () { reply(res, { ok: true, count: count }); });
+    return true;
+  }
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener(listener);
+  } else if (typeof browser !== 'undefined' && browser.runtime && browser.runtime.onMessage) {
+    browser.runtime.onMessage.addListener(listener);
+  }
+})();
+`;
+
+function patchBackground(s) {
+  /* 小号机后端在 127.0.0.1:8844：扩展后台有 host_permissions，页面直发会被混合内容/CORS 拦。 */
+  s = s.replace("if (!ALLOW.includes(url)) {",
+    "if (!ALLOW.includes(url) && !/^http:\/\/127\.0\.0\.1:8844\/api\/bili\//.test(url)) {");
+  s = s.replace("headers: { 'Content-Type': 'application/x-www-form-urlencoded' },",
+    "headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://passport.bilibili.com/' },");
+  if (s.indexOf('solstice-cookie-set') >= 0) return s;
+  return s + '\n' + COOKIE_BRIDGE;
+}
+function walk(dir, cb) {
+  for (const name of fs.readdirSync(dir)) {
+    const p = path.join(dir, name);
+    if (fs.statSync(p).isDirectory()) walk(p, cb); else cb(p);
+  }
+}
+
+/* ------------------------------------------------------------------ main */
+function main() {
+  rm(TMP); rm(OUT); mkdir(TMP); mkdir(OUT);
+
+  write(path.join(OUT, 'Solstice-v' + VERSION + '.user.js'), buildUserscript(false));
+  write(path.join(OUT, 'Solstice-v' + VERSION + '-Mobile.user.js'), buildUserscript(true));
+
+  const variants = ['chrome', 'firefox', 'mobile', 'mv2'];
+
+  for (const v of variants) {
+    const dest = path.join(TMP, v);
+    rm(dest);
+    unzip(path.join(BASE, 'Solstice-v1.9.27-' + v + '.zip'), dest);
+
+    // 基础包带了两份顶层目录，成因是历史上「叠加式打包」：
+    //   Solstice-v1.9.24-<v>/  完整扩展（40 个文件，含 manifest.json）
+    //   Solstice-v1.9.25-<v>/  只是这一版新增/改动的文件（21 个，无 manifest）
+    // 后来的 1.9.25/1.9.26/1.9.27 包都是「上一版整包 + 新版增量目录」同时打进去，
+    // 所以每版解压都能看到两个旧版本名。
+    // 以前这里只留带 manifest 的目录、把另一份直接删掉，结果 cookie-writer.html/js、
+    // protocol.js、token-login.js、Seed2Item.html、rise/* 全被丢掉，而 manifest 的
+    // web_accessible_resources 还在引用 cookie-writer —— 装上去就是个坏包。
+    // 正确做法是按增量语义「叠加」：manifest 目录作根，其余目录里的文件补进去。
+    const top = 'Solstice-v' + VERSION + '-' + v;
+    const dirs = fs.readdirSync(dest)
+      .filter((n) => fs.statSync(path.join(dest, n)).isDirectory())
+      .sort();
+
+    if (dirs.length) {
+      const keep = dirs.find((n) => fs.existsSync(path.join(dest, n, 'manifest.json'))) || dirs[dirs.length - 1];
+      const keepRoot = path.join(dest, keep);
+
+      for (const n of dirs) {
+        if (n === keep) continue;
+
+        const overlay = path.join(dest, n);
+        const added = [];
+
+        walk(overlay, (p) => {
+          const rel = path.relative(overlay, p);
+          const target = path.join(keepRoot, rel);
+
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          // 根目录那份是完整扩展，增量只补它没有的文件；同名文件以根目录为准。
+          if (!fs.existsSync(target)) {
+            fs.copyFileSync(p, target);
+            added.push(rel);
+          }
+        });
+
+        rm(overlay);
+
+        if (added.length) {
+          console.log('  overlay ' + v + ' <- ' + n + ': +' + added.length + ' file(s)');
+          MERGED.push({ variant: v, from: n, files: added });
+        }
+      }
+
+      if (keep !== top) {
+        fs.renameSync(keepRoot, path.join(dest, top));
+      }
+    }
+
+    const files = [];
+    walk(dest, (p) => files.push(p));
+
+    const roots = new Set();
+
+    for (const p of files) {
+      const base = path.basename(p);
+
+      if (base === 'manifest.json') {
+        write(p, patchManifest(read(p), v));
+        roots.add(path.dirname(p));
+      } else if (base === 'background-360.js' || base === 'background-360-mv2.js') {
+        write(p, patchBackground(read(p)));
+      } else if (base === '__bundle-ui.js') {
+        write(p, bundleBody(uiOrder));
+      } else if (base === '__bundle-game.js') {
+        write(p, bundleBody(gameOrder));
+      }
+    }
+
+    for (const r of roots) {
+      for (const rel of STANDALONE) {
+        write(path.join(r, rel), src(rel));
+      }
+    }
+
+    zip(dest, path.join(OUT, 'Solstice-v' + VERSION + '-' + v + '.zip'));
+  }
+
+  const allDir = path.join(TMP, 'all');
+  mkdir(allDir);
+
+  for (const v of variants) {
+    fs.copyFileSync(path.join(OUT, 'Solstice-v' + VERSION + '-' + v + '.zip'),
+      path.join(allDir, 'Solstice-v' + VERSION + '-' + v + '.zip'));
+  }
+
+  zip(allDir, path.join(OUT, 'Solstice-v' + VERSION + '-All.zip'));
+
+  write(path.join(UNIFIED, 'tools', 'build-manifest.json'), JSON.stringify({
+    version: VERSION, userscript: userOrder, game: gameOrder, ui: uiOrder, merged: MERGED
+  }, null, 2) + '\n');
+
+  /* 文档放进产物目录：OUT 每次构建都会重建，所以文档的正本放在 solstice-docs/，
+     这里每次拷一份过去，避免改完文档又被下一次构建删掉。 */
+  const DOCS = path.join(ROOT, 'solstice-docs');
+
+  if (fs.existsSync(DOCS)) {
+    for (const name of fs.readdirSync(DOCS)) {
+      if (!/\.md$/i.test(name)) continue;
+      // 产物目录里放全套文档：仅带版本号的那份以前会漏掉 服务端权威面 / 游戏接口地图
+      fs.copyFileSync(path.join(DOCS, name), path.join(OUT, name));
+    }
+  }
+
+  console.log('BUILD OK ' + VERSION);
+  console.log('userscript segments:', userOrder.length);
+  console.log('game segments:', gameOrder.length, 'ui segments:', uiOrder.length);
+}
+
+try { main(); } catch (e) { console.error('BUILD FAIL', e); process.exit(1); }
