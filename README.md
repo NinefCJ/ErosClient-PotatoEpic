@@ -11,8 +11,29 @@
 
 ---
 
+## 悼念 Solstice-GoldenHour
+
+> `LoHJG/solstice-goldenhour` · 2026-11-19 — 2026-12-01 · Apache-2.0 · 9 ★ / 3 forks
+
+Solstice 这个名号，始于一位已经停下的先行者——
+**[Solstice-GoldenHour](https://github.com/LoHJG/solstice-goldenhour)**，
+最早为《GoldenHour》网游编写的浏览器扩展，留下 `sol("help")` / `sol("config")` /
+`sol("bind")` / `sol("server")` 控制台命令族。
+
+它生命的最后一段路，写的是「进行中的任务：适配《土豆史诗》，已适配部分安全功能」——
+这条没有走完的路，正是本项目如今所在的方向。beta 分支由 Ru1X1n9 撰稿，
+其自称「最强分支」的 `alwayswin-cod` 由 bsk10ww 延续。
+
+仓库现已在 GitHub 归档，最后一次提交停在 2026-12-01 的 `[/]`，最后更新 2026-12-07。
+9 颗星、3 次 fork，加上 Solstice 这个名字本身，就是它留下的全部。
+
+愿它安息。我们仍在这条路上。
+
+---
+
 ## 目录
 
+- [悼念 Solstice-GoldenHour](#悼念-solstice-goldenhour)
 - [功能](#功能)
 - [安装](#安装)
 - [构建](#构建)
