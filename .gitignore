@@ -1,18 +1,21 @@
 # 构建产物：每次构建都会重建，不进版本库
-solstice-1.0.*/
+erosclient-1.0.*/
+erosclient-1.9.*/
+ErosClient-v*.user.js
+ErosClient-v*.zip
+# 历史版本（逆向参考，保留本地但不进仓库）
 solstice-1.9.*/
-Solstice-v*.user.js
 Solstice-v*.zip
 
 # 逆向新版资源与去混淆中间产物（第三方站点内容，不上传）
 _newver/
 
 # 扩展骨架（manifest + 字体/纹理，体积大，由使用者自备）
-solstice-1.9.27/
+erosclient-1.9.27/
 base/
 
 # 合并前分段源码备份
-solstice-unified/_src-backup-*/
+erosclient-unified/_src-backup-*/
 
 # 逆向资料与抓包（含第三方站点内容，不上传）
 potatoepic-re/

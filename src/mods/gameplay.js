@@ -32,11 +32,11 @@ try{
 (() => {
   'use strict';
 
-  if (SolsticeGames.isGameFrameLocation(location)) {
+  if (ErosClientGames.isGameFrameLocation(location)) {
     bootGame();
   }
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const MIN_SEND_INTERVAL_MS = 100;
   const HEARTBEAT_MS = 500;
@@ -46,12 +46,12 @@ try{
 
   function findGameFrame() {
     // 全部代码已经跑在游戏 iframe 里，配置直接发给自己，省掉跨 frame 一跳
-    if (SolsticeGames.isGameFrameLocation(location)) {
+    if (ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (SolsticeGames.isGameFrame(frame)) {
+      if (ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -142,7 +142,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -166,7 +166,7 @@ try{
       rightClick: false
     };
 
-    bridge.onConfig('solstice-combat', (data) => {
+    bridge.onConfig('erosclient-combat', (data) => {
       if (data.type !== 'config' || data.module !== 'aimbot') {
         return;
       }
@@ -305,13 +305,13 @@ try{
 
 /* ===== modules/Combat/GunPack.js ===== */
 /**
- * Solstice · 枪战包（GunPack）
+ * ErosClient · 枪战包（GunPack）
  *
  * 《土豆史诗》是体素枪战：子弹是 hitscan（射线），一切精度问题都是"散布角"。
  * 引擎里 `XZ.spreadNow()` 返回的就是当前散布角度，`XZ.R.trace()` 就是射线本体。
- * 这一包只做枪战局真正有用的三件事，游戏侧实现在 extension/solstice-gun.js。
+ * 这一包只做枪战局真正有用的三件事，游戏侧实现在 extension/erosclient-gun.js。
  *
- * 键名必须与 solstice-gun.js 里的 num('<id>','<k>') / flag('<id>','<k>') 逐字一致。
+ * 键名必须与 erosclient-gun.js 里的 num('<id>','<k>') / flag('<id>','<k>') 逐字一致。
  */
 (() => {
   'use strict';
@@ -371,7 +371,7 @@ try{
   /* ── 单机零点散布 ─────────────────────────────────────────────────── */
   REG({
     name: 'NoSpread',
-    desc: '零散布（客户端侧）。走 window.__solsticeCheat() 共享 state 接管 XZ.cheat/cheatSrc/cheatOf 三个入口（只写 cheatOf 在联机恒 false）。生效范围看房型：P2P/本地房服务端认上报方向→有效；官方服（match.srv）弹道由服务端按 shotSeed 复算→无效，那种房请用 SpreadGate 等散布收敛。与 GunTweaks 的 No Spread 是"或"关系。',
+    desc: '零散布（客户端侧）。走 window.__erosclientCheat() 共享 state 接管 XZ.cheat/cheatSrc/cheatOf 三个入口（只写 cheatOf 在联机恒 false）。生效范围看房型：P2P/本地房服务端认上报方向→有效；官方服（match.srv）弹道由服务端按 shotSeed 复算→无效，那种房请用 SpreadGate 等散布收敛。与 GunTweaks 的 No Spread 是"或"关系。',
     cat: 'Combat',
     settings: [
       B('No Spread', 'enabled', '零散布（仅单机/训练场）', 0),
@@ -382,9 +382,9 @@ try{
 
 /* ===== modules/Combat/CombatFx.js ===== */
 /**
- * Solstice · 枪战反馈与信息包（CombatFX UI 声明）
+ * ErosClient · 枪战反馈与信息包（CombatFX UI 声明）
  *
- * 全部绘制/判定都在 extension/solstice-combatfx.js，共用 deepdraw 那块 canvas。
+ * 全部绘制/判定都在 extension/erosclient-combatfx.js，共用 deepdraw 那块 canvas。
  * 键名必须与运行时的 num('<id>','<k>') / flag('<id>','<k>') 逐字一致。
  */
 (() => {
@@ -623,11 +623,11 @@ try{
 (() => {
   'use strict';
 
-  if (SolsticeGames.isGameFrameLocation(location)) {
+  if (ErosClientGames.isGameFrameLocation(location)) {
     bootGame();
   }
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const MIN_SEND_INTERVAL_MS = 100;
   const HEARTBEAT_MS = 500;
@@ -637,12 +637,12 @@ try{
 
   function findGameFrame() {
     // 全部代码已经跑在游戏 iframe 里，配置直接发给自己，省掉跨 frame 一跳
-    if (SolsticeGames.isGameFrameLocation(location)) {
+    if (ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (SolsticeGames.isGameFrame(frame)) {
+      if (ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -714,7 +714,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -739,7 +739,7 @@ try{
     let walls = true;
     let lastFireAt = 0;
 
-    bridge.onConfig('solstice-combat', (data) => {
+    bridge.onConfig('erosclient-combat', (data) => {
       if (data.type !== 'config' || data.module !== 'triggerbot') {
         return;
       }
@@ -851,9 +851,9 @@ try{
     return;
   }
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
-  const gamePrefix = () => (document.documentElement?.getAttribute('data-solstice-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
+  const gamePrefix = () => (document.documentElement?.getAttribute('data-erosclient-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
   const HEARTBEAT_MS = 500;
 
   let lastSentKey = '';
@@ -915,7 +915,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -939,7 +939,7 @@ try{
 
     bridge.setRecoilSuppressed('norecoil', false);
 
-    bridge.onConfig('solstice-combat', (data) => {
+    bridge.onConfig('erosclient-combat', (data) => {
       if (data.type !== 'config' || data.module !== 'norecoil') {
         return;
       }
@@ -977,7 +977,7 @@ try{
 
       const recoil = debug.arsenal?.recoil;
 
-      if (recoil && typeof recoil.step === 'function' && !recoil.step.__solsticeNoRecoilWrapped) {
+      if (recoil && typeof recoil.step === 'function' && !recoil.step.__erosclientNoRecoilWrapped) {
         const originalStep = recoil.step;
         const wrappedStep = function wrappedNoRecoilStep(dt, player) {
           if (!bridge.isRecoilSuppressed()) {
@@ -1018,13 +1018,13 @@ try{
           return result;
         };
 
-        Object.defineProperty(wrappedStep, '__solsticeNoRecoilWrapped', { value: true });
+        Object.defineProperty(wrappedStep, '__erosclientNoRecoilWrapped', { value: true });
         recoil.step = wrappedStep;
       }
 
       const viewmodel = debug.ctx?.vm || debug.vm;
 
-      if (viewmodel && typeof viewmodel.kick === 'function' && !viewmodel.kick.__solsticeNoRecoilWrapped) {
+      if (viewmodel && typeof viewmodel.kick === 'function' && !viewmodel.kick.__erosclientNoRecoilWrapped) {
         const originalKick = viewmodel.kick;
         const wrappedKick = function wrappedNoRecoilKick(...args) {
           if (bridge.isRecoilSuppressed()) {
@@ -1034,7 +1034,7 @@ try{
           return originalKick.apply(this, args);
         };
 
-        Object.defineProperty(wrappedKick, '__solsticeNoRecoilWrapped', { value: true });
+        Object.defineProperty(wrappedKick, '__erosclientNoRecoilWrapped', { value: true });
         viewmodel.kick = wrappedKick;
       }
     }
@@ -1106,8 +1106,8 @@ try{
         const renderer = game.renderer;
 
         if (renderer) {
-          wrapMethod(renderer, 'setCamera', '__solsticeNoRecoilCamera', (original, context, args) => {
-            if (window.SolsticeAuraSilent) {
+          wrapMethod(renderer, 'setCamera', '__erosclientNoRecoilCamera', (original, context, args) => {
+            if (window.ErosClientAuraSilent) {
               return original.apply(context, args);
             }
 
@@ -1118,8 +1118,8 @@ try{
         }
 
         if (typeof game.render === 'function') {
-          wrapMethod(game, 'render', '__solsticeNoRecoilRender', (original, context, args) => {
-            if (window.SolsticeAuraSilent) {
+          wrapMethod(game, 'render', '__erosclientNoRecoilRender', (original, context, args) => {
+            if (window.ErosClientAuraSilent) {
               return original.apply(context, args);
             }
 
@@ -1141,16 +1141,16 @@ try{
       for (const xz of [window.XZ, window.XZGUNS]) {
         if (!xz || typeof xz !== 'object') continue;
 
-        wrapMethod(xz, 'kick', '__solsticeNoRecoilPotato', (original, context, args) => undefined);
-        wrapMethod(xz, 'shake', '__solsticeNoRecoilPotato', (original, context, args) => undefined);
-        wrapMethod(xz, 'recoilOf', '__solsticeNoRecoilPotato', (original, context, args) => 0);
-        wrapMethod(xz, 'spreadNow', '__solsticeNoRecoilPotato', (original, context, args) => 0);
-        wrapMethod(xz, 'shakeNow', '__solsticeNoRecoilPotato', (original, context, args) => null);
+        wrapMethod(xz, 'kick', '__erosclientNoRecoilPotato', (original, context, args) => undefined);
+        wrapMethod(xz, 'shake', '__erosclientNoRecoilPotato', (original, context, args) => undefined);
+        wrapMethod(xz, 'recoilOf', '__erosclientNoRecoilPotato', (original, context, args) => 0);
+        wrapMethod(xz, 'spreadNow', '__erosclientNoRecoilPotato', (original, context, args) => 0);
+        wrapMethod(xz, 'shakeNow', '__erosclientNoRecoilPotato', (original, context, args) => null);
       }
     }
 
     function frame() {
-      if (game?.player && enabled && !window.SolsticeAuraSilent) {
+      if (game?.player && enabled && !window.ErosClientAuraSilent) {
         aimYaw = game.player.yaw;
         aimPitch = game.player.pitch;
       }
@@ -1158,7 +1158,7 @@ try{
       requestAnimationFrame(frame);
     }
 
-    bridge.onConfig('solstice-combat', (data) => {
+    bridge.onConfig('erosclient-combat', (data) => {
       if (data.type !== 'config' || data.module !== 'norecoil') {
         return;
       }
@@ -1181,7 +1181,7 @@ try{
 (() => {
   'use strict';
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
 
   if (location.hostname === 'www.bilibilitoy.com' && (location.pathname.startsWith('/toy/golden-hour/') || location.pathname.startsWith('/toy/potatoepic/'))) {
     bootGame();
@@ -1189,8 +1189,8 @@ try{
   }
 
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
-  const gamePrefix = () => (document.documentElement?.getAttribute('data-solstice-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
-  const potato = window.SolsticeGameId === 'potatoepic' || location.pathname.includes('/potatoepic/');
+  const gamePrefix = () => (document.documentElement?.getAttribute('data-erosclient-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
+  const potato = window.ErosClientGameId === 'potatoepic' || location.pathname.includes('/potatoepic/');
   const MIN_SEND_INTERVAL_MS = 100;
   const HEARTBEAT_MS = 500;
 
@@ -1321,7 +1321,7 @@ try{
         d: 'Keeps your movement direction while aura rotates, like Rise movement correction.',
         v: 0
       },
-      // 以下四项原属 KillAura（已合并进 Aura）：游戏侧 solstice-aura 的
+      // 以下四项原属 KillAura（已合并进 Aura）：游戏侧 erosclient-aura 的
       // pick/aim/strike 本来就认这些键，只是面板此前没挂出来，属于"有实现没入口"。
       {
         t: 'n',
@@ -1397,7 +1397,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -1911,7 +1911,7 @@ try{
 
       if (
         typeof arsenal.blocksSprint === 'function' &&
-        !arsenal.blocksSprint.__solsticeAuraSprintUnlock
+        !arsenal.blocksSprint.__erosclientAuraSprintUnlock
       ) {
         const originalBlocksSprint = arsenal.blocksSprint;
         const wrappedBlocksSprint = function wrappedAuraBlocksSprint(...args) {
@@ -1929,11 +1929,11 @@ try{
           }
         };
 
-        Object.defineProperty(wrappedBlocksSprint, '__solsticeAuraSprintUnlock', { value: true });
+        Object.defineProperty(wrappedBlocksSprint, '__erosclientAuraSprintUnlock', { value: true });
         arsenal.blocksSprint = wrappedBlocksSprint;
       }
 
-      if (!arsenal.__solsticeAuraSprintLockPatched) {
+      if (!arsenal.__erosclientAuraSprintLockPatched) {
         try {
           let storedSprintLock = Number(arsenal.sprintLock) || 0;
 
@@ -1948,14 +1948,14 @@ try{
             }
           });
 
-          Object.defineProperty(arsenal, '__solsticeAuraSprintLockPatched', { value: true });
+          Object.defineProperty(arsenal, '__erosclientAuraSprintLockPatched', { value: true });
         } catch {
 
         }
       }
     }
 
-    bridge.onConfig('solstice-combat', (data) => {
+    bridge.onConfig('erosclient-combat', (data) => {
       if (data.type !== 'config' || data.module !== 'aura') {
         return;
       }
@@ -2313,7 +2313,7 @@ try{
 
       const originalReadInput = game.readInput;
 
-      if (originalReadInput.__solsticeMoveFix) {
+      if (originalReadInput.__erosclientMoveFix) {
         return;
       }
 
@@ -2350,7 +2350,7 @@ try{
       };
 
       try {
-        Object.defineProperty(wrapped, '__solsticeMoveFix', { value: true });
+        Object.defineProperty(wrapped, '__erosclientMoveFix', { value: true });
       } catch {
 
       }
@@ -2359,7 +2359,7 @@ try{
     }
 
     function installClientMoveFix(player) {
-      if (!player || typeof player.tick !== 'function' || player.tick.__solsticeMoveFix) {
+      if (!player || typeof player.tick !== 'function' || player.tick.__erosclientMoveFix) {
         return;
       }
 
@@ -2385,7 +2385,7 @@ try{
       };
 
       try {
-        Object.defineProperty(wrapped, '__solsticeMoveFix', { value: true });
+        Object.defineProperty(wrapped, '__erosclientMoveFix', { value: true });
       } catch {
 
       }
@@ -2518,7 +2518,7 @@ try{
       };
 
       try {
-        Object.defineProperty(z.Net.tick, '__solsticeAuraNetTick', { value: true });
+        Object.defineProperty(z.Net.tick, '__erosclientAuraNetTick', { value: true });
       } catch {
 
       }
@@ -2574,7 +2574,7 @@ try{
         return null;
       }
 
-      const aim = window.SolsticeAuraAimPoint;
+      const aim = window.ErosClientAuraAimPoint;
 
       if (!aim || !aim.point || !aim.origin) {
         return null;
@@ -2594,7 +2594,7 @@ try{
 
       fireHooksInstalled = true;
 
-      if (typeof xz.trace === 'function' && !xz.trace.__solsticeAuraTrace) {
+      if (typeof xz.trace === 'function' && !xz.trace.__erosclientAuraTrace) {
         const originalTrace = xz.trace;
         const wrappedTrace = function auraTrace(game, shooter, origin, direction, ...rest) {
           const aim = currentAimInjection();
@@ -2613,11 +2613,11 @@ try{
           return originalTrace.call(this, game, shooter, origin, direction, ...rest);
         };
 
-        Object.defineProperty(wrappedTrace, '__solsticeAuraTrace', { value: true });
+        Object.defineProperty(wrappedTrace, '__erosclientAuraTrace', { value: true });
         xz.trace = wrappedTrace;
       }
 
-      if (typeof xz.tracer === 'function' && !xz.tracer.__solsticeAuraTracer) {
+      if (typeof xz.tracer === 'function' && !xz.tracer.__erosclientAuraTracer) {
         const originalTracer = xz.tracer;
         const wrappedTracer = function auraTracer(game, origin, endpoint, ...rest) {
           const aim = currentAimInjection();
@@ -2629,11 +2629,11 @@ try{
           return originalTracer.call(this, game, origin, endpoint, ...rest);
         };
 
-        Object.defineProperty(wrappedTracer, '__solsticeAuraTracer', { value: true });
+        Object.defineProperty(wrappedTracer, '__erosclientAuraTracer', { value: true });
         xz.tracer = wrappedTracer;
       }
 
-      if (typeof xz.fireSoundOf === 'function' && !xz.fireSoundOf.__solsticeAuraFireSound) {
+      if (typeof xz.fireSoundOf === 'function' && !xz.fireSoundOf.__erosclientAuraFireSound) {
         const originalFireSoundOf = xz.fireSoundOf;
         const wrappedFireSoundOf = function auraFireSoundOf(stack) {
           if (
@@ -2651,11 +2651,11 @@ try{
           return originalFireSoundOf.apply(this, arguments);
         };
 
-        Object.defineProperty(wrappedFireSoundOf, '__solsticeAuraFireSound', { value: true });
+        Object.defineProperty(wrappedFireSoundOf, '__erosclientAuraFireSound', { value: true });
         xz.fireSoundOf = wrappedFireSoundOf;
       }
 
-      if (typeof xz.spreadNow === 'function' && !xz.spreadNow.__solsticeAuraSpread) {
+      if (typeof xz.spreadNow === 'function' && !xz.spreadNow.__erosclientAuraSpread) {
         const originalSpread = xz.spreadNow;
         const wrappedSpread = function auraSpread(...args) {
           if (enabled && target && aimPoint && aimYaw !== null) {
@@ -2680,7 +2680,7 @@ try{
           return originalSpread.apply(this, args);
         };
 
-        Object.defineProperty(wrappedSpread, '__solsticeAuraSpread', { value: true });
+        Object.defineProperty(wrappedSpread, '__erosclientAuraSpread', { value: true });
         xz.spreadNow = wrappedSpread;
       }
 
@@ -2802,7 +2802,7 @@ try{
         }
       };
 
-      Object.defineProperty(wrappedFired, '__solsticeAuraFired', { value: true });
+      Object.defineProperty(wrappedFired, '__erosclientAuraFired', { value: true });
       xz.onFired = wrappedFired;
     }
 
@@ -2916,8 +2916,8 @@ try{
         singleTarget = null;
         renderAim = null;
         aimPoint = null;
-        window.SolsticeAuraTarget = null;
-        window.SolsticeAuraAimPoint = null;
+        window.ErosClientAuraTarget = null;
+        window.ErosClientAuraAimPoint = null;
         setAuraMouseHeld(false);
         clearFireAim();
         setFireHeld(false);
@@ -2930,8 +2930,8 @@ try{
         singleTarget = null;
         renderAim = null;
         aimPoint = null;
-        window.SolsticeAuraTarget = null;
-        window.SolsticeAuraAimPoint = null;
+        window.ErosClientAuraTarget = null;
+        window.ErosClientAuraAimPoint = null;
         setAuraMouseHeld(false);
         setFireHeld(false);
         return;
@@ -2944,8 +2944,8 @@ try{
         singleTarget = null;
         renderAim = null;
         aimPoint = null;
-        window.SolsticeAuraTarget = null;
-        window.SolsticeAuraAimPoint = null;
+        window.ErosClientAuraTarget = null;
+        window.ErosClientAuraAimPoint = null;
         setAuraMouseHeld(false);
         setFireHeld(false);
         return;
@@ -2958,8 +2958,8 @@ try{
         target = null;
         renderAim = null;
         aimPoint = null;
-        window.SolsticeAuraTarget = null;
-        window.SolsticeAuraAimPoint = null;
+        window.ErosClientAuraTarget = null;
+        window.ErosClientAuraAimPoint = null;
         setAuraMouseHeld(false);
         setFireHeld(false);
 
@@ -2972,9 +2972,9 @@ try{
 
       target = selected.actor;
       aimPoint = selected.point;
-      window.SolsticeAuraTarget = selected.actor;
-      window.SolsticeAuraTargetAt = performance.now();
-      window.SolsticeAuraAimPoint = {
+      window.ErosClientAuraTarget = selected.actor;
+      window.ErosClientAuraTargetAt = performance.now();
+      window.ErosClientAuraAimPoint = {
         origin: { x: eye.x, y: eye.y, z: eye.z },
         point: { x: selected.point.x, y: selected.point.y, z: selected.point.z },
         at: performance.now()
@@ -3015,7 +3015,7 @@ try{
     return;
   }
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -3083,7 +3083,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -3252,7 +3252,7 @@ try{
       queueMicrotask(release);
     }
 
-    bridge.onConfig('solstice-combat', (data) => {
+    bridge.onConfig('erosclient-combat', (data) => {
       if (data.type !== 'config' || data.module !== 'crouchshot') {
         return;
       }
@@ -3429,11 +3429,11 @@ try{
 (() => {
   'use strict';
 
-  if (SolsticeGames.isGameFrameLocation(location)) {
+  if (ErosClientGames.isGameFrameLocation(location)) {
     bootGame();
   }
 
-  const CHANNEL = 'solstice-movement';
+  const CHANNEL = 'erosclient-movement';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const MIN_SEND_INTERVAL_MS = 100;
   const HEARTBEAT_MS = 500;
@@ -3443,12 +3443,12 @@ try{
 
   function findGameFrame() {
     // 全部代码已经跑在游戏 iframe 里，配置直接发给自己，省掉跨 frame 一跳
-    if (SolsticeGames.isGameFrameLocation(location)) {
+    if (ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (SolsticeGames.isGameFrame(frame)) {
+      if (ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -3512,7 +3512,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -3569,7 +3569,7 @@ try{
       }
     }
 
-    bridge.onConfig('solstice-movement', (data) => {
+    bridge.onConfig('erosclient-movement', (data) => {
       if (data.type !== 'config' || data.module !== 'sprint') {
         return;
       }
@@ -3619,11 +3619,11 @@ try{
 (() => {
   'use strict';
 
-  if (SolsticeGames.isGameFrameLocation(location)) {
+  if (ErosClientGames.isGameFrameLocation(location)) {
     bootGame();
   }
 
-  const CHANNEL = 'solstice-movement';
+  const CHANNEL = 'erosclient-movement';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -3632,12 +3632,12 @@ try{
 
   function findGameFrame() {
     // 全部代码已经跑在游戏 iframe 里，配置直接发给自己，省掉跨 frame 一跳
-    if (SolsticeGames.isGameFrameLocation(location)) {
+    if (ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (SolsticeGames.isGameFrame(frame)) {
+      if (ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -3691,7 +3691,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -3725,7 +3725,7 @@ try{
       }
     }
 
-    bridge.onConfig('solstice-movement', (data) => {
+    bridge.onConfig('erosclient-movement', (data) => {
       if (data.type !== 'config' || data.module !== 'nojumpdelay') {
         return;
       }
@@ -3876,11 +3876,11 @@ try{
 (() => {
   'use strict';
 
-  if (SolsticeGames.isGameFrameLocation(location)) {
+  if (ErosClientGames.isGameFrameLocation(location)) {
     bootGame();
   }
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -3889,12 +3889,12 @@ try{
 
   function findGameFrame() {
     // 全部代码已经跑在游戏 iframe 里，配置直接发给自己，省掉跨 frame 一跳
-    if (SolsticeGames.isGameFrameLocation(location)) {
+    if (ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (SolsticeGames.isGameFrame(frame)) {
+      if (ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -3956,7 +3956,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -4044,7 +4044,7 @@ try{
       return angles;
     }
 
-    bridge.onConfig('solstice-combat', (data) => {
+    bridge.onConfig('erosclient-combat', (data) => {
       if (data.type === 'config' && data.module === 'antiaim') {
         enabled = Boolean(data.enabled);
         mode = data.mode === 'Yaw' ? 'Yaw' : 'Jiggle';
@@ -4119,7 +4119,7 @@ try{
  *
  * 引擎自带的视角切换：(perspective + 1) % 3，
  * 0 第一人称、1 背后、2 正面（js_companion.js 里 2 会把朝向取反）。
- * 本模块只是把它锁在指定档位，切换逻辑在 solstice-game.js 的 stepThirdPersonView。
+ * 本模块只是把它锁在指定档位，切换逻辑在 erosclient-game.js 的 stepThirdPersonView。
  */
 (() => {
   'use strict';
@@ -4253,7 +4253,7 @@ try{
  * 设置项与游戏侧 stepESP 读取的键一一对应，面板上调立刻生效。
  * 绘制在游戏 iframe 的覆盖层里，跟游戏画面同帧，第三人称也对得上。
  *
- * 游戏侧读取的键（extension/solstice-game.js → stepESP）：
+ * 游戏侧读取的键（extension/erosclient-game.js → stepESP）：
  *   range / ratio / health / distance / rainbow / alpha / allyDraw
  *
  * 名称、骨骼、追踪线是独立模块（Nametags / Skeleton / Tracers），不在这里。
@@ -4292,11 +4292,11 @@ try{
 (() => {
   'use strict';
 
-  if (SolsticeGames.isGameFrameLocation(location)) {
+  if (ErosClientGames.isGameFrameLocation(location)) {
     bootGame();
   }
 
-  const CHANNEL = 'solstice-player';
+  const CHANNEL = 'erosclient-player';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -4305,12 +4305,12 @@ try{
 
   function findGameFrame() {
     // 全部代码已经跑在游戏 iframe 里，配置直接发给自己，省掉跨 frame 一跳
-    if (SolsticeGames.isGameFrameLocation(location)) {
+    if (ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (SolsticeGames.isGameFrame(frame)) {
+      if (ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -4364,7 +4364,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -4381,7 +4381,7 @@ try{
   }
 
   function installGame(bridge) {
-    const storageKey = 'solstice.customname';
+    const storageKey = 'erosclient.customname';
     let enabled = false;
     let customName = '';
     let fallbackName = '匿名干员';
@@ -4437,7 +4437,7 @@ try{
       input.maxLength = 32;
       input.autocomplete = 'off';
       input.spellcheck = false;
-      input.className = `${existing.className || ''} solstice-custom-name`.trim();
+      input.className = `${existing.className || ''} erosclient-custom-name`.trim();
       input.value = customName || fallbackName || '匿名干员';
       input.style.cssText = [
         'width: 100%',
@@ -4555,7 +4555,7 @@ try{
       }
     }
 
-    bridge.onConfig('solstice-player', (data) => {
+    bridge.onConfig('erosclient-player', (data) => {
       if (data.type === 'config' && data.module === 'customname') {
         setEnabled(Boolean(data.enabled));
       }

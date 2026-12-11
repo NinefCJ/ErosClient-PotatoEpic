@@ -17,7 +17,7 @@ try{
  * 参数 { key, from, target, reason, text }，reason 取值 cheat / abuse / grief / other。
  * 只有 P2P 房间模式（game.net.room）才有这个入口，天梯排位没有对应接口。
  *
- * 这里只声明界面，执行在 extension/solstice-game.js 的 stepAutoReport。
+ * 这里只声明界面，执行在 extension/erosclient-game.js 的 stepAutoReport。
  */
 (() => {
   'use strict';
@@ -42,32 +42,32 @@ try{
 try{
 
 /*
- * Solstice Plus —— 客户端功能扩展包（UI 侧声明）
+ * ErosClient Plus —— 客户端功能扩展包（UI 侧声明）
  *
- * 走独立通道 solstice-plus，与既有 solstice-combat / solstice-config / solstice-esp
+ * 走独立通道 erosclient-plus，与既有 erosclient-combat / erosclient-config / erosclient-esp
  * 完全隔离：本包只负责把开关与设置下发到游戏 iframe，实际执行在
- * extension/solstice-plus.js 里按 step 挂载。
+ * extension/erosclient-plus.js 里按 step 挂载。
  *
  * 设置项格式与 register()/settings-plus.js 严格一致：
  *   { t:'b'|'s'|'e', n:显示名, k:配置键, d:说明, v:默认, min,max,step, vals }
- * 配置键 k 必须与 solstice-plus.js 里 num(id,'键',默认) 的键逐字相同。
+ * 配置键 k 必须与 erosclient-plus.js 里 num(id,'键',默认) 的键逐字相同。
  */
 (() => {
   'use strict';
 
-  const K = window.SolsticeKit;
+  const K = window.ErosClientKit;
 
   if (!K || typeof K.define !== 'function') {
     return;
   }
 
-  if (window.__solsticePlusPack) {
+  if (window.__erosclientPlusPack) {
     return;
   }
 
-  window.__solsticePlusPack = '1.5';
+  window.__erosclientPlusPack = '1.5';
 
-  const CH = 'solstice-plus';
+  const CH = 'erosclient-plus';
 
   // ---------------------------------------------------------------------------
   // Combat
@@ -272,7 +272,7 @@ try{
     channel: CH,
     category: 'Misc',
     modules: [
-      /* Nuker / Scaffold 已合并到 Plus/DeepPack.js（真实实现在 extension/solstice-deep.js：
+      /* Nuker / Scaffold 已合并到 Plus/DeepPack.js（真实实现在 extension/erosclient-deep.js：
          breakBlock / placeAt + ACF 闸门 + 单机限定）。这里不再重复声明，
          否则同 id 会有两套设置项互相覆盖。 */
       {
@@ -300,7 +300,7 @@ try{
   });
 
   // ---------------------------------------------------------------------------
-  // Visual（文本 HUD 类，画在游戏 iframe 内的 #solstice-plus-hud）
+  // Visual（文本 HUD 类，画在游戏 iframe 内的 #erosclient-plus-hud）
   // ---------------------------------------------------------------------------
 
   K.define({

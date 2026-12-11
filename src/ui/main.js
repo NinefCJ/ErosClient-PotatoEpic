@@ -86,7 +86,7 @@ let __tclk=[false,false,false];
 const __TAP_TOL=8;
 
 function __ftGeom(){
-  const g=window.__solsticeFt;
+  const g=window.__erosclientFt;
   return (S.open&&g&&g.ready)?g:null;
 }
 
@@ -162,7 +162,7 @@ function __scrollDispatch(dy, s) {
        也该能滚当前分类，否则用起来就是「拖不动」。横向与顶部仍做限制，
        免得在顶部页签条上误滚列表。 */
     try {
-      const act = (typeof window.__solsticeActiveCat === 'function') ? window.__solsticeActiveCat() : -1;
+      const act = (typeof window.__erosclientActiveCat === 'function') ? window.__erosclientActiveCat() : -1;
       const ac = (act >= 0) ? cats[act] : null;
       if (ac && p.gx >= ac.x - 2 && p.gx <= ac.x + CAT_W + 2 && p.gy >= ac.y - 2) hit = act;
     } catch (_) { }
@@ -305,18 +305,18 @@ function isTypingEl(el){
 window.addEventListener('keydown',e=>{
   // 长按的自动重复一律丢掉：以前按住一下就是几十次 keydown，面板开-关-开-关地闪
   if(e.repeat||e.isComposing) return;
-  if(!document.getElementById('solstice-root')) return;
+  if(!document.getElementById('erosclient-root')) return;
   const isToggleKey=(e.key==='Tab'||e.code==='Tab'||e.key==='Insert'||e.code==='Insert');
   if(isToggleKey&&!isTypingEl(document.activeElement)){
     e.preventDefault();
-    // 统一走 uiToggle，禁止裸写 S.open：裸写不会同步 data-solstice-open 和
+    // 统一走 uiToggle，禁止裸写 S.open：裸写不会同步 data-erosclient-open 和
     // pointer-events，面板关掉之后鼠标还被覆盖层抓着就是这个原因
     if(!S.binding){ uiToggle(); killHint(); }
     return;
   }
   if(e.key==='Escape'){
     e.preventDefault();
-    if(S.binding){ S.binding.key=e.key==='Escape'?0:(e.code||e.key); if(window.Solstice?.saveModuleBind) window.Solstice.saveModuleBind(S.binding); S.binding=null; return; }
+    if(S.binding){ S.binding.key=e.key==='Escape'?0:(e.code||e.key); if(window.ErosClient?.saveModuleBind) window.ErosClient.saveModuleBind(S.binding); S.binding=null; return; }
     if(S.bindBool){ S.bindBool.key=e.keyCode===27?0:e.keyCode; S.bindBool=null; return; }
     if(S.picker){ S.picker=null; return; }
     if(S.open){ uiSetOpen(false); return; }
@@ -349,11 +349,11 @@ if(hintEl){
 
 /* 鼠标畅通看门狗
  * S.open 为真但这一帧没画出来（模块异常、被更高层挡住、画布尺寸为 0），
- * 就立刻把 #solstice-root 的 pointer-events 收回 none，页面点击/滚动马上恢复。
+ * 就立刻把 #erosclient-root 的 pointer-events 收回 none，页面点击/滚动马上恢复。
  * 只有「真画出来了」的 500ms 内才允许覆盖层拦鼠标。
  */
 function uiGuardPointer(ts){
-  const host=document.getElementById('solstice-root');
+  const host=document.getElementById('erosclient-root');
   if(!host) return;
   const show=uiShouldShow();
   const painted=(ts-(S.__drawnAt||0))<500;
@@ -365,7 +365,7 @@ function uiGuardPointer(ts){
 let lastTs=0;
 let lastPaint=0, ftAcc=0, ftN=0;
 // 面板关闭时的 HUD 限帧，读数来自 FxQuality 模块的 Idle Fps
-const idleFps=()=>{const v=Number(window.SOLSTICE_IDLE_FPS);return v>=10?Math.min(240,v):30;};
+const idleFps=()=>{const v=Number(window.EROSCLIENT_IDLE_FPS);return v>=10?Math.min(240,v):30;};
 function frame(ts){
   requestAnimationFrame(frame);
   NOW_MS=ts;
@@ -396,22 +396,22 @@ function frame(ts){
     const avg = ftAcc/ftN;
     ftAcc = 0; ftN = 0;
     // Quality=Auto 时按实测帧时间在满档与半档之间来回切
-    if (window.SOLSTICE_FX_AUTO) {
-      const cur = Number(window.SOLSTICE_FX);
+    if (window.EROSCLIENT_FX_AUTO) {
+      const cur = Number(window.EROSCLIENT_FX);
       const lv = isFinite(cur) ? cur : 1;
-      if (avg > 26 && lv > 0.5) { window.SOLSTICE_FX = 0.5; fxFlushCaches(); }
-      else if (avg < 19 && lv < 1) { window.SOLSTICE_FX = 1; fxFlushCaches(); }
+      if (avg > 26 && lv > 0.5) { window.EROSCLIENT_FX = 0.5; fxFlushCaches(); }
+      else if (avg < 19 && lv < 1) { window.EROSCLIENT_FX = 1; fxFlushCaches(); }
     }
-    if (!window.SOLSTICE_NO_AUTODPR) {
-      const rawLvl = Number(window.SOLSTICE_DPR_LEVEL);
+    if (!window.EROSCLIENT_NO_AUTODPR) {
+      const rawLvl = Number(window.EROSCLIENT_DPR_LEVEL);
       const curLvl = isFinite(rawLvl) && rawLvl > 0 && rawLvl <= 1 ? rawLvl : 1;
       if (avg > 26 && active && curLvl > 0.75) {
         // 掉帧：降一档到 0.75，不连环再降
-        window.SOLSTICE_DPR_LEVEL = 0.75;
+        window.EROSCLIENT_DPR_LEVEL = 0.75;
         resize();
       } else if (avg < 20 && curLvl < 1) {
         // 帧时间恢复就必须升回满档，否则压下去一次就永久发虚
-        window.SOLSTICE_DPR_LEVEL = 1;
+        window.EROSCLIENT_DPR_LEVEL = 1;
         resize();
       }
     }
@@ -470,9 +470,9 @@ function frame(ts){
   MODS.forEach(m=>{m.__clicked=false;});
 }
 
-// 现场自检：控制台执行 __solsticeDiag() 就能看到面板/画质/鼠标状态
-window.__solsticeDiag = function(){
-  const host=document.getElementById('solstice-root');
+// 现场自检：控制台执行 __erosclientDiag() 就能看到面板/画质/鼠标状态
+window.__erosclientDiag = function(){
+  const host=document.getElementById('erosclient-root');
   const fx=getMod('FxQuality');
   const q=fx&&fx.settings?fx.settings.find(s=>s.n==='Quality'):null;
   return {
@@ -485,8 +485,8 @@ window.__solsticeDiag = function(){
     canvasH:typeof H!=='undefined'?H:null,
     qualityIndex:q?q.v:null,
     qualityName:q?q.vals[q.v]:null,
-    fxGlobal:window.SOLSTICE_FX,
-    fxAuto:window.SOLSTICE_FX_AUTO,
+    fxGlobal:window.EROSCLIENT_FX,
+    fxAuto:window.EROSCLIENT_FX_AUTO,
     renderErr:S.__renderErr||null,
     renderErrs:S.__renderErrs||null
   };
@@ -514,9 +514,9 @@ requestAnimationFrame(frame);
   'use strict';
 
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
-  const CONFIG_KEY = 'solstice.configs';
-  const DEFAULT_KEY = 'solstice.config.default';
-  const BIND_KEY = 'solstice.binds';
+  const CONFIG_KEY = 'erosclient.configs';
+  const DEFAULT_KEY = 'erosclient.config.default';
+  const BIND_KEY = 'erosclient.binds';
   const CONFIG_VERSION = 1;
   const COMMANDS = [
     {
@@ -542,7 +542,7 @@ requestAnimationFrame(frame);
   /* 上游 LoHJG/solstice-goldenhour: CustomServer 控制台命令，PotatoEpic 站点不注册 */
   const POTATO = (() => {
     try {
-      return window.SolsticeGameId === 'potatoepic' || location.pathname.includes('/potatoepic/');
+      return window.ErosClientGameId === 'potatoepic' || location.pathname.includes('/potatoepic/');
     } catch (_) { return false; }
   })();
 
@@ -654,15 +654,15 @@ requestAnimationFrame(frame);
   let lastTriggerAt = 0;
 
   function log(...args) {
-    console.log('%c[Solstice]', 'color:#ff5fa2;font-weight:bold', ...args);
+    console.log('%c[ErosClient]', 'color:#ff5fa2;font-weight:bold', ...args);
   }
 
   function warn(...args) {
-    console.warn('%c[Solstice]', 'color:#ffb347;font-weight:bold', ...args);
+    console.warn('%c[ErosClient]', 'color:#ffb347;font-weight:bold', ...args);
   }
 
   function error(...args) {
-    console.error('%c[Solstice]', 'color:#ff4d4d;font-weight:bold', ...args);
+    console.error('%c[ErosClient]', 'color:#ff4d4d;font-weight:bold', ...args);
   }
 
   function readJson(key, fallback) {
@@ -1187,7 +1187,7 @@ requestAnimationFrame(frame);
 
   function commandServer(address) {
     if (!address) {
-      const current = window.SolsticeCustomServer?.current?.();
+      const current = window.ErosClientCustomServer?.current?.();
       if (current) {
         log(`CustomServer: ${current.mode}${current.target ? ` · ${current.target}` : ''}`);
       } else {
@@ -1197,7 +1197,7 @@ requestAnimationFrame(frame);
     }
 
     try {
-      const target = window.SolsticeCustomServer?.set(address);
+      const target = window.ErosClientCustomServer?.set(address);
       if (!target) throw new Error('CustomServer is not loaded.');
       log(`CustomServer set to ${target} (Custom mode).`);
     } catch (cause) {
@@ -1233,7 +1233,7 @@ requestAnimationFrame(frame);
   function isGameSource(source) {
     for (const frame of document.querySelectorAll('iframe')) {
       if (
-        SolsticeGames.isGameFrame(frame) &&
+        ErosClientGames.isGameFrame(frame) &&
         frame.contentWindow === source
       ) {
         return true;
@@ -1267,7 +1267,7 @@ requestAnimationFrame(frame);
 
     const data = event.data;
 
-    if (data?.channel === 'solstice-key' && data.type === 'down') {
+    if (data?.channel === 'erosclient-key' && data.type === 'down') {
       triggerBound(normalizeCode(data.code || data.key));
     }
   });
@@ -1280,7 +1280,7 @@ requestAnimationFrame(frame);
     loadConfig(defaultConfig, true);
   }
 
-  window.Solstice = {
+  window.ErosClient = {
     help: commandHelp,
     bind: commandBind,
     config: commandConfig,
@@ -1292,7 +1292,7 @@ requestAnimationFrame(frame);
   window.sol = execute;
 
   if (!POTATO) {
-    window.Solstice.server = commandServer;
+    window.ErosClient.server = commandServer;
     if (typeof window.server === 'undefined') {
       window.server = commandServer;
     }
@@ -1310,12 +1310,12 @@ requestAnimationFrame(frame);
     window.config = commandConfig;
   }
 
-  if (!window.__solsticeConsoleHint) {
-    window.__solsticeConsoleHint = true;
+  if (!window.__erosclientConsoleHint) {
+    window.__erosclientConsoleHint = true;
     console.log(
       POTATO
-        ? '%c[Solstice]%c Console commands: sol("help") | sol("bind Aura R") | sol("config save main")'
-        : '%c[Solstice]%c Console commands: sol("help") | sol("bind Aura R") | sol("config save main") | sol("server ip:port")',
+        ? '%c[ErosClient]%c Console commands: sol("help") | sol("bind Aura R") | sol("config save main")'
+        : '%c[ErosClient]%c Console commands: sol("help") | sol("bind Aura R") | sol("config save main") | sol("server ip:port")',
       'color:#ff5fa2;font-weight:bold',
       'color:inherit'
     );

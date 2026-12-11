@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = path.join(__dirname, '..', 'solstice-unified', 'src', 'mods', 'visual.js');
+const SRC = path.join(__dirname, '..', 'erosclient-unified', 'src', 'mods', 'visual.js');
 const src = fs.readFileSync(SRC, 'utf8');
 
 function must(re, label) {

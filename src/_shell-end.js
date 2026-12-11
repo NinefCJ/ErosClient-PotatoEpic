@@ -1,5 +1,5 @@
 /* ===== 仅 userscript 外壳：UI 侧 try 的收尾 + 启动 =====
- * 闭合顺序：__solsticeStartUI 的 try/catch → 函数的 } → _preamble IIFE 的 })();
+ * 闭合顺序：__erosclientStartUI 的 try/catch → 函数的 } → _preamble IIFE 的 })();
  */
     } catch (e) {
       __SX_ERRS.push('FATAL@' + window.__SXSEG + ': ' + (e && e.message));
@@ -10,13 +10,13 @@
 
   (function __sxBoot() {
     if (document.documentElement) {
-      __solsticeStartUI();
+      __erosclientStartUI();
     } else {
       var n = 0;
       var tk = setInterval(function () {
         if (document.documentElement || ++n > 800) {
           clearInterval(tk);
-          __solsticeStartUI();
+          __erosclientStartUI();
         }
       }, 8);
     }

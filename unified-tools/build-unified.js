@@ -1,4 +1,4 @@
-/* 从 solstice-unified/src 构建 Solstice v1.9.28 全部产物。
+/* 从 erosclient-unified/src 构建 ErosClient v1.9.28 全部产物。
  *
  * v1.9.28 相比 1.9.27 的构建变化：
  *   1. UI / game bundle 改成「按 segments.json 全量重拼」，不再往旧 bundle 里追加代码。
@@ -13,8 +13,8 @@ const { execFileSync } = require('child_process');
 
 // 仓库根 = 本文件所在目录的上一级。以前这里写死 H:/Opencode/Workspace/1，
 // clone 到别处就构建不了，上 GitHub 必须先改掉。
-const ROOT = process.env.SOLSTICE_ROOT || path.resolve(__dirname, '..');
-const UNIFIED = path.join(ROOT, 'solstice-unified');
+const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
+const UNIFIED = path.join(ROOT, 'erosclient-unified');
 const SRC = path.join(UNIFIED, 'src');
 const TOOLS = path.join(UNIFIED, 'tools');
 
@@ -23,14 +23,14 @@ const SEGS = JSON.parse(fs.readFileSync(path.join(TOOLS, 'segments.json'), 'utf8
 /* 版本号单一来源：segments.json。改版本只改一处，build/verify/smoke 一起跟。 */
 const VERSION = SEGS.version || '1.0.0';
 
-const OUT = path.join(ROOT, 'solstice-' + VERSION);
+const OUT = path.join(ROOT, 'erosclient-' + VERSION);
 // 扩展骨架（manifest + 字体/纹理等二进制资源）不进仓库：
-//   SOLSTICE_BASE 指到任意一版解包后的扩展目录即可，默认 solstice-<base>。
-const BASE = process.env.SOLSTICE_BASE || path.join(ROOT, 'solstice-' + (SEGS.base || '1.9.27'));
-const TMP = path.join(require('os').tmpdir(), 'solstice_build_' + VERSION.replace(/\./g, ''));
+//   EROSCLIENT_BASE 指到任意一版解包后的扩展目录即可，默认 erosclient-<base>。
+const BASE = process.env.EROSCLIENT_BASE || path.join(ROOT, 'erosclient-' + (SEGS.base || '1.9.27'));
+const TMP = path.join(require('os').tmpdir(), 'erosclient_build_' + VERSION.replace(/\./g, ''));
 // Python 只用来打 zip（保持与历史产物一致的压缩参数），可用 PYTHON 覆盖
 const PY = process.env.PYTHON || 'python';
-const ZIPPY = path.join(ROOT, 'zip-solstice-1926.py');
+const ZIPPY = path.join(ROOT, 'zip-erosclient-1926.py');
 
 // 增量目录（旧版本名的那份）补进根目录的文件，构建结束时打进 build-manifest.json 便于核对
 const MERGED = [];
@@ -45,7 +45,7 @@ const STANDALONE = [
   'modules/Player/CreativeInv.js',
   'modules/Visual/LevelInfo.js',
   'modules/Misc/CustomServer.js',
-  'extension/solstice-deep.js'
+  'extension/erosclient-deep.js'
 ];
 
 function mkdir(p) { fs.mkdirSync(p, { recursive: true }); }
@@ -69,7 +69,7 @@ function buildUserscript(mobile) {
   s = s.replace(/^\/\/ @version\s+.*$/m, '// @version        ' + VERSION);
 
   if (mobile) {
-    s = s.replace(/^\/\/ @name\s+.*$/m, '// @name         Solstice Mobile - PotatoEpic');
+    s = s.replace(/^\/\/ @name\s+.*$/m, '// @name         ErosClient Mobile - PotatoEpic');
     s = s.replace(/^\/\/ @description.*$/m,
       '// @description  手机版（Via / 触屏浏览器）· 账号双模式 · 深水包（商店/签到/矿脉/生物）· ACF v2 自检');
   } else {
@@ -117,7 +117,7 @@ function patchManifest(text, variant) {
 }
 
 const COOKIE_BRIDGE = `
-// Solstice cookie bridge —— AccountSuite 的 Cookie 写入通道
+// ErosClient cookie bridge —— AccountSuite 的 Cookie 写入通道
 (function () {
   if (self.__solCookieBridge) return;
   self.__solCookieBridge = true;
@@ -126,7 +126,7 @@ const COOKIE_BRIDGE = `
     : ((typeof browser !== 'undefined' && browser.cookies) ? browser.cookies : null);
   function reply(res, obj) { try { res(obj); } catch (e) {} }
   function listener(msg, sender, res) {
-    if (!msg || msg.type !== 'solstice-cookie-set') return false;
+    if (!msg || msg.type !== 'erosclient-cookie-set') return false;
     if (!api || !api.set) { reply(res, { ok: false, count: -1 }); return false; }
     var cookies = Array.isArray(msg.cookies) ? msg.cookies : [];
     var domains = Array.isArray(msg.domains) && msg.domains.length ? msg.domains : ['.bilibili.com'];
@@ -160,7 +160,7 @@ function patchBackground(s) {
     "if (!ALLOW.includes(url) && !/^http:\/\/127\.0\.0\.1:8844\/api\/bili\//.test(url)) {");
   s = s.replace("headers: { 'Content-Type': 'application/x-www-form-urlencoded' },",
     "headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://passport.bilibili.com/' },");
-  if (s.indexOf('solstice-cookie-set') >= 0) return s;
+  if (s.indexOf('erosclient-cookie-set') >= 0) return s;
   return s + '\n' + COOKIE_BRIDGE;
 }
 function walk(dir, cb) {
@@ -174,8 +174,8 @@ function walk(dir, cb) {
 function main() {
   rm(TMP); rm(OUT); mkdir(TMP); mkdir(OUT);
 
-  write(path.join(OUT, 'Solstice-v' + VERSION + '.user.js'), buildUserscript(false));
-  write(path.join(OUT, 'Solstice-v' + VERSION + '-Mobile.user.js'), buildUserscript(true));
+  write(path.join(OUT, 'ErosClient-v' + VERSION + '.user.js'), buildUserscript(false));
+  write(path.join(OUT, 'ErosClient-v' + VERSION + '-Mobile.user.js'), buildUserscript(true));
 
   const variants = ['chrome', 'firefox', 'mobile', 'mv2'];
 
@@ -193,7 +193,7 @@ function main() {
     // protocol.js、token-login.js、Seed2Item.html、rise/* 全被丢掉，而 manifest 的
     // web_accessible_resources 还在引用 cookie-writer —— 装上去就是个坏包。
     // 正确做法是按增量语义「叠加」：manifest 目录作根，其余目录里的文件补进去。
-    const top = 'Solstice-v' + VERSION + '-' + v;
+    const top = 'ErosClient-v' + VERSION + '-' + v;
     const dirs = fs.readdirSync(dest)
       .filter((n) => fs.statSync(path.join(dest, n)).isDirectory())
       .sort();
@@ -259,26 +259,26 @@ function main() {
       }
     }
 
-    zip(dest, path.join(OUT, 'Solstice-v' + VERSION + '-' + v + '.zip'));
+    zip(dest, path.join(OUT, 'ErosClient-v' + VERSION + '-' + v + '.zip'));
   }
 
   const allDir = path.join(TMP, 'all');
   mkdir(allDir);
 
   for (const v of variants) {
-    fs.copyFileSync(path.join(OUT, 'Solstice-v' + VERSION + '-' + v + '.zip'),
-      path.join(allDir, 'Solstice-v' + VERSION + '-' + v + '.zip'));
+    fs.copyFileSync(path.join(OUT, 'ErosClient-v' + VERSION + '-' + v + '.zip'),
+      path.join(allDir, 'ErosClient-v' + VERSION + '-' + v + '.zip'));
   }
 
-  zip(allDir, path.join(OUT, 'Solstice-v' + VERSION + '-All.zip'));
+  zip(allDir, path.join(OUT, 'ErosClient-v' + VERSION + '-All.zip'));
 
   write(path.join(UNIFIED, 'tools', 'build-manifest.json'), JSON.stringify({
     version: VERSION, userscript: userOrder, game: gameOrder, ui: uiOrder, merged: MERGED
   }, null, 2) + '\n');
 
-  /* 文档放进产物目录：OUT 每次构建都会重建，所以文档的正本放在 solstice-docs/，
+  /* 文档放进产物目录：OUT 每次构建都会重建，所以文档的正本放在 erosclient-docs/，
      这里每次拷一份过去，避免改完文档又被下一次构建删掉。 */
-  const DOCS = path.join(ROOT, 'solstice-docs');
+  const DOCS = path.join(ROOT, 'erosclient-docs');
 
   if (fs.existsSync(DOCS)) {
     for (const name of fs.readdirSync(DOCS)) {

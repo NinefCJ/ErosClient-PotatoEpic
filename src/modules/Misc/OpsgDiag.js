@@ -106,7 +106,7 @@ try{
   }
 
   try {
-    Object.defineProperty(window, '__solsticeOpsg', {
+    Object.defineProperty(window, '__erosclientOpsg', {
       value: {
         report,
         calls: () => S.calls.slice(),

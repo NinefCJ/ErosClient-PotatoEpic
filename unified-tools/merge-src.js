@@ -14,17 +14,17 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = 'H:/Opencode/Workspace/1';
-const SRC = path.join(ROOT, 'solstice-unified/src');
-const TOOLS = path.join(ROOT, 'solstice-unified/tools');
-const BACK = path.join(ROOT, 'solstice-unified/_src-backup-1.9.28');
+const SRC = path.join(ROOT, 'erosclient-unified/src');
+const TOOLS = path.join(ROOT, 'erosclient-unified/tools');
+const BACK = path.join(ROOT, 'erosclient-unified/_src-backup-1.9.28');
 
 const SEGS = JSON.parse(fs.readFileSync(path.join(TOOLS, 'segments.json'), 'utf8'));
 
 /* ---------------------------------------------------------------- 分组 */
 /* 用段名描述，脚本自己去找序号 —— 比手写下标可靠 */
 const GROUPS = [
-  { out: 'ext/combat.js', members: ['extension/solstice-gun.js', 'extension/solstice-combatfx.js'] },
-  { out: 'ext/plus-aura.js', members: ['extension/solstice-plus.js', 'extension/solstice-aura.js'] },
+  { out: 'ext/combat.js', members: ['extension/erosclient-gun.js', 'extension/erosclient-combatfx.js'] },
+  { out: 'ext/plus-aura.js', members: ['extension/erosclient-plus.js', 'extension/erosclient-aura.js'] },
   {
     out: 'ui/core.js',
     members: ['extension/boot.js', 'js/status-bus.js', 'js/core.js', 'js/mobile-shell.js']
@@ -115,7 +115,7 @@ for (const g of GROUPS) {
   }
 }
 
-backup(allMembers.concat(['extension/solstice-deep.js']));
+backup(allMembers.concat(['extension/erosclient-deep.js']));
 
 const merged = [];
 

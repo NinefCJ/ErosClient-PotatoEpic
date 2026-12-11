@@ -1,9 +1,9 @@
-/* 把 goldenhour 的模块源包成 Solstice 统一源码段。 */
+/* 把 goldenhour 的模块源包成 ErosClient 统一源码段。 */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const GOLDEN = 'C:/Users/Admin/AppData/Local/Temp/golden';
-const SRC = 'H:/Opencode/Workspace/1/solstice-unified/src';
+const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
 
 const FILES = [
   'extension/potato-game-bridge.js',

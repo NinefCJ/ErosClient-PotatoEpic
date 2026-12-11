@@ -4,11 +4,11 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = 'H:/Opencode/Workspace/1';
-const SRC = path.join(ROOT, 'solstice-unified', 'src');
-const OUT = path.join(ROOT, 'solstice-unified', 'tools');
-const USER = path.join(ROOT, 'solstice-1.9.26', 'Solstice-v1.9.26.user.js');
-const GAME = path.join(ROOT, 'solstice-1.9.26', '_ref', 'extension', '__bundle-game.js');
-const UI = path.join(ROOT, 'solstice-1.9.26', '_ref', 'js', '__bundle-ui.js');
+const SRC = path.join(ROOT, 'erosclient-unified', 'src');
+const OUT = path.join(ROOT, 'erosclient-unified', 'tools');
+const USER = path.join(ROOT, 'erosclient-1.9.26', 'Solstice-v1.9.26.user.js');
+const GAME = path.join(ROOT, 'erosclient-1.9.26', '_ref', 'extension', '__bundle-game.js');
+const UI = path.join(ROOT, 'erosclient-1.9.26', '_ref', 'js', '__bundle-ui.js');
 
 fs.mkdirSync(SRC, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });

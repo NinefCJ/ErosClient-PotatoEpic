@@ -1,7 +1,7 @@
-# ErosClient · Solstice for PotatoEpic
+# ErosClient for PotatoEpic
 
 > 仓库：[NinefCJ/ErosClient-PotatoEpic](https://github.com/NinefCJ/ErosClient-PotatoEpic)
-> 当前版本：**1.0.0**（版本号唯一来源：`solstice-unified/tools/segments.json`）
+> 当前版本：**1.0.0**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
 
 《土豆史诗》（POTATO EPIC · VOXEL SHOOTER，B 站小游戏）的浏览器客户端增强包。
 一份源码产出两种形态：**油猴脚本**（桌面 / Via / Kiwi）与**浏览器扩展**（Chrome / Firefox / Mobile / MV2）。
@@ -25,7 +25,7 @@ Solstice 这个名号，始于一位已经停下的先行者——
 其自称「最强分支」的 `alwayswin-cod` 由 bsk10ww 延续。
 
 仓库现已在 GitHub 归档，最后一次提交停在 2026-12-01 的 `[/]`，最后更新 2026-12-07。
-9 颗星、3 次 fork，加上 Solstice 这个名字本身，就是它留下的全部。
+9 颗星、3 次 fork，加上 ErosClient 这个名字本身，就是它留下的全部。
 
 愿它安息。我们仍在这条路上。
 
@@ -58,7 +58,7 @@ Solstice 这个名号，始于一位已经停下的先行者——
 | `GunInfo` | 枪名、弹匣/备弹、伤害×弹丸、穿透、射速、实时散布角、后坐与已压角度 |
 | `RecoilControl` | 每发反向补 pitch，抵消引擎后坐（gain 可调） |
 | `SpreadGate` | 只在散布角 ≤ 目标角半径时出手，这一发必中 |
-| `NoSpread` | 零散布，经 `window.__solsticeCheat()` 共享 state 接管三个入口 |
+| `NoSpread` | 零散布，经 `window.__erosclientCheat()` 共享 state 接管三个入口 |
 | `NoRecoil` | 兼容旧版的后坐力抑制通道 |
 | `FastShot` / `InfAmmo` | 射击间隔压制 / 弹药与换弹旁路 |
 
@@ -104,8 +104,8 @@ Solstice 这个名号，始于一位已经停下的先行者——
 | 6 | Astolfo | 移植自 `perzeroo/Astolfo-Like-Clickgui`：彩色分类列、左键拖列/右键展开、模块彩色高亮、布尔/模式/数值三种设置行 |
 
 Samsara/Moon/Krs 支持 `Opai Color` / `Moon Color` 配色切换，手机端页签分类 + 长按展开设置。
-移植规格与来源见 [`solstice-docs/1.0.0-三套UI接入-Samsara默认.md`](solstice-docs/1.0.0-三套UI接入-Samsara默认.md)
-与 [`solstice-docs/1.0.0-Astolfo接入与Fatality完善.md`](solstice-docs/1.0.0-Astolfo接入与Fatality完善.md)。
+移植规格与来源见 [`erosclient-docs/1.0.0-三套UI接入-Samsara默认.md`](erosclient-docs/1.0.0-三套UI接入-Samsara默认.md)
+与 [`erosclient-docs/1.0.0-Astolfo接入与Fatality完善.md`](erosclient-docs/1.0.0-Astolfo接入与Fatality完善.md)。
 
 灵动岛（轮廓 clip、弹簧动画、FPS Sparkline、Quick Actions）、HUD、
 水印、音乐播放器、Offscreen、RangeRing、HitRate 等。
@@ -121,7 +121,7 @@ Samsara/Moon/Krs 支持 `Opai Color` / `Moon Color` 配色切换，手机端页�
 ### 油猴脚本
 
 1. 安装 Tampermonkey / Violentmonkey（手机端用 Via 的自带脚本管理）。
-2. 打开 `Solstice-v1.0.0.user.js`（桌面）或 `Solstice-v1.0.0-Mobile.user.js`（触屏）。
+2. 打开 `ErosClient-v1.0.0.user.js`（桌面）或 `ErosClient-v1.0.0-Mobile.user.js`（触屏）。
 3. 进入 `https://www.bilibili.com/toy/potatoepic` 游戏页。
 
 ### 浏览器扩展
@@ -131,8 +131,8 @@ Samsara/Moon/Krs 支持 `Opai Color` / `Moon Color` 配色切换，手机端页�
 3. Firefox：`about:debugging` → 临时载入附加组件。
 4. 工具栏图标切换面板；快捷键 `Ctrl+Shift+Y`（工具栏图标被折叠时用这个）。
 
-> 产物包 `Solstice-v1.0.0-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
-> 各文件该拿哪个、为什么包里会出现旧版本目录，见 [`solstice-docs/交付总览.md`](solstice-docs/交付总览.md)。
+> 产物包 `ErosClient-v1.0.0-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
+> 各文件该拿哪个、为什么包里会出现旧版本目录，见 [`erosclient-docs/交付总览.md`](erosclient-docs/交付总览.md)。
 
 ---
 
@@ -140,7 +140,7 @@ Samsara/Moon/Krs 支持 `Opai Color` / `Moon Color` 配色切换，手机端页�
 
 ```bash
 # 依赖：Node 18+、Python 3（仅用于打 zip）
-node unified-tools/build-unified.js     # 产出 solstice-1.0.0/
+node unified-tools/build-unified.js     # 产出 erosclient-1.0.0/
 node unified-tools/verify-unified.js    # 全产物断言
 node unified-tools/smoke-unified.js     # 运行时冒烟
 node unified-tools/smoke-skins.js       # 四套移植 ClickGui 绘制冒烟（mock ctx 真实跑一帧）
@@ -148,16 +148,16 @@ node unified-tools/audit-dups.js        # 重名/同 id 审计
 node unified-tools/pack-all-plugins.js  # 打根目录 All-Plugins 包
 ```
 
-Windows 可直接跑 `solstice-unified/build.bat`（build → verify → smoke 一条龙）。
+Windows 可直接跑 `erosclient-unified/build.bat`（build → verify → smoke 一条龙）。
 
 **构建需要「扩展骨架」**：`manifest.json` 与字体/纹理等二进制资源体积太大，不进仓库。
 把任意一版解包后的扩展目录指给构建脚本：
 
 ```bash
-SOLSTICE_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
+EROSCLIENT_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 ```
 
-不设置时默认读 `solstice-<segments.json 里的 base>/`。
+不设置时默认读 `erosclient-<segments.json 里的 base>/`。
 
 **当前基线**：`verify FAILURES 0`、`smoke SMOKE FAILURES 0`、`audit dupNames=0 dupIds=0`。
 未做真机联网实测。
@@ -173,15 +173,15 @@ SOLSTICE_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 │   ├── _preamble.js             userscript 头部（元数据 + 错误收集）
 │   ├── _shell-mid.js / _shell-end.js   外壳：try 开 / try 收
 │   ├── ext/                     游戏侧运行时（枪战、Aura、UI 桥）
-│   ├── extension/               solstice-game / deep / guard / real 等
+│   ├── extension/               erosclient-game / deep / guard / real 等
 │   ├── mods/                    面板侧模块声明
 │   ├── modules/                 独立下发的模块文件（复制到扩展根目录）
 │   └── ui/                      boot / 设置 / 主循环
-├── solstice-unified/tools/
+├── erosclient-unified/tools/
 │   ├── segments.json            段顺序 + 版本号（唯一版本来源）
 │   └── build-manifest.json      上次构建的段清单
 ├── unified-tools/               构建 / 验证 / 冒烟 / 审计 / 合并 / 打包
-└── solstice-docs/               版本说明、接口清单、逆向分析
+└── erosclient-docs/               版本说明、接口清单、逆向分析
 ```
 
 改代码只改 `src/`，每个文件都是一段可独立阅读的 IIFE，头部注明它由哪些原单元拼成、拼接顺序。
@@ -194,23 +194,23 @@ SOLSTICE_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 
 | 全局 | 用途 |
 | --- | --- |
-| `window.__solsticeACE.report()` / `.simulateScan()` | ACEvasion 状态与检测面模拟 |
-| `window.__solsticeBridge.report()` / `.run(cmd)` | PotatoMod 桥接状态、官方 api、命令执行 |
-| `window.__solsticeModApi` | PotatoMod 官方 api（world/entities/命令/按键） |
-| `window.__solsticeOpsg.report()` / `.version()` | opsg 签名调用记录 |
-| `window.__solsticeFX.stats()` / `window.__solsticeACF.report()` | 战斗统计 / 反作弊自检 |
-| `window.__solsticeAst.report()` | Astolfo ClickGui 列状态与诊断 |
+| `window.__erosclientACE.report()` / `.simulateScan()` | ACEvasion 状态与检测面模拟 |
+| `window.__erosclientBridge.report()` / `.run(cmd)` | PotatoMod 桥接状态、官方 api、命令执行 |
+| `window.__erosclientModApi` | PotatoMod 官方 api（world/entities/命令/按键） |
+| `window.__erosclientOpsg.report()` / `.version()` | opsg 签名调用记录 |
+| `window.__erosclientFX.stats()` / `window.__erosclientACF.report()` | 战斗统计 / 反作弊自检 |
+| `window.__erosclientAst.report()` | Astolfo ClickGui 列状态与诊断 |
 
 ---
 
 ## 设计约束
 
-1. **一块 canvas 只能有一个 `clearRect` 持有者**：`solstice-deep.js` 的 `deepdraw` 是唯一开帧者，其它模块走 `window.__solsticeDeep.onDraw(fn)`。
+1. **一块 canvas 只能有一个 `clearRect` 持有者**：`erosclient-deep.js` 的 `deepdraw` 是唯一开帧者，其它模块走 `window.__erosclientDeep.onDraw(fn)`。
 2. **开枪入口是 `Game.mouseBtn[0]` / `mouseClicked0`**，不是 `g.attack()`（那是近战）。
 3. **半自动枪只认扳机边沿**，按住不放只有第一发。
 4. **`#hud` 可能被宿主页抹掉**，`core.js` 会自愈重建（手机端 + Via 实测）。
 5. **出手频率统一走 `ACF.gate()`**，模块不要各写各的限速。
-6. **新增全局名用 `__solstice*` 前缀**：客户端反作弊会扫 `/^__sw/i`、`.sw-root`、自有 `creative`/`breakSpeed`。
+6. **新增全局名用 `__erosclient*` 前缀**：客户端反作弊会扫 `/^__sw/i`、`.sw-root`、自有 `creative`/`breakSpeed`。
 
 ---
 
@@ -218,16 +218,16 @@ SOLSTICE_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 
 | 文档 | 内容 |
 | --- | --- |
-| [交付总览](solstice-docs/交付总览.md) | 产物索引、目录说明、各轮变更 |
-| [1.0.0-说明](solstice-docs/1.0.0-说明.md) | 全功能与设置项逐条说明 |
-| [1.0.0-接口清单](solstice-docs/1.0.0-接口清单.md) | 游戏接口速查 |
-| [1.0.0-枪战改造](solstice-docs/1.0.0-枪战改造.md) | 枪械系统逆向与改造 |
-| [服务端权威面](solstice-docs/服务端权威面.md) | 服务端裁决口径、字段审计、预编码旁路 |
-| [游戏接口地图](solstice-docs/游戏接口地图.md) | 全局对象与调用链地图 |
-| [1.0.0-反作弊对抗与静默Aura](solstice-docs/1.0.0-反作弊对抗与静默Aura.md) | v88798 anticheat 全向量、Silent Aim 原理 |
-| [1.0.0-接口漏洞挖掘-v88798](solstice-docs/1.0.0-接口漏洞挖掘-v88798.md) | 账号/房间/官方 Mod 入口挖掘报告 |
-| [1.0.0-三套UI接入-Samsara默认](solstice-docs/1.0.0-三套UI接入-Samsara默认.md) | Samsara / Moon / Krs 移植规格，Samsara 特别维护 |
-| [1.0.0-Astolfo接入与Fatality完善](solstice-docs/1.0.0-Astolfo接入与Fatality完善.md) | Astolfo 彩色列移植；Fatality 对照参考工程补齐搜索/索引/拖动/toast |
+| [交付总览](erosclient-docs/交付总览.md) | 产物索引、目录说明、各轮变更 |
+| [1.0.0-说明](erosclient-docs/1.0.0-说明.md) | 全功能与设置项逐条说明 |
+| [1.0.0-接口清单](erosclient-docs/1.0.0-接口清单.md) | 游戏接口速查 |
+| [1.0.0-枪战改造](erosclient-docs/1.0.0-枪战改造.md) | 枪械系统逆向与改造 |
+| [服务端权威面](erosclient-docs/服务端权威面.md) | 服务端裁决口径、字段审计、预编码旁路 |
+| [游戏接口地图](erosclient-docs/游戏接口地图.md) | 全局对象与调用链地图 |
+| [1.0.0-反作弊对抗与静默Aura](erosclient-docs/1.0.0-反作弊对抗与静默Aura.md) | v88798 anticheat 全向量、Silent Aim 原理 |
+| [1.0.0-接口漏洞挖掘-v88798](erosclient-docs/1.0.0-接口漏洞挖掘-v88798.md) | 账号/房间/官方 Mod 入口挖掘报告 |
+| [1.0.0-三套UI接入-Samsara默认](erosclient-docs/1.0.0-三套UI接入-Samsara默认.md) | Samsara / Moon / Krs 移植规格，Samsara 特别维护 |
+| [1.0.0-Astolfo接入与Fatality完善](erosclient-docs/1.0.0-Astolfo接入与Fatality完善.md) | Astolfo 彩色列移植；Fatality 对照参考工程补齐搜索/索引/拖动/toast |
 
 ---
 

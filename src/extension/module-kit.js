@@ -2,7 +2,7 @@
 
 
 /*
- * Solstice 模块运行时（MAIN world）
+ * ErosClient 模块运行时（MAIN world）
  *
  * 解决的问题：
  *   原框架每个模块各装一个 onBeforePlayerUpdate 回调、各跑一个 setInterval 下发配置。
@@ -19,7 +19,7 @@
 (() => {
   'use strict';
 
-  if (window.SolsticeKit) {
+  if (window.ErosClientKit) {
     return;
   }
 
@@ -28,7 +28,7 @@
   const HEARTBEAT_MS = 1000;
 
   function inGameFrame() {
-    return typeof SolsticeGames !== 'undefined' && SolsticeGames.isGameFrameLocation(location);
+    return typeof ErosClientGames !== 'undefined' && ErosClientGames.isGameFrameLocation(location);
   }
 
   const packs = [];
@@ -62,12 +62,12 @@
   }
 
   function findGameFrame() {
-    if (typeof SolsticeGames !== 'undefined' && SolsticeGames.isGameFrameLocation(location)) {
+    if (typeof ErosClientGames !== 'undefined' && ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (typeof SolsticeGames !== 'undefined' && SolsticeGames.isGameFrame(frame)) {
+      if (typeof ErosClientGames !== 'undefined' && ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -103,7 +103,7 @@
   /**
    * 声明一个模块包。
    * pack = {
-   *   channel: 'solstice-combat',
+   *   channel: 'erosclient-combat',
    *   category: 'Combat',
    *   modules: [{
    *     id: 'example', name: 'Example', desc: '...',
@@ -120,7 +120,7 @@
       return;
     }
 
-    const channel = pack.channel || 'solstice-ext';
+    const channel = pack.channel || 'erosclient-ext';
     const category = pack.category || 'Misc';
 
     for (const raw of pack.modules) {
@@ -335,8 +335,8 @@
 
   function startGameSide() {
     const attempt = () => {
-      if (window.SolsticeGame) {
-        startGameRuntime(window.SolsticeGame);
+      if (window.ErosClientGame) {
+        startGameRuntime(window.ErosClientGame);
         return;
       }
 
@@ -411,7 +411,7 @@
     }
   };
 
-  Object.defineProperty(window, 'SolsticeKit', {
+  Object.defineProperty(window, 'ErosClientKit', {
     value: Object.freeze({
       define,
       tools,

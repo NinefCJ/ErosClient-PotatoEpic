@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'H:/Opencode/Workspace/1/solstice-unified/src';
+const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
 let fail = 0;
 function ok(label, cond, extra) {
   console.log((cond ? 'PASS ' : 'FAIL ') + label + (extra ? ' :: ' + extra : ''));
@@ -65,7 +65,7 @@ function makeCtx() {
   };
 }
 
-// 共享 mock 环境（模拟 __solsticeStartUI 作用域）
+// 共享 mock 环境（模拟 __erosclientStartUI 作用域）
 const W = 1200, H = 800, CX = 600, CY = 400, K = 1;
 const ctx = makeCtx();
 const S = {
@@ -113,14 +113,14 @@ const uiSetOpen = (v) => { S.open = v; };
 function modName(m) { return m && m.nm ? m.nm.ns : (m ? m.name : ''); }
 const FX = () => 1;
 const fxBlur = (x) => x;
-const SOLSTICE_MOBILE = false;
+const EROSCLIENT_MOBILE = false;
 const __SX_ERRS = [];
 function makeGlobals() {
   return {
     ctx, S, W, H, CX, CY, K, CATS, MODS, BY_CAT, rgb, lerpC, lerp, animate, clamp,
     CORNER_TOP, CORNER_BOTTOM, setFont, tw, text, fillRR, drawDim,
     getMod, setModuleOn, _solF, _solLong, uiSetOpen, modName, FX, fxBlur,
-    SOLSTICE_MOBILE, __SX_ERRS, Date, Math, Number, String, Array, Object, JSON,
+    EROSCLIENT_MOBILE, __SX_ERRS, Date, Math, Number, String, Array, Object, JSON,
     window: {}, console: console
   };
 }

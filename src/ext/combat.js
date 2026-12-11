@@ -1,15 +1,15 @@
 ;window.__SXSEG='ext/combat.js';
 
 /* 本文件由以下单元合并而成（构建顺序即下列顺序，与 1.9.28 前的分段构建完全一致）：
- *   - extension/solstice-gun.js
- *   - extension/solstice-combatfx.js
+ *   - extension/erosclient-gun.js
+ *   - extension/erosclient-combatfx.js
  *
  * 合并只为减少文件数；各单元仍是独立 IIFE，互不共享变量作用域。
  */
 
-/* ===== extension/solstice-gun.js ===== */
+/* ===== extension/erosclient-gun.js ===== */
 /**
- * Solstice · 枪战核心（GunCore）
+ * ErosClient · 枪战核心（GunCore）
  *
  * 之前几版的功能是按"体素生存"做的（挖矿/垫脚/穿甲/交易），在《土豆史诗》这种
  * 枪战局里全是废的。真正决定枪战强弱的是四件事，这个文件只做这四件事：
@@ -38,9 +38,9 @@
 (() => {
   'use strict';
 
-  const E = window.__solsticeExtra;
+  const E = window.__erosclientExtra;
 
-  if (!E || typeof window.__solsticeRegisterStep !== 'function') {
+  if (!E || typeof window.__erosclientRegisterStep !== 'function') {
     return;
   }
 
@@ -529,7 +529,7 @@
     }
 
     hud = document.createElement('div');
-    hud.id = 'solstice-gun-hud';
+    hud.id = 'erosclient-gun-hud';
     hud.style.cssText = [
       'position:fixed',
       'right:12px',
@@ -688,7 +688,7 @@
   /**
    * 零散布。
    *
-   * 关键：必须走 window.__solsticeCheat() 拿到的共享 state —— xzguns 的
+   * 关键：必须走 window.__erosclientCheat() 拿到的共享 state —— xzguns 的
    * cheat() 原版带 `!game.net && !决斗局` 门禁，只写 cheatOf(game).nospread
    * 在联机下永远是 false（"设置打开了但没效果"就是这么来的）。
    * 那个函数会把 XZ.cheat / cheatSrc / cheatOf 三个入口一起换成读这个 state，
@@ -702,7 +702,7 @@
          训练场原版作弊面板走的是 XZ.cheat 原实现，不该被我们覆盖成恒 false。 */
       try {
         const XZ0 = XZ();
-        const bag0 = XZ0 && XZ0.__solsticeCheat;
+        const bag0 = XZ0 && XZ0.__erosclientCheat;
 
         if (bag0 && bag0.state) {
           bag0.state.nospread = false;
@@ -715,7 +715,7 @@
     let state = null;
 
     try {
-      state = typeof window.__solsticeCheat === 'function' ? window.__solsticeCheat() : null;
+      state = typeof window.__erosclientCheat === 'function' ? window.__erosclientCheat() : null;
     } catch (_) {
       state = null;
     }
@@ -764,12 +764,12 @@
   let added = 0;
 
   for (let i = 0; i < STEPS.length; i += 1) {
-    if (window.__solsticeRegisterStep(STEPS[i][0], guard(STEPS[i][1]))) {
+    if (window.__erosclientRegisterStep(STEPS[i][0], guard(STEPS[i][1]))) {
       added += 1;
     }
   }
 
-  window.__solsticeGun = {
+  window.__erosclientGun = {
     version: '1.0',
     registered: added,
     ids: STEPS.map((row) => row[0]),
@@ -786,9 +786,9 @@
   };
 })();
 
-/* ===== extension/solstice-combatfx.js ===== */
+/* ===== extension/erosclient-combatfx.js ===== */
 /**
- * Solstice · 枪战反馈与信息层（CombatFX）
+ * ErosClient · 枪战反馈与信息层（CombatFX）
  *
  * 九项能力 + 经济辅助，全部走引擎真实数据：
  *   1. HitMarker      挂钩 Living.prototype.hurt，attacker === 本地玩家才算命中
@@ -802,15 +802,15 @@
  *   9. HitSound       命中/击杀音效（WebAudio，无需外部资源）
  *   +  EconAssist     XZ.bomb.me().money / price() / preset()：经济提示与自动购买
  *
- * 绘制统一挂 window.__solsticeDeep.onDraw：deepdraw 是那块 canvas 唯一的 clearRect
+ * 绘制统一挂 window.__erosclientDeep.onDraw：deepdraw 是那块 canvas 唯一的 clearRect
  * 持有者，别处再开画布会互相擦（1.9.28 早期踩过的坑）。
  */
 (() => {
   'use strict';
 
-  const E = window.__solsticeExtra;
+  const E = window.__erosclientExtra;
 
-  if (!E || typeof window.__solsticeRegisterStep !== 'function') {
+  if (!E || typeof window.__erosclientRegisterStep !== 'function') {
     return;
   }
 
@@ -1071,8 +1071,8 @@
       }
 
       try {
-        if (window.__solsticeDeep) {
-          window.__solsticeDeep.toast('击杀 +' + got + '（累计 ' + kills + '）', 1600);
+        if (window.__erosclientDeep) {
+          window.__erosclientDeep.toast('击杀 +' + got + '（累计 ' + kills + '）', 1600);
         }
       } catch (_) {}
     }
@@ -1622,8 +1622,8 @@
           st.lowWarned = true;
           ping('low');
 
-          if (flag('lowammo', 'text', true) && window.__solsticeDeep) {
-            window.__solsticeDeep.toast('弹匣见底 ' + rounds + '/' + cap, 1400);
+          if (flag('lowammo', 'text', true) && window.__erosclientDeep) {
+            window.__erosclientDeep.toast('弹匣见底 ' + rounds + '/' + cap, 1400);
           }
         } else if (rounds > limit + 1) {
           st.lowWarned = false;
@@ -1770,8 +1770,8 @@
     try {
       bomb.preset(preset);
 
-      if (window.__solsticeDeep) {
-        window.__solsticeDeep.toast('EconAssist：自动购买 ' + preset.toUpperCase(), 1800);
+      if (window.__erosclientDeep) {
+        window.__erosclientDeep.toast('EconAssist：自动购买 ' + preset.toUpperCase(), 1800);
       }
     } catch (_) {}
   }
@@ -2575,7 +2575,7 @@
       return;
     }
 
-    const api = window.__solsticeNet;
+    const api = window.__erosclientNet;
 
     if (!api || typeof api.hud !== 'function') {
       return;
@@ -2726,18 +2726,18 @@
   let added = 0;
 
   for (let i = 0; i < STEPS.length; i += 1) {
-    if (window.__solsticeRegisterStep(STEPS[i][0], guard(STEPS[i][1]))) {
+    if (window.__erosclientRegisterStep(STEPS[i][0], guard(STEPS[i][1]))) {
       added += 1;
     }
   }
 
   try {
-    if (window.__solsticeDeep && typeof window.__solsticeDeep.onDraw === 'function') {
-      window.__solsticeDeep.onDraw(drawAll);
+    if (window.__erosclientDeep && typeof window.__erosclientDeep.onDraw === 'function') {
+      window.__erosclientDeep.onDraw(drawAll);
     }
   } catch (_) {}
 
-  window.__solsticeFX = {
+  window.__erosclientFX = {
     version: '1.2',
     registered: added,
     hits: FX.hits,
@@ -2770,7 +2770,7 @@
    *   XZ.aimAmount(entity)  → 该实体开镜程度 0~1（ScopeAlert / 瞄我判定）
    */
   try {
-    window.__solsticeGameAPI = function () {
+    window.__erosclientGameAPI = function () {
       const api = XZ();
       const g = window.game || null;
       const p = g && g.player;

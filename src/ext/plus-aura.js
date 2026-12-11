@@ -1,20 +1,20 @@
 ;window.__SXSEG='ext/plus-aura.js';
 
 /* 本文件由以下单元合并而成（构建顺序即下列顺序，与 1.9.28 前的分段构建完全一致）：
- *   - extension/solstice-plus.js
- *   - extension/solstice-aura.js
+ *   - extension/erosclient-plus.js
+ *   - extension/erosclient-aura.js
  *
  * 合并只为减少文件数；各单元仍是独立 IIFE，互不共享变量作用域。
  */
 
-/* ===== extension/solstice-plus.js ===== */
+/* ===== extension/erosclient-plus.js ===== */
 /*
- * Solstice Plus — PotatoEpic 客户端功能扩展层
+ * ErosClient Plus — PotatoEpic 客户端功能扩展层
  * version 1.5
  *
  * 设计约束：
- *   1. 零侵入。不修改 solstice-game.js / solstice-extra.js 一个字符，全部通过
- *      window.__solsticeRegisterStep + window.__solsticeExtra 挂载。
+ *   1. 零侵入。不修改 erosclient-game.js / erosclient-extra.js 一个字符，全部通过
+ *      window.__erosclientRegisterStep + window.__erosclientExtra 挂载。
  *   2. 引擎契约全部按线上 v20261125-214612-97e9 实测签名写：
  *        Game.prototype.attack(entity)              直接结算，内部无距离校验
  *        Game.prototype.reach()                     方块交互距离
@@ -30,7 +30,7 @@
 (() => {
   'use strict';
 
-  if (window.__solsticePlus) {
+  if (window.__erosclientPlus) {
     return;
   }
 
@@ -39,7 +39,7 @@
     return;
   }
 
-  window.__solsticePlus = '1.5';
+  window.__erosclientPlus = '1.5';
 
   // ---------------------------------------------------------------------------
   // 客户端指纹：分辨率/版本一变就记录，方便判断功能是否跑在新版引擎上
@@ -52,7 +52,7 @@
     scans: 0
   };
 
-  window.__solsticeClient = CLIENT;
+  window.__erosclientClient = CLIENT;
 
   function probeClient() {
     const v = String(window.POTATO_VER || '');
@@ -67,9 +67,9 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 配置通道：solstice-plus
+  // 配置通道：erosclient-plus
   //   UI 侧 modules/Plus/PlusPack.js 每 200ms 下发一次 config 包，
-  //   这里直接收，不依赖 solstice-game.js 的 store 实现细节。
+  //   这里直接收，不依赖 erosclient-game.js 的 store 实现细节。
   // ---------------------------------------------------------------------------
 
   const CFG = Object.create(null);
@@ -77,7 +77,7 @@
   window.addEventListener('message', (event) => {
     const d = event.data;
 
-    if (!d || d.channel !== 'solstice-plus' || d.type !== 'config' || !d.module) {
+    if (!d || d.channel !== 'erosclient-plus' || d.type !== 'config' || !d.module) {
       return;
     }
 
@@ -255,7 +255,7 @@
     }
 
     hud = document.createElement('div');
-    hud.id = 'solstice-plus-hud';
+    hud.id = 'erosclient-plus-hud';
     hud.style.cssText = [
       'position:fixed',
       'right:10px',
@@ -315,7 +315,7 @@
       return typeof v === 'boolean' ? v : fb;
     };
 
-    const reg = window.__solsticeRegisterStep;
+    const reg = window.__erosclientRegisterStep;
 
     // 每个 step 自带一层 catch，主循环那层 catch 只做兜底
     const guard = (fn) => function (g, dt) {
@@ -1331,7 +1331,7 @@
       hudLines = [];
     });
 
-    window.__solsticePlusReady = true;
+    window.__erosclientPlusReady = true;
   }
 
   const portalSeen = Object.create(null);
@@ -1342,8 +1342,8 @@
   let waitCount = 0;
 
   function boot() {
-    const X = window.__solsticeExtra;
-    const reg = window.__solsticeRegisterStep;
+    const X = window.__erosclientExtra;
+    const reg = window.__erosclientRegisterStep;
 
     if (X && typeof reg === 'function') {
       install(X);
@@ -1362,12 +1362,12 @@
   boot();
 })();
 
-/* ===== extension/solstice-aura.js ===== */
+/* ===== extension/erosclient-aura.js ===== */
 /**
- * Solstice 1.9.4 · Aura / 战斗模块联机实现（MAIN world）
+ * ErosClient 1.9.4 · Aura / 战斗模块联机实现（MAIN world）
  *
  * 为什么要单独一层：
- *   1.9.3 及之前的 combat 出口只有 Game.prototype.attack()（见 solstice-game.js 的
+ *   1.9.3 及之前的 combat 出口只有 Game.prototype.attack()（见 erosclient-game.js 的
  *   punchAlongRay / attackEntity）。那是单机路径：本地扣血、本地击退、本地广播，
  *   服务端一帧都收不到。联机里 g.net 存在时，实体 hurt 已被替换成 () => !1
  *   （js__net.js spawn()：s.hurt = () => !1），所以本地打出去连自己都看不见伤害，
@@ -1390,9 +1390,9 @@
  *   伤害结算在服务端，客户端只负责"选谁、什么时候、朝哪"。
  *
  * 本模块因此分成三层：
- *   [选]  pick()     —— 目标池复用 __solsticeExtra.players(g)（含 aliveEntity /
+ *   [选]  pick()     —— 目标池复用 __erosclientExtra.players(g)（含 aliveEntity /
  *                       isAttackable / blockedByAntiBot），再叠范围、视线、视野、排序。
- *   [转]  aim()      —— 用 __solsticeExtra.aimTowards 把 yaw/pitch 压到目标头/躯干，
+ *   [转]  aim()      —— 用 __erosclientExtra.aimTowards 把 yaw/pitch 压到目标头/躯干，
  *                       服务端按 move 包里的位姿校验朝向，所以必须真的转。
  *   [打]  strike()   —— 三路出口，按上下文自动选：
  *                       P1 联机服务器：net.send({t:'attack',id}) + {t:'swing'} + swing()
@@ -1416,17 +1416,17 @@
 (() => {
   'use strict';
 
-  const E = window.__solsticeExtra;
+  const E = window.__erosclientExtra;
 
-  if (!E || typeof window.__solsticeRegisterStep !== 'function') {
+  if (!E || typeof window.__erosclientRegisterStep !== 'function') {
     return;
   }
 
-  if (window.__solsticeAuraNet) {
+  if (window.__erosclientAuraNet) {
     return;
   }
 
-  window.__solsticeAuraNet = '1.9.4';
+  window.__erosclientAuraNet = '1.9.4';
 
   const store = E.store || (E.store = {});
   const S = E.S;
@@ -1886,7 +1886,7 @@
    */
   function acfHit() {
     try {
-      const A = typeof window !== 'undefined' ? window.__solsticeACF : null;
+      const A = typeof window !== 'undefined' ? window.__erosclientACF : null;
       return !A || typeof A.gate !== 'function' || A.gate('hit') !== false;
     } catch (_) {
       return true;
@@ -1896,7 +1896,7 @@
   /** ACF 给出的安全攻击距离；没装就返回 Infinity（不干预） */
   function acfReach() {
     try {
-      const A = typeof window !== 'undefined' ? window.__solsticeACF : null;
+      const A = typeof window !== 'undefined' ? window.__erosclientACF : null;
       const v = A && typeof A.safeReach === 'function' ? Number(A.safeReach()) : NaN;
       return Number.isFinite(v) && v > 0 ? v : Infinity;
     } catch (_) {
@@ -1911,7 +1911,7 @@
     }
 
     // 枪战：手持枪械时出手 = 扣扳机（近战 g.attack 在枪战局打不出子弹）
-    const GU = window.__solsticeGun;
+    const GU = window.__erosclientGun;
 
     if (GU && typeof GU.isGun === 'function' && GU.isGun(g)) {
       if (typeof GU.ready === 'function' && !GU.ready(g, e)) {
@@ -2036,7 +2036,7 @@
 
         // 丢目标松扳机
         try {
-          if (window.__solsticeGun) window.__solsticeGun.release(g);
+          if (window.__erosclientGun) window.__erosclientGun.release(g);
         } catch (_) {}
 
         continue;
@@ -2221,7 +2221,7 @@
 
   // ───────────────────────────────────────────────────────────── 状态查询
 
-  /** 当前引擎实例，__solsticeExtra.game 可能是函数也可能是对象 */
+  /** 当前引擎实例，__erosclientExtra.game 可能是函数也可能是对象 */
   function curGame() {
     try {
       const g = typeof E.game === 'function' ? E.game() : E.game;
@@ -2253,7 +2253,7 @@
 
   const push = (id, fn) => {
     try {
-      if (window.__solsticeRegisterStep(id, fn)) {
+      if (window.__erosclientRegisterStep(id, fn)) {
         pushed.push(id);
       }
     } catch {
@@ -2289,7 +2289,7 @@
   });
 
   try {
-    window.__solsticeAuraStatus = expose;
+    window.__erosclientAuraStatus = expose;
   } catch {
     /* 暴露失败无所谓 */
   }

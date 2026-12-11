@@ -1,8 +1,8 @@
-;window.__SXSEG='extension/solstice-altkey.js';
+;window.__SXSEG='extension/erosclient-altkey.js';
 
 try{
 /* ═══════════════════════════════════════════════════════════════════════════
-   solstice-altkey — 游戏帧内的 Alt 键转发
+   erosclient-altkey — 游戏帧内的 Alt 键转发
 
    问题：UI 层跑在 https://www.bilibili.com/toy/potatoepic*（ISOLATED），
         游戏跑在 https://www.bilibilitoy.com/toy/potatoepic/*（MAIN, all_frames）。
@@ -13,7 +13,7 @@ try{
         postMessage 递给父页，由 UI 层 MusicPlayer 的 message 监听接手。
         只转发不拦截（不 preventDefault），避免影响游戏自己的 Alt 组合。
 
-   消息：{ channel:'solstice-key', type:'alt', phase:'down'|'other'|'up', t }
+   消息：{ channel:'erosclient-key', type:'alt', phase:'down'|'other'|'up', t }
         phase='other' 表示 Alt 按下期间又按了别的键 → UI 侧判定为组合键不放行。
    ═══════════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -24,7 +24,7 @@ try{
   var down=false;
 
   function post(phase){
-    try{ P.postMessage({channel:'solstice-key',type:'alt',phase:phase,t:Date.now()},'*'); }catch(_){}
+    try{ P.postMessage({channel:'erosclient-key',type:'alt',phase:phase,t:Date.now()},'*'); }catch(_){}
   }
   function isAlt(e){
     var k=e&&e.key, c=e&&e.code;
@@ -46,5 +46,5 @@ try{
   window.addEventListener('blur',function(){ down=false; },true);
   try{ window.addEventListener('pagehide',function(){ down=false; },true); }catch(_){}
 })();
-}catch(_e){try{ if(window.__SX_FAIL&&window.__SX_FAIL.push) window.__SX_FAIL.push('extension/solstice-altkey.js'); }catch(_){}}
-;try{window.__SX_SEGS.push('extension/solstice-altkey.js')}catch(_){}
+}catch(_e){try{ if(window.__SX_FAIL&&window.__SX_FAIL.push) window.__SX_FAIL.push('extension/erosclient-altkey.js'); }catch(_){}}
+;try{window.__SX_SEGS.push('extension/erosclient-altkey.js')}catch(_){}

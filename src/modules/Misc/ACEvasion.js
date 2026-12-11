@@ -385,7 +385,7 @@ try{
   }
 
   try {
-    Object.defineProperty(window, '__solsticeACE', {
+    Object.defineProperty(window, '__erosclientACE', {
       value: {
         report,
         simulateScan,

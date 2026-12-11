@@ -3,10 +3,10 @@
   "source": "Solstice-v1.9.26.user.js + 1.9.26 extension bundles",
   "preamble": "_preamble.js",
   "userscript": [
-    "extension/solstice-game.js",
+    "extension/erosclient-game.js",
     "extension/potato-game-bridge.js",
-    "extension/solstice-altkey.js",
-    "extension/solstice-deep.js",
+    "extension/erosclient-altkey.js",
+    "extension/erosclient-deep.js",
     "ext/combat.js",
     "ext/plus-aura.js",
     "extension/games-map.js",
@@ -40,12 +40,12 @@
     "_shell-end.js"
   ],
   "game": [
-    "extension/solstice-guard.js",
-    "extension/solstice-game.js",
-    "extension/solstice-real.js",
+    "extension/erosclient-guard.js",
+    "extension/erosclient-game.js",
+    "extension/erosclient-real.js",
     "ext/plus-aura.js",
-    "extension/solstice-altkey.js",
-    "extension/solstice-deep.js",
+    "extension/erosclient-altkey.js",
+    "extension/erosclient-deep.js",
     "ext/combat.js"
   ],
   "ui": [

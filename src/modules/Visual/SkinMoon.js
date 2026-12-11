@@ -7,7 +7,7 @@
      滑块拇指 11.5x11.5、下拉圆角 5、紫→青渐变阴影。
    动效：开关颜色/位移/尺寸 100ms 线性；面板淡入/缩放 200ms。
 
-   与 ClickGui 主体、Samsara/Vesper 段同处 __solsticeStartUI 作用域，复用
+   与 ClickGui 主体、Samsara/Vesper 段同处 __erosclientStartUI 作用域，复用
    ctx/S/W/H/K/CX/CY/rgb/lerp/clamp/MODS/BY_CAT/CATS/getMod/setModuleOn/
    _solF/_solLong/uiSetOpen/FX/fxBlur/modName 等。
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -55,7 +55,7 @@ function drawMoonClickGui(a,dt){
   dt=Math.min(0.05,dt||0.016);
   if(!getMod('ClickGui'))return;
   const pal=moonPal();
-  const mob=(typeof SOLSTICE_MOBILE!=='undefined')&&SOLSTICE_MOBILE;
+  const mob=(typeof EROSCLIENT_MOBILE!=='undefined')&&EROSCLIENT_MOBILE;
   // 移植皮肤自带视口 fit，不再乘全局 K（否则在 1200px 宽屏二次缩到 ~0.7，字号发虚）
   const s0=Math.max(0.0001,(S.inScale||0.99));
   const pf=mob?1:Math.min(1,(W-40)/MOON.W,(H-40)/MOON.H);

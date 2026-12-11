@@ -4,7 +4,7 @@ try{
 (() => {
   'use strict';
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -78,7 +78,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -117,7 +117,7 @@ try{
           return originalSetRounds.call(this, item, rounds);
         };
 
-        Object.defineProperty(wrappedSetRounds, '__solsticeInfAmmoRounds', { value: true });
+        Object.defineProperty(wrappedSetRounds, '__erosclientInfAmmoRounds', { value: true });
         xz.setRounds = wrappedSetRounds;
         setRoundsWrapped = true;
       }
@@ -132,7 +132,7 @@ try{
           return originalAmmoCount.apply(this, args);
         };
 
-        Object.defineProperty(wrappedAmmoCount, '__solsticeInfAmmoCount', { value: true });
+        Object.defineProperty(wrappedAmmoCount, '__erosclientInfAmmoCount', { value: true });
         xz.ammoCount = wrappedAmmoCount;
         ammoCountWrapped = true;
       }
@@ -147,7 +147,7 @@ try{
           return originalTakeAmmo.apply(this, arguments);
         };
 
-        Object.defineProperty(wrappedTakeAmmo, '__solsticeInfAmmoTake', { value: true });
+        Object.defineProperty(wrappedTakeAmmo, '__erosclientInfAmmoTake', { value: true });
         xz.takeAmmo = wrappedTakeAmmo;
         takeAmmoWrapped = true;
       }

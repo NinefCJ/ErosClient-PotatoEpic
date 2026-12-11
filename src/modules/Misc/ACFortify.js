@@ -4,7 +4,7 @@ try{
 
 /*
  * ACFortify v2 —— 依据 potatoepic-re-source 的 AntiCheat / Integrity / account 实现，
- * 以及 solstice-goldenhour 的 potato-game-bridge 反检测面，补齐客户端缺口。
+ * 以及 erosclient-goldenhour 的 potato-game-bridge 反检测面，补齐客户端缺口。
  *
  * 逆向源码里的真实判据：
  *   AntiCheat.scan(game):
@@ -23,7 +23,7 @@ try{
  *   + 拦截 {t:"ic"} 完整性应答帧（goldenhour 桥接的真实做法）
  *   + icq 质询事件到达时临时净化检测面（DOM / 存储 / 自有名 / XZ 函数）
  *   + 内置自检：每 2 秒自动跑，面板上有常驻 PASS/FAIL 徽标，点击展开明细
- *   + 自检结果同时写 window.__solsticeACF.report() / .selfCheck()
+ *   + 自检结果同时写 window.__erosclientACF.report() / .selfCheck()
  */
 (() => {
   'use strict';
@@ -345,7 +345,7 @@ try{
       for (const key of Object.getOwnPropertyNames(xz)) {
         let d;
         try { d = Object.getOwnPropertyDescriptor(xz, key); } catch (_) { continue; }
-        if (d && typeof d.value === 'function' && /solstice|acf/i.test(d.value.toString())) {
+        if (d && typeof d.value === 'function' && /erosclient|acf/i.test(d.value.toString())) {
           try {
             Object.defineProperty(xz, key, { configurable: true, writable: true, value: function () {
               return undefined;
@@ -368,7 +368,7 @@ try{
     const hiddenNodes = [];
     const hiddenKeys = [];
     try {
-      const nodes = document.querySelectorAll('[id*="solstice" i],[class*="solstice" i],[class*="sx-" i]');
+      const nodes = document.querySelectorAll('[id*="erosclient" i],[class*="erosclient" i],[class*="sx-" i]');
       for (let i = 0; i < nodes.length; i += 1) {
         const n = nodes[i];
         if (n && n.parentNode && n.isConnected) {
@@ -380,7 +380,7 @@ try{
     try {
       for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
-        if (k && /solstice/i.test(k)) {
+        if (k && /erosclient/i.test(k)) {
           hiddenKeys.push([k, localStorage.getItem(k)]);
           localStorage.removeItem(k);
           i -= 1;
@@ -389,7 +389,7 @@ try{
     } catch (_) {}
 
     Object.getOwnPropertyNames = function getOwnPropertyNames(target) {
-      return nativeOwn.call(Object, target).filter((name) => !/solstice|__sxACF/i.test(String(name)));
+      return nativeOwn.call(Object, target).filter((name) => !/erosclient|__sxACF/i.test(String(name)));
     };
 
     try { return fn(); }
@@ -694,7 +694,7 @@ try{
   }
 
   try {
-    Object.defineProperty(window, '__solsticeACF', {
+    Object.defineProperty(window, '__erosclientACF', {
       value: {
         report, selfCheck, start, scrub: scrubSurface, sanitizePacket,
         // v3：模块共享的出手闸门

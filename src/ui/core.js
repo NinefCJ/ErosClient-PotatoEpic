@@ -13,17 +13,17 @@
 /*
  * 视觉层引导（隔离世界，外层 B 站页）
  *
- * 只做三件事：注入字体、建 #solstice-root + #hud、把 Tab/Escape 分发给 page.js。
+ * 只做三件事：注入字体、建 #erosclient-root + #hud、把 Tab/Escape 分发给 page.js。
  * 必须排在 core.js 之前同步执行，否则 core.js 取不到 #hud。
  */
 (() => {
   'use strict';
 
-  /* 以前这里是 `if (document.getElementById('solstice-root')) return;`。
-   * 只要宿主页留下一个空的 #solstice-root（二次注入、宿主页重建 DOM、手机端
+  /* 以前这里是 `if (document.getElementById('erosclient-root')) return;`。
+   * 只要宿主页留下一个空的 #erosclient-root（二次注入、宿主页重建 DOM、手机端
    * 页面重排都会出现），boot 就整体退出，#hud 永远不建，core.js 第一句
    * canvas.getContext 立刻 FATAL。改成缺什么补什么，绝不整体退出。 */
-  const _hasRoot = !!document.getElementById('solstice-root');
+  const _hasRoot = !!document.getElementById('erosclient-root');
   const _hasHud = !!document.getElementById('hud');
 
   if (_hasRoot && _hasHud) {
@@ -53,7 +53,7 @@
   ];
 
   // userscript 场景没有 chrome.runtime，字体由构建脚本以 data URI 内联进来
-  let rules = window.__SOLSTICE_INLINE_FONTS || '';
+  let rules = window.__EROSCLIENT_INLINE_FONTS || '';
 
   if (!rules) {
     rules = FACES.map(([family, weight, file]) => {
@@ -62,15 +62,15 @@
     }).filter(Boolean).join('\n');
   }
 
-  if (rules && !document.getElementById('solstice-fonts')) {
+  if (rules && !document.getElementById('erosclient-fonts')) {
     const style = document.createElement('style');
-    style.id = 'solstice-fonts';
+    style.id = 'erosclient-fonts';
     style.textContent = rules;
     (document.head || root).append(style);
   }
 
-  const host = document.getElementById('solstice-root') || document.createElement('div');
-  host.id = 'solstice-root';
+  const host = document.getElementById('erosclient-root') || document.createElement('div');
+  host.id = 'erosclient-root';
   host.tabIndex = -1;
   host.style.display = 'block';
   host.style.pointerEvents = 'none';
@@ -88,7 +88,7 @@
   const hint = document.createElement('div');
   hint.id = 'hint';
   hint.textContent = 'Tab';
-  // 提示条必须脱离文档流并挂进 #solstice-root：裸 div 挂 body 会参与文档流，
+  // 提示条必须脱离文档流并挂进 #erosclient-root：裸 div 挂 body 会参与文档流，
   // 把页面撑出一整行、多出滚动条，那块区域还跟着吃鼠标点击。
   hint.style.cssText =
     'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);' +
@@ -119,7 +119,7 @@
     }
 
     const keyName = isTab ? 'Tab' : (isInsert ? 'Insert' : event.key);
-    const request = new CustomEvent('solstice:key', {
+    const request = new CustomEvent('erosclient:key', {
       detail: { key: keyName, keyCode: event.keyCode, handled: false }
     });
 
@@ -137,7 +137,7 @@
 /*
  * 状态总线（UI 侧）
  *
- * 游戏侧每 150ms 把一份运行状态 postMessage 过来，这里收下来挂在 window.SolsticeStatus。
+ * 游戏侧每 150ms 把一份运行状态 postMessage 过来，这里收下来挂在 window.ErosClientStatus。
  * 所有 HUD 类模块都读它，不各自去要数据。
  *
  * 字段：
@@ -147,11 +147,11 @@
 (() => {
   'use strict';
 
-  if (window.SolsticeStatus) {
+  if (window.ErosClientStatus) {
     return;
   }
 
-  window.__solsticeBootAt = performance.now();
+  window.__erosclientBootAt = performance.now();
 
   const state = {
     fps: 0,
@@ -173,12 +173,12 @@
     at: 0
   };
 
-  window.SolsticeStatus = state;
+  window.ErosClientStatus = state;
 
   window.addEventListener('message', (event) => {
     const data = event.data;
 
-    if (!data || data.channel !== 'solstice-status' || data.type !== 'tick') {
+    if (!data || data.channel !== 'erosclient-status' || data.type !== 'tick') {
       return;
     }
 
@@ -230,9 +230,9 @@ class Ease{
 
 const rgb=(c,a=1)=>`rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${clamp(a,0,1)})`;
 const lerpC=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
-// ===== 性能层：SOLSTICE_FX 0=关阴影 0.5=半档 1=满档(默认) =====
-window.SOLSTICE_FX = window.SOLSTICE_FX === undefined ? 1 : Number(window.SOLSTICE_FX);
-const FX=()=>{const v=Number(window.SOLSTICE_FX);return isFinite(v)?Math.max(0,Math.min(2,v)):1;};
+// ===== 性能层：EROSCLIENT_FX 0=关阴影 0.5=半档 1=满档(默认) =====
+window.EROSCLIENT_FX = window.EROSCLIENT_FX === undefined ? 1 : Number(window.EROSCLIENT_FX);
+const FX=()=>{const v=Number(window.EROSCLIENT_FX);return isFinite(v)?Math.max(0,Math.min(2,v)):1;};
 const fxBlur=v=>Math.round(v*FX());
 
 // 径向光斑：同坐标/半径/颜色只建一次渐变，绘制时按 alpha 叠加
@@ -270,7 +270,7 @@ function rgb2hsv(r,g,b){
 }
 const CATS=["Combat","Movement","Player","Visual","Misc","Sandbox"];
 /*
- * Legacy 分层：这些模块从 Minecraft 客户端继承而来，游戏侧（solstice-game.js
+ * Legacy 分层：这些模块从 Minecraft 客户端继承而来，游戏侧（erosclient-game.js
  * 的 STEPS / STEPS_EXTRA / flag/num 消费表）没有任何实现。点开它们不会有任何
  * 效果 —— 自动钓鱼、挖矿、搭桥、末影珍珠、末影龙、刷怪笼这类机制在枪战游戏里
  * 根本不存在。默认从面板与 Arraylist 隐藏，避免把 201 个开关堆成一堵墙。
@@ -286,7 +286,7 @@ const LEGACY_NAMES=[
 ];
 const LEGACY_SET=Object.create(null);
 LEGACY_NAMES.forEach(n=>{LEGACY_SET[(String(n).toLowerCase().replace(/[^a-z0-9]/g,''))]=1;});
-const LEGACY_KEY='solstice.showLegacy';
+const LEGACY_KEY='erosclient.showLegacy';
 let _showLegacyState=(()=>{try{return localStorage.getItem(LEGACY_KEY)==='1';}catch(_){return false;}})();
 function showLegacy(){return _showLegacyState;}
 function setShowLegacy(v){
@@ -301,7 +301,7 @@ function setShowLegacy(v){
   try{buildModules();}catch(_){}
   return _showLegacyState;
 }
-try{window.__solsticeShowLegacy=setShowLegacy;}catch(_){}
+try{window.__erosclientShowLegacy=setShowLegacy;}catch(_){}
 // buildModules 重建后把持久化的开关值写回 ClickGui 设置项，避免显示回弹到默认 0
 function syncLegacySetting(){
   try{
@@ -312,8 +312,8 @@ function syncLegacySetting(){
 }
 const RAW_MODULES=[];
 /* 上游 LoHJG/solstice-goldenhour: 游戏身份导出，供 Aura/commands 等模块判定当前站点 */
-const __SX_ACTIVE_GAME=(()=>{try{const a=document.documentElement?.getAttribute('data-solstice-game');if(a==='goldenhour'||a==='potatoepic')return a;const q=location.pathname;if(q.includes('/golden-hour/'))return 'goldenhour';if(q.includes('/potatoepic/'))return 'potatoepic';}catch(_){}return 'unknown';})();
-try{window.SolsticeGameId=__SX_ACTIVE_GAME;}catch(_){}
+const __SX_ACTIVE_GAME=(()=>{try{const a=document.documentElement?.getAttribute('data-erosclient-game');if(a==='goldenhour'||a==='potatoepic')return a;const q=location.pathname;if(q.includes('/golden-hour/'))return 'goldenhour';if(q.includes('/potatoepic/'))return 'potatoepic';}catch(_){}return 'unknown';})();
+try{window.ErosClientGameId=__SX_ACTIVE_GAME;}catch(_){}
 
 function register(def){RAW_MODULES.push(def);}
 let MODS=[],BY_NAME={},BY_CAT=[],RENDER_MODS=[];
@@ -415,7 +415,7 @@ function buildModules(){
   RENDER_MODS=MODS.filter(m=>m.onRender&&(legacyOn||!m.legacy)).sort((x,y)=>x.renderOrder-y.renderOrder);
   MODS.forEach(m=>{ if(m.defaultOn){m.on=true;m.animList=1;m.cScale=1;} if(m.onInit) m.onInit(m); });
   try{syncLegacySetting();}catch(_){}
-  try{window.dispatchEvent(new CustomEvent('solstice:modules-rebuilt'));}catch(_){}
+  try{window.dispatchEvent(new CustomEvent('erosclient:modules-rebuilt'));}catch(_){}
 }
 
 function setModuleOn(mod,enabled){
@@ -423,7 +423,7 @@ function setModuleOn(mod,enabled){
   const next=Boolean(enabled);
   if(mod.on===next) return;
   mod.on=next;
-  document.dispatchEvent(new CustomEvent('solstice:module-toggle',{detail:{name:mod.name,enabled:next}}));
+  document.dispatchEvent(new CustomEvent('erosclient:module-toggle',{detail:{name:mod.name,enabled:next}}));
 }
 
 const getMod=n=>BY_NAME[n];
@@ -440,8 +440,8 @@ if(document.fonts){
 }
 function sxFontName(){
   try{
-    if(typeof window.__solsticeUiFont==='function'){
-      var v=window.__solsticeUiFont();
+    if(typeof window.__erosclientUiFont==='function'){
+      var v=window.__erosclientUiFont();
       if(v) return v;
     }
   }catch(_){}
@@ -532,11 +532,11 @@ function glowRect(x,y,w,h,r,color,alpha,blur){
 }
 
 /* ============ #hud canvas：拿不到就自己造，绝不返回 null ============
- * 真实事故（Via / Android，dpr 3.5）：boot.js 建过 #solstice-root，但 #hud 在
+ * 真实事故（Via / Android，dpr 3.5）：boot.js 建过 #erosclient-root，但 #hud 在
  * core.js 执行时已经不在文档里（宿主页重建 DOM / 二次注入时 early-return），
  * 于是 `canvas.getContext` 直接 FATAL，整份 UI 报废，面板永远出不来。
  *
- * 现在的顺序：找 → 没有就在 #solstice-root 里补一个 → 连 root 都没有就连 root 一起补
+ * 现在的顺序：找 → 没有就在 #erosclient-root 里补一个 → 连 root 都没有就连 root 一起补
  * → DOM 完全不可用时退到离屏 canvas（面板画不出来，但模块逻辑照常跑、不抛异常）。
  */
 function ensureHudCanvas(){
@@ -544,10 +544,10 @@ function ensureHudCanvas(){
   try{ el=document.getElementById('hud'); }catch(_){ el=null; }
   if(el) return el;
   try{
-    let host=document.getElementById('solstice-root');
+    let host=document.getElementById('erosclient-root');
     if(!host){
       host=document.createElement('div');
-      host.id='solstice-root';
+      host.id='erosclient-root';
       host.tabIndex=-1;
       host.style.display='block';
       host.style.pointerEvents='none';
@@ -584,7 +584,7 @@ let canvas=ensureHudCanvas();
 let ctx=null;
 try{
   if(canvas){
-    ctx=canvas.getContext('2d',{alpha:true,desynchronized:window.SOLSTICE_DESYNC===true})
+    ctx=canvas.getContext('2d',{alpha:true,desynchronized:window.EROSCLIENT_DESYNC===true})
       ||canvas.getContext('2d',{alpha:true})
       ||canvas.getContext('2d');
   }
@@ -592,7 +592,7 @@ try{
 if(!ctx) ctx=stubCtx();
 
 /* ============ 覆盖层必须是「视口大小 + 最顶层」 ============
- * 真实事故：boot 只给 #solstice-root 设了 display:block 和 pointer-events，
+ * 真实事故：boot 只给 #erosclient-root 设了 display:block 和 pointer-events，
  * 没有 position / 宽高 / z-index。于是它是一个普通文档流里的 div，canvas 也是
  * 流内元素，位置取决于页面内容高度 —— 面板画在视口下方，鼠标点下去落到的
  * 却是游戏页面本身。表现就是：
@@ -604,28 +604,28 @@ if(!ctx) ctx=stubCtx();
  * pointer-events 故意**不写 root**，那一条仍由 uiSyncVisibility / uiGuardPointer
  * 内联控制（内联优先级更高，写了会被它们覆盖）。
  * canvas 的 pointer-events 反过来交给 CSS：关闭时 none（点击穿透给游戏），
- * 只有 html[data-solstice-open] 存在时才 auto（UI 自己收事件）。
+ * 只有 html[data-erosclient-open] 存在时才 auto（UI 自己收事件）。
  */
 (function injectShellCss(){
   try{
-    if(document.getElementById('solstice-shell-css')) return;
+    if(document.getElementById('erosclient-shell-css')) return;
     const st=document.createElement('style');
-    st.id='solstice-shell-css';
+    st.id='erosclient-shell-css';
     st.textContent = [
-      '#solstice-root{position:fixed!important;left:0!important;top:0!important;',
+      '#erosclient-root{position:fixed!important;left:0!important;top:0!important;',
       'width:100vw!important;height:100vh!important;margin:0!important;padding:0!important;',
       'border:0!important;background:transparent!important;z-index:2147482000!important;',
       'overflow:hidden!important;transform:none!important;filter:none!important;',
       'transition:none!important;animation:none!important}',
-      '#solstice-root>canvas#hud{position:absolute!important;left:0!important;top:0!important;',
+      '#erosclient-root>canvas#hud{position:absolute!important;left:0!important;top:0!important;',
       'display:block!important;pointer-events:none!important;touch-action:none!important;',
       'z-index:1!important}',
-      'html[data-solstice-open] #solstice-root>canvas#hud{pointer-events:auto!important;cursor:default}',
-      'html[data-solstice-open] #solstice-root>canvas#hud{cursor:default}',
+      'html[data-erosclient-open] #erosclient-root>canvas#hud{pointer-events:auto!important;cursor:default}',
+      'html[data-erosclient-open] #erosclient-root>canvas#hud{cursor:default}',
       // hint 的 pointer-events 留给 main.js 内联控制：桌面端必须 none，否则底部多一条吃鼠标的横条
 
-      '@media (pointer:fine){#solstice-root>#hint{display:none!important}}',
-      '#solstice-gun-hud{z-index:2147482400!important}'
+      '@media (pointer:fine){#erosclient-root>#hint{display:none!important}}',
+      '#erosclient-gun-hud{z-index:2147482400!important}'
     ].join('');
     (document.head||document.documentElement).appendChild(st);
   }catch(_){}
@@ -676,8 +676,8 @@ const S={
 
 /* ===================== UI 可见性单一入口 =====================
  * 面板消失但鼠标还被覆盖层抓着的根因：S.open 有多处裸写（main.js 旧 Tab 分支、
- * ClickGui 模块行、page.js setOpen），只有 page.js 那条会同步 data-solstice-open
- * 和 #solstice-root 的 pointer-events。任何绕过同步的写法都会让 DOM 状态和 S.open
+ * ClickGui 模块行、page.js setOpen），只有 page.js 那条会同步 data-erosclient-open
+ * 和 #erosclient-root 的 pointer-events。任何绕过同步的写法都会让 DOM 状态和 S.open
  * 脱节，于是「界面没了但页面点不动、滚不动」。现在只允许走 uiSetOpen/uiToggle，
  * 并且 frame() 里加了看门狗兜底。
  */
@@ -687,7 +687,7 @@ function uiShouldShow(){
 }
 function uiSyncVisibility(){
   const show=uiShouldShow();
-  const hostEl=document.getElementById('solstice-root');
+  const hostEl=document.getElementById('erosclient-root');
   const rootEl=document.documentElement;
   if(hostEl){
     hostEl.style.display='block';
@@ -696,8 +696,8 @@ function uiSyncVisibility(){
     hostEl.style.cursor=S.hudEditor?'move':'';
   }
   if(rootEl){
-    if(show) rootEl.setAttribute('data-solstice-open','');
-    else rootEl.removeAttribute('data-solstice-open');
+    if(show) rootEl.setAttribute('data-erosclient-open','');
+    else rootEl.removeAttribute('data-erosclient-open');
   }
   if(show&&_uiVisible!==true){
     requestAnimationFrame(()=>{
@@ -749,38 +749,38 @@ function uiToggle(){
 /* ── 对外真接口（1.9.15 新增，唯一入口）──────────────────────────────────
  * S / uiSetOpen / uiToggle / uiSyncVisibility 都是上面这个 try 块里的块级声明，
  * 不挂 window 的话外部一律拿不到：手机外壳的胶囊、zpatch 段的悬浮球
- * 全走 window.__solsticeCore.setOpen -> typeof uiSetOpen 直接 ReferenceError
+ * 全走 window.__erosclientCore.setOpen -> typeof uiSetOpen 直接 ReferenceError
  * -> 兜底 'none' -> 点了没任何反应。这就是「手机上点功能打不开」的根。
  * 只在这里交一次，谁都别再猜。
  */
 try {
-  window.__solsticeRealUI = {
+  window.__erosclientRealUI = {
     version: '1.9.15',
     state: function () {
       return {
         open: Boolean(S.open),
         hudEditor: Boolean(S.hudEditor),
-        mobile: SOLSTICE_MOBILE,
+        mobile: EROSCLIENT_MOBILE,
         w: W, h: H,
         catW: CAT_W, catH: CAT_H, rowH: T,
         top: mobileCardTop(),
-        cat: SOLSTICE_ACTIVE_CAT,
+        cat: EROSCLIENT_ACTIVE_CAT,
         catN: CATS.length,
-        dprCap: (Number(window.SOLSTICE_DPR_CAP) || 2)
+        dprCap: (Number(window.EROSCLIENT_DPR_CAP) || 2)
       };
     },
     setOpen: function (v) { try { return uiSetOpen(v); } catch (_) { return Boolean(S.open); } },
     toggle: function () { try { return uiToggle(); } catch (_) { return Boolean(S.open); } },
     sync: function () { try { uiSyncVisibility(); } catch (_) { } },
-    setCat: function (i) { try { solsticeSetActiveCat(i); } catch (_) { } },
-    relayout: function () { try { if (SOLSTICE_MOBILE) mobileLayoutCats(); } catch (_) { } }
+    setCat: function (i) { try { erosclientSetActiveCat(i); } catch (_) { } },
+    relayout: function () { try { if (EROSCLIENT_MOBILE) mobileLayoutCats(); } catch (_) { } }
   };
-  if (!window.__solsticeCore) window.__solsticeCore = window.__solsticeRealUI;
-  window.__zpOpen = window.__solsticeRealUI.setOpen;
-  window.__zpToggle = window.__solsticeRealUI.toggle;
+  if (!window.__erosclientCore) window.__erosclientCore = window.__erosclientRealUI;
+  window.__zpOpen = window.__erosclientRealUI.setOpen;
+  window.__zpToggle = window.__erosclientRealUI.toggle;
 } catch (_) { }
 
-const HUD_LAYOUT_KEY='solstice.hud.layout';
+const HUD_LAYOUT_KEY='erosclient.hud.layout';
 const HUD_ELEMENTS={};
 let HUD_LAYOUT={};
 try{
@@ -820,7 +820,7 @@ function hudSave(){
  * 所以触屏环境改成：整块不缩放（K=1），分类变「顶部页签 + 单张满宽卡片」，
  * 非当前分类挪到 y=-20000 屏幕外，卡片内部靠单指拖动滚动（见 main.js 的触摸段）。
  */
-const SOLSTICE_MOBILE = (() => {
+const EROSCLIENT_MOBILE = (() => {
   try {
     const ua = String(navigator.userAgent || '');
     if (/Android|iPhone|iPod|iPad|Mobile|HarmonyOS/i.test(ua)) return true;
@@ -828,26 +828,26 @@ const SOLSTICE_MOBILE = (() => {
     return false;
   } catch (_) { return false; }
 })();
-window.SOLSTICE_MOBILE = SOLSTICE_MOBILE;
+window.EROSCLIENT_MOBILE = EROSCLIENT_MOBILE;
 
 /* 手机默认压一档画质：Via 实测 dpr=2.75，1476x528 的画布每帧 clearRect + 全量重绘
    直接把帧率打穿，面板拖不动、看着像卡死。用户手动设过就不动。 */
-if (SOLSTICE_MOBILE && !(Number(window.SOLSTICE_DPR_CAP) > 0)) window.SOLSTICE_DPR_CAP = 1.5;
+if (EROSCLIENT_MOBILE && !(Number(window.EROSCLIENT_DPR_CAP) > 0)) window.EROSCLIENT_DPR_CAP = 1.5;
 
 /* 视口高度不足 620px 时也按紧凑布局处理（分屏、横屏手机） */
-const SOLSTICE_COMPACT = SOLSTICE_MOBILE || (typeof innerHeight === 'number' && innerHeight < 620);
+const EROSCLIENT_COMPACT = EROSCLIENT_MOBILE || (typeof innerHeight === 'number' && innerHeight < 620);
 
 let CAT_W = 200, CAT_H = 30, CAT_GAP = 40;
 const MOBILE_MARGIN = 10;
-let SOLSTICE_ACTIVE_CAT = 0;
+let EROSCLIENT_ACTIVE_CAT = 0;
 
 function mobileSafeTop() {
-  const v = Number(window.SOLSTICE_SAFE_TOP);
+  const v = Number(window.EROSCLIENT_SAFE_TOP);
   return Number.isFinite(v) && v >= 0 ? v : 8;
 }
 function mobileCardTop() {
   /* 页签条由 mobile-shell.js 用 HTML 画在顶部，卡片让出它的高度 */
-  return mobileSafeTop() + (SOLSTICE_MOBILE ? 48 : 0);
+  return mobileSafeTop() + (EROSCLIENT_MOBILE ? 48 : 0);
 }
 function catContentH(i) {
   let h = CAT_H;
@@ -858,7 +858,7 @@ function catContentH(i) {
   return h;
 }
 function mobileLayoutCats() {
-  if (!SOLSTICE_MOBILE) return;
+  if (!EROSCLIENT_MOBILE) return;
   W = Math.max(1, W || window.innerWidth);
   /* 视口高度必须参与算行高：Via 横屏 / 游戏 iframe 半浮层实测 innerHeight 只有 264，
      固定 38px 行高一屏只塞得下 4~5 行，模块等于点不到（点到的全是滚动） */
@@ -872,7 +872,7 @@ function mobileLayoutCats() {
   for (let i = 0; i < CATS.length; i++) {
     const cp = S.cats[i];
     if (!cp) continue;
-    const act = (i === SOLSTICE_ACTIVE_CAT);
+    const act = (i === EROSCLIENT_ACTIVE_CAT);
     cp.x = MOBILE_MARGIN;
     cp.y = act ? top : -20000;
     cp.extended = act;
@@ -880,24 +880,24 @@ function mobileLayoutCats() {
     if (!act) { cp.yOffset = 0; cp.scrollEase = 0; }
   }
 }
-function solsticeSetActiveCat(i) {
+function erosclientSetActiveCat(i) {
   const n = Number(i);
   if (!Number.isFinite(n)) return;
-  SOLSTICE_ACTIVE_CAT = Math.max(0, Math.min(CATS.length - 1, n | 0));
+  EROSCLIENT_ACTIVE_CAT = Math.max(0, Math.min(CATS.length - 1, n | 0));
   mobileLayoutCats();
 }
 /* 手机外壳（HTML 页签 / 悬浮球）用的对外接口 */
-window.__solsticeSetCat = solsticeSetActiveCat;
-window.__solsticeActiveCat = () => SOLSTICE_ACTIVE_CAT;
-window.__solsticeCatCount = () => CATS.length;
-window.__solsticeCatNames = () => CATS.slice();
-window.__solsticeIsMobile = () => SOLSTICE_MOBILE;
-window.__solsticeRelayout = () => { if (SOLSTICE_MOBILE) { mobileLayoutCats(); } };
+window.__erosclientSetCat = erosclientSetActiveCat;
+window.__erosclientActiveCat = () => EROSCLIENT_ACTIVE_CAT;
+window.__erosclientCatCount = () => CATS.length;
+window.__erosclientCatNames = () => CATS.slice();
+window.__erosclientIsMobile = () => EROSCLIENT_MOBILE;
+window.__erosclientRelayout = () => { if (EROSCLIENT_MOBILE) { mobileLayoutCats(); } };
 
 
 function resetCats(){
   S.cats=[];
-  if(SOLSTICE_MOBILE){
+  if(EROSCLIENT_MOBILE){
     for(let i=0;i<CATS.length;i++){
       S.cats.push({
         x:MOBILE_MARGIN, y:-20000,
@@ -933,15 +933,15 @@ function resize(){
   // canvas 极端情况下拿不到（宿主页连 document 都不给完整）：直接跳过，别让 resize 抛错
   if(!canvas){ W=window.innerWidth||0; H=window.innerHeight||0; return; }
   // DPR 上限：默认跟随屏幕。压到 1.5 时 175%/200% 缩放的屏采样率不足，整屏发虚，
-  // 所以出厂给 2；老机器把 SOLSTICE_DPR_CAP 设成 1.5 或 1.25 即可。
-  const cap = Number(window.SOLSTICE_DPR_CAP) > 0 ? Number(window.SOLSTICE_DPR_CAP) : 2;
-  const lvl = Number(window.SOLSTICE_DPR_LEVEL);
+  // 所以出厂给 2；老机器把 EROSCLIENT_DPR_CAP 设成 1.5 或 1.25 即可。
+  const cap = Number(window.EROSCLIENT_DPR_CAP) > 0 ? Number(window.EROSCLIENT_DPR_CAP) : 2;
+  const lvl = Number(window.EROSCLIENT_DPR_LEVEL);
   // FxQuality 模块写入的分辨率倍率，未设置时为 1（不干预）
-  const usr = Number(window.SOLSTICE_DPR_SCALE);
+  const usr = Number(window.EROSCLIENT_DPR_SCALE);
   const scale = usr > 0 && usr <= 2 ? usr : 1;
   const nextDpr=Math.max(0.5, Math.min(window.devicePixelRatio||1,cap) * (lvl>0&&lvl<=1?lvl:1) * scale);
   // 实际生效倍率暴露出来（面板/水印可读），避免四处相乘后用户看不到真实值
-  window.SOLSTICE_DPR_EFFECTIVE = nextDpr;
+  window.EROSCLIENT_DPR_EFFECTIVE = nextDpr;
   const nextW=window.innerWidth, nextH=window.innerHeight;
   const pw=Math.floor(nextW*nextDpr), ph=Math.floor(nextH*nextDpr);
   // 尺寸/DPR 都没变就别重设 canvas：改 width/height 会清空位图，视觉上就是闪一下白，
@@ -958,7 +958,7 @@ function resize(){
    * 不会出现"画得小了但点还是老位置"。
    * 手机端不乘：mobileLayoutCats 是按 W 像素算卡片宽度的，与 K 无关，
    * 乘上去只会让文字与卡片脱节。 */
-  K=(SOLSTICE_MOBILE?1:Math.min(1,W/1680))*(SOLSTICE_MOBILE?1:uiScaleK());
+  K=(EROSCLIENT_MOBILE?1:Math.min(1,W/1680))*(EROSCLIENT_MOBILE?1:uiScaleK());
   // 只有视口尺寸变了才重置分类位置；单纯换 DPR 不该把用户拖好的位置弹回去
   if(sizeChanged||!S.cats.length){ resetCats(); }
   // 变换矩阵变了，旧渐变按老 transform 建的，必须重建
@@ -1045,7 +1045,7 @@ window.__solSearchCount = function () {
  * 否则「能滚但滚不到底 / 明明有内容却顶住不动」两种情况必出其一。 */
 window.__solMaxScroll = function (i) {
   const contentH = (typeof catContentH === 'function') ? catContentH(i) : CAT_H;
-  if (!SOLSTICE_MOBILE) return Math.max(0, contentH - T * 2);
+  if (!EROSCLIENT_MOBILE) return Math.max(0, contentH - T * 2);
   const top = mobileCardTop();
   const vh = Math.max(T, (H || window.innerHeight || 600) - top - 14);
   return Math.max(0, contentH - vh);
@@ -1060,13 +1060,13 @@ function __solSetQuery(q) {
   if (q) {
     try {
       const cats = (typeof CATS !== 'undefined') ? CATS : [];
-      const cur = (typeof SOLSTICE_ACTIVE_CAT === 'number') ? SOLSTICE_ACTIVE_CAT : 0;
+      const cur = (typeof EROSCLIENT_ACTIVE_CAT === 'number') ? EROSCLIENT_ACTIVE_CAT : 0;
       const curArr = (typeof BY_CAT !== 'undefined' && BY_CAT[cur]) ? BY_CAT[cur] : [];
       if (!window.__solFilter(curArr).length) {
         for (let i = 0; i < cats.length; i++) {
           const a = (typeof BY_CAT !== 'undefined' && BY_CAT[i]) ? BY_CAT[i] : [];
           if (window.__solFilter(a).length) {
-            if (typeof window.__solsticeSetCat === 'function') window.__solsticeSetCat(i);
+            if (typeof window.__erosclientSetCat === 'function') window.__erosclientSetCat(i);
             break;
           }
         }
@@ -1086,8 +1086,8 @@ function __solSvg() {
 }
 function __solMkBtn() {
   const b = document.createElement('div');
-  b.id = 'solstice-search-btn';
-  b.setAttribute('data-solstice-ui', '1');
+  b.id = 'erosclient-search-btn';
+  b.setAttribute('data-erosclient-ui', '1');
   b.style.cssText = 'position:fixed;z-index:2147483002;right:10px;' +
     'bottom:calc(env(safe-area-inset-bottom, 0px) + 74px);width:40px;height:40px;border-radius:50%;' +
     'background:rgba(16,16,18,.84);border:1px solid rgba(255,255,255,.20);box-sizing:border-box;' +
@@ -1099,11 +1099,11 @@ function __solMkBtn() {
 }
 function __solMkBar() {
   const wrap = document.createElement('div');
-  wrap.id = 'solstice-search-bar';
-  wrap.setAttribute('data-solstice-ui', '1');
+  wrap.id = 'erosclient-search-bar';
+  wrap.setAttribute('data-erosclient-ui', '1');
   wrap.style.cssText = 'position:fixed;z-index:2147483003;left:8px;right:8px;' +
     /* 手机端底部居中还有一颗「打开面板」按钮，搜索条压上去会把它盖死，所以抬高让位 */
-    'bottom:calc(env(safe-area-inset-bottom, 0px) + ' + (SOLSTICE_MOBILE ? '72' : '10') + 'px);height:44px;display:none;align-items:center;' +
+    'bottom:calc(env(safe-area-inset-bottom, 0px) + ' + (EROSCLIENT_MOBILE ? '72' : '10') + 'px);height:44px;display:none;align-items:center;' +
     'gap:8px;padding:0 10px;box-sizing:border-box;border-radius:12px;background:rgba(14,14,16,.96);' +
     'border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 22px rgba(0,0,0,.55);' +
     'touch-action:manipulation;';
@@ -1114,7 +1114,7 @@ function __solMkBar() {
 
   const inp = document.createElement('input');
   inp.type = 'text';
-  inp.id = 'solstice-search-input';
+  inp.id = 'erosclient-search-input';
   inp.setAttribute('inputmode', 'search');
   inp.setAttribute('enterkeyhint', 'search');
   inp.setAttribute('autocomplete', 'off');
@@ -1162,7 +1162,7 @@ function __solSEnsure() {
   try {
     __solSBtn = __solMkBtn();
     __solSBar = __solMkBar();
-    __solSInput = __solSBar.querySelector('#solstice-search-input');
+    __solSInput = __solSBar.querySelector('#erosclient-search-input');
     __solSCnt = __solSBar.children[2];
     __solSBtn.addEventListener('click', function (ev) {
       ev.preventDefault(); ev.stopPropagation();
@@ -1219,7 +1219,7 @@ window.__solSyncSearch = function (show) {
 
 /* ===== js/mobile-shell.js ===== */
 /**
- * Solstice · 手机外壳（HTML 页签条）
+ * ErosClient · 手机外壳（HTML 页签条）
  *
  * core.js 的 mobileLayoutCats() 把非当前分类挪到 y=-20000 屏幕外，并给卡片让出
  * 顶部 48px（见 mobileCardTop()），注释里写着"页签条由 mobile-shell.js 用 HTML 画在顶部"。
@@ -1227,28 +1227,28 @@ window.__solSyncSearch = function (show) {
  * 面板打开后只能看到第 0 个分类，其余分类无从切换。
  *
  * 这里补上：一根横向可滑动的页签条，读写全走 core 暴露的 window 接口
- * （__solsticeCatNames / __solsticeSetCat / __solsticeActiveCat），不碰任何内部变量。
+ * （__erosclientCatNames / __erosclientSetCat / __erosclientActiveCat），不碰任何内部变量。
  *
- * 显示条件：SOLSTICE_MOBILE 且 #solstice-root 带 data-solstice-open（面板打开）。
+ * 显示条件：EROSCLIENT_MOBILE 且 #erosclient-root 带 data-erosclient-open（面板打开）。
  * 面板关闭时整条 display:none，绝不挡住游戏触摸。
  */
 (() => {
   'use strict';
 
-  if (window.__solsticeMobileShell) {
+  if (window.__erosclientMobileShell) {
     return;
   }
 
-  const BAR_ID = 'solstice-mobile-shell';
+  const BAR_ID = 'erosclient-mobile-shell';
   const BAR_H = 46;
 
   function api() {
     return {
-      mobile: typeof window.__solsticeIsMobile === 'function' ? window.__solsticeIsMobile() : false,
-      names: typeof window.__solsticeCatNames === 'function' ? window.__solsticeCatNames() : null,
-      active: typeof window.__solsticeActiveCat === 'function' ? window.__solsticeActiveCat() : 0,
-      set: typeof window.__solsticeSetCat === 'function' ? window.__solsticeSetCat : null,
-      relayout: typeof window.__solsticeRelayout === 'function' ? window.__solsticeRelayout : null
+      mobile: typeof window.__erosclientIsMobile === 'function' ? window.__erosclientIsMobile() : false,
+      names: typeof window.__erosclientCatNames === 'function' ? window.__erosclientCatNames() : null,
+      active: typeof window.__erosclientActiveCat === 'function' ? window.__erosclientActiveCat() : 0,
+      set: typeof window.__erosclientSetCat === 'function' ? window.__erosclientSetCat : null,
+      relayout: typeof window.__erosclientRelayout === 'function' ? window.__erosclientRelayout : null
     };
   }
 
@@ -1320,7 +1320,7 @@ window.__solSyncSearch = function (show) {
     }
 
     const a = api();
-    const open = document.documentElement.hasAttribute('data-solstice-open');
+    const open = document.documentElement.hasAttribute('data-erosclient-open');
 
     if (open !== lastOpen) {
       bar.style.display = open ? 'flex' : 'none';
@@ -1428,7 +1428,7 @@ window.__solSyncSearch = function (show) {
     }, 120);
   });
 
-  window.__solsticeMobileShell = {
+  window.__erosclientMobileShell = {
     el: () => bar,
     rebuild: () => {
       if (bar && bar.parentNode) {

@@ -7,7 +7,7 @@
      强调 #1A1E24（深墨）、图标 Material Icons、浅色圆角卡片 + 投影。
    分类：Combat/Movement/Player/Level/Exploit/Render/Dev。
 
-   与 ClickGui 主体、Samsara/Vesper/Moon 段同处 __solsticeStartUI 作用域。
+   与 ClickGui 主体、Samsara/Vesper/Moon 段同处 __erosclientStartUI 作用域。
    ═══════════════════════════════════════════════════════════════════════════ */
 try {
 
@@ -36,7 +36,7 @@ function drawKrsClickGui(a,dt){
   dt=Math.min(0.05,dt||0.016);
   if(!getMod('ClickGui'))return;
   const pal=krsPal();
-  const mob=(typeof SOLSTICE_MOBILE!=='undefined')&&SOLSTICE_MOBILE;
+  const mob=(typeof EROSCLIENT_MOBILE!=='undefined')&&EROSCLIENT_MOBILE;
   // 移植皮肤自带视口 fit，不再乘全局 K（否则 1200px 宽屏二次缩到 ~0.7，字号发虚）
   const s0=Math.max(0.0001,(S.inScale||0.99));
   const pf=mob?1:Math.min(1,(W-40)/KRS.W,(H-40)/KRS.H);

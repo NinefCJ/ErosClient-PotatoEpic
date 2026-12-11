@@ -49,7 +49,7 @@
     return Boolean(url && url.pathname.indexOf('/toy/potatoepic') === 0);
   }
 
-  Object.defineProperty(window, 'SolsticeGames', {
+  Object.defineProperty(window, 'ErosClientGames', {
     value: Object.freeze({
       FRAME_ORIGIN,
       FRAME_PREFIX,

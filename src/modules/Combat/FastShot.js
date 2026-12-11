@@ -4,7 +4,7 @@ try{
 (() => {
   'use strict';
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -90,7 +90,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {

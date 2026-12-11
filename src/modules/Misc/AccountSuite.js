@@ -12,7 +12,7 @@ try{
  *                     再由游戏侧的 LoginSpoof 用真 token 完成伪装
  *
  * 注册接口与 Node 版 B站小号注册机逐条对齐：MD5、encodeParam、signParams、commonParams。
- * Cookie 写入逻辑取自 solstice-goldenhour/modules/Misc/CookieLogin.js。
+ * Cookie 写入逻辑取自 erosclient-goldenhour/modules/Misc/CookieLogin.js。
  */
 (() => {
   'use strict';
@@ -22,9 +22,9 @@ try{
   const URL_SEND = 'https://passport.bilibili.com/x/passport-login/email/send';
   const URL_LOGIN = 'https://passport.bilibili.com/x/passport-login/login/email';
   const URL_ZONE = 'https://api.bilibili.com/x/web-interface/zone';
-  const TOKEN_KEY = 'solstice.bilireg.token';
+  const TOKEN_KEY = 'erosclient.bilireg.token';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
-  const ACCOUNT_CHANNEL = 'solstice-account';
+  const ACCOUNT_CHANNEL = 'erosclient-account';
   const PARENT_ORIGIN = 'https://www.bilibili.com';
 
   /* ------------------------------------------------------------------ MD5 */
@@ -155,7 +155,7 @@ try{
       } catch (_) {}
       if (!rt) { reject(new Error('NO_BACKGROUND')); return; }
       try {
-        rt({ type: 'solstice-bili-http', url, method, body }, (res) => {
+        rt({ type: 'erosclient-bili-http', url, method, body }, (res) => {
           const err = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.lastError)
             ? chrome.runtime.lastError.message : null;
           if (err) { reject(new Error(err)); return; }
@@ -318,7 +318,7 @@ try{
       } catch (_) {}
       if (!rt) { resolve(-1); return; }
       try {
-        rt({ type: 'solstice-cookie-set', cookies, domains }, (res) => {
+        rt({ type: 'erosclient-cookie-set', cookies, domains }, (res) => {
           resolve(res && res.ok ? Number(res.count) || 0 : -1);
         });
       } catch (_) { resolve(-1); }
@@ -369,7 +369,7 @@ try{
    *   1. 注册冷却 coolMs：连续注册的间隔，防风控（默认 45s）
    *   2. 令牌有效期 expires_in：B站签发的秒数，过期自动标记并可轮换
    * ================================================================= */
-  const POOL_KEY = 'solstice.bilireg.pool';
+  const POOL_KEY = 'erosclient.bilireg.pool';
 
   function loadPool() {
     try {
@@ -535,7 +535,7 @@ try{
     const v = Number(opt('farmApi', 1));
     if (v === 1) return 'http://127.0.0.1:8844';
     if (v === 2) {
-      try { return String(localStorage.getItem('solstice.bili.farm.url') || '').replace(/\/+$/, ''); }
+      try { return String(localStorage.getItem('erosclient.bili.farm.url') || '').replace(/\/+$/, ''); }
       catch (_) { return ''; }
     }
     return '';
@@ -632,7 +632,7 @@ try{
     const idx = Number(hit && hit.v) || 0;
     if (idx === 3) {
       try {
-        const c = String(localStorage.getItem('solstice.pseudo.url') || '').trim();
+        const c = String(localStorage.getItem('erosclient.pseudo.url') || '').trim();
         if (c) return c.replace(/\/+$/, '');
       } catch (_) {}
       return PRE[0];
@@ -734,7 +734,7 @@ try{
   };
 
   try {
-    Object.defineProperty(window, '__solsticeAccount', {
+    Object.defineProperty(window, '__erosclientAccount', {
       value: api, configurable: false, enumerable: false, writable: false
     });
   } catch (_) {}
@@ -779,7 +779,7 @@ try{
       installToken(e.data.token);
     });
     try {
-      Object.defineProperty(window, '__solsticeAccountGame', {
+      Object.defineProperty(window, '__erosclientAccountGame', {
         value: { report: () => Object.assign({}, gstate), installToken },
         configurable: false, enumerable: false, writable: false
       });

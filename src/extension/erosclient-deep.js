@@ -1,21 +1,21 @@
-;window.__SXSEG='extension/solstice-deep.js';
+;window.__SXSEG='extension/erosclient-deep.js';
 
 /**
- * Solstice 1.0.0 · 深水包运行时（DeepPack 游戏侧）
+ * ErosClient 1.0.0 · 深水包运行时（DeepPack 游戏侧）
  *
  * 设计约束（踩过的坑都写在这）：
  *   1. 一块 canvas 只能有一处 clearRect。多个 step 各自 ctxFrame() 会互相擦掉，
  *      所以这里拆成「逻辑 step」+「唯一绘制 step(deepdraw)」。
- *   2. 不重复实现玩家目标筛选，玩家池走 __solsticeExtra.players(g)；生物走 g.entities。
+ *   2. 不重复实现玩家目标筛选，玩家池走 __erosclientExtra.players(g)；生物走 g.entities。
  *   3. 每个 step 都包 try/catch：单步抛错只停自己，不打断主循环。
  *   4. 所有模块 id 与 modules/Plus/DeepPack.js 的 name 小写严格一致。
  */
 (() => {
   'use strict';
 
-  const E = window.__solsticeExtra;
+  const E = window.__erosclientExtra;
 
-  if (!E || typeof window.__solsticeRegisterStep !== 'function') {
+  if (!E || typeof window.__erosclientRegisterStep !== 'function') {
     return;
   }
 
@@ -40,7 +40,7 @@
   /* ACF v3 出手闸门：ACF 未装 / 被关掉 / 没就绪时一律放行，保持原行为 */
   function acfGate(ch) {
     try {
-      const A = window.__solsticeACF;
+      const A = window.__erosclientACF;
       return !A || typeof A.gate !== 'function' || A.gate(ch) !== false;
     } catch (_) {
       return true;
@@ -77,7 +77,7 @@
     }
 
     cv = document.createElement('canvas');
-    cv.id = 'solstice-deep-hud';
+    cv.id = 'erosclient-deep-hud';
     cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147482000';
     document.body.appendChild(cv);
     cx = cv.getContext('2d');
@@ -1717,12 +1717,12 @@
   let added = 0;
 
   for (let i = 0; i < STEPS.length; i += 1) {
-    if (window.__solsticeRegisterStep(STEPS[i][0], guard(STEPS[i][1]))) {
+    if (window.__erosclientRegisterStep(STEPS[i][0], guard(STEPS[i][1]))) {
       added += 1;
     }
   }
 
-  window.__solsticeDeep = {
+  window.__erosclientDeep = {
     version: '1.0',
     registered: added,
     ids: STEPS.map((row) => row[0]),

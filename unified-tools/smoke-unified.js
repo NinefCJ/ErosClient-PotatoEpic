@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'H:/Opencode/Workspace/1/solstice-unified/src';
+const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
 let fail = 0;
 function eq(label, a, b) {
   const ok = JSON.stringify(a) === JSON.stringify(b);
@@ -160,7 +160,7 @@ eq('cap fallback to def', magCap({}, {}, { cap: 30 }), 30);
 eq('cap zero when nothing', magCap({}, {}, null), 0);
 
 // wire 字段表：确定性映射，必须 41 字段 / 23 类型且双射
-const scopeSrc = fs.readFileSync(path.join(SRC, 'extension/solstice-game.js'), 'utf8');
+const scopeSrc = fs.readFileSync(path.join(SRC, 'extension/erosclient-game.js'), 'utf8');
 const tableBlock = scopeSrc.slice(
   scopeSrc.indexOf('const SCOPE_FIELDS'),
   scopeSrc.indexOf('function scopeEncode')
@@ -496,7 +496,7 @@ const gfBlock = bridgeSrc.slice(
   bridgeSrc.indexOf('function snapshot()')
 );
 function makeGameFrame(loc, isGameFrameLoc, frames) {
-  return new Function('GAME_ORIGIN', 'location', 'document', 'window', 'SolsticeGames',
+  return new Function('GAME_ORIGIN', 'location', 'document', 'window', 'ErosClientGames',
     gfBlock + '\nreturn { gameFrame, frameOrigin };')(
     'https://www.bilibilitoy.com',
     loc,
@@ -537,7 +537,7 @@ eq('island spring2 writes back', holder.a > 0 && holder.va > 0, true);
 
 // ── GodMode Creative Mode：直接调用游戏原生创造模式 ────────────────────────
 // 用真实函数验证：应用 → POTATO 每帧降级后重断言 → 关闭恢复原模式
-const gsrc = fs.readFileSync(path.join(SRC, 'extension/solstice-game.js'), 'utf8');
+const gsrc = fs.readFileSync(path.join(SRC, 'extension/erosclient-game.js'), 'utf8');
 function grabRange(a, b) {
   const i = gsrc.indexOf(a), j = gsrc.indexOf(b, i);
   if (i < 0 || j < 0) throw new Error('range missing ' + a + ' .. ' + b);
@@ -746,7 +746,7 @@ try {
   const ftCardHeightSrc = grab('mods/visual.js', 'ftCardHeight');
   const ftRowsSrc = grab('mods/visual.js', 'ftRows');
   const ftTargetSrc = grab('mods/visual.js', 'ftCardTargetY');
-  const fn = new Function('FTL', 'MODS', 'clamp', 'SOLSTICE_MOBILE',
+  const fn = new Function('FTL', 'MODS', 'clamp', 'EROSCLIENT_MOBILE',
     ftRowsSrc + '\n' + ftCardHeightSrc + '\n' + ftTargetSrc +
     '\nreturn { ftCardHeight, ftCardTargetY };')(FTLmock, [], (v,a,b)=>Math.max(a,Math.min(b,v)), false);
   const fm = [{ name:'A', settings:[] }, { name:'B', settings:[] }, { name:'C', settings:[] }];

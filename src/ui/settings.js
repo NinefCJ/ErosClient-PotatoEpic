@@ -16,7 +16,7 @@
  * 设置项扩充（重点）
  *
  * 两层：
- *   1. 通用层 —— 给全部模块加统一能力项（延迟生效、控制台反馈），由 solstice-game.js 统一执行
+ *   1. 通用层 —— 给全部模块加统一能力项（延迟生效、控制台反馈），由 erosclient-game.js 统一执行
  *   2. 专用层 —— 按模块补各自的能力参数，每一项在游戏侧都有对应读取
  *
  * 字段：{ t:'b'|'s'|'e', n:显示名, k:配置键, d:说明, v:默认, min/max/step, vals }
@@ -375,15 +375,15 @@ const added = Object.create(null);
     added[def.name] = n;
   }
 
-  window.__SOLSTICE_SETTINGS_PLUS = added;
+  window.__EROSCLIENT_SETTINGS_PLUS = added;
 })();
 
 /* ===== js/modules-extra.js ===== */
 /**
- * Solstice 1.0 新增模块（21 个）
+ * ErosClient 1.0 新增模块（21 个）
  *
  * 全部走 core.js 的 register() 声明式注册，UI 侧 Arraylist / ClickGUI / 设置页自动带出。
- * 游戏侧实现在 extension/solstice-extra.js，通过 window.__solsticeRegisterStep 挂进主循环，
+ * 游戏侧实现在 extension/erosclient-extra.js，通过 window.__erosclientRegisterStep 挂进主循环，
  * 读取的配置键与这里每一项的 k 严格一一对应。
  *
  * 分类沿用 CATS：[Combat, Movement, Player, Visual, Misc, Sandbox]
@@ -730,15 +730,15 @@ const added = Object.create(null);
     });
   }
 
-  window.__SOLSTICE_MODULES_EXTRA = MODULES.map((m) => m.name);
+  window.__EROSCLIENT_MODULES_EXTRA = MODULES.map((m) => m.name);
 })();
 
 /* ===== js/settings-extra.js ===== */
 /**
- * Solstice 1.0 设置项全量补齐
+ * ErosClient 1.0 设置项全量补齐
  *
  * 目标：模块能改的点全部变成设置项。
- * 判定基准是 solstice-game.js 里真实存在的读取调用（num/flag/on），
+ * 判定基准是 erosclient-game.js 里真实存在的读取调用（num/flag/on），
  * 而不是拍脑袋列参数 —— 每一项都能在游戏侧找到消费点，改了就生效。
  *
  * 匹配方式：按模块 id（name 去符号小写）对齐，不依赖显示名，
@@ -1524,7 +1524,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
     report[def.name] = n;
   }
 
-  window.__SOLSTICE_SETTINGS_EXTRA = report;
+  window.__EROSCLIENT_SETTINGS_EXTRA = report;
 
   // ── PerfGuard 页面侧：游戏 iframe 报低帧就关视觉模块，帧率回落后再开回来
   const PERF_VISUAL = ['esp', 'esp2d', 'tracers', 'skeleton', 'nametags', 'headcircle', 'healthtext',
@@ -1536,7 +1536,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
     window.addEventListener('message', (ev) => {
       const d = ev && ev.data;
 
-      if (!d || d.channel !== 'solstice-perf' || d.type !== 'throttle') {
+      if (!d || d.channel !== 'erosclient-perf' || d.type !== 'throttle') {
         return;
       }
 
@@ -1585,7 +1585,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
 /* ===== js/modules-more.js ===== */
 /* ===== js/modules-more.js ===== */
 /**
- * Solstice mobile —— 模块补齐与游戏侧对齐
+ * ErosClient mobile —— 模块补齐与游戏侧对齐
  *
  * 三件事：
  *  1) 模块 id 修正：KillSound/UnLock/ThirdPerson/BulletTracers 的 nm.l 和游戏侧
@@ -1916,11 +1916,11 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
   RAW_MODULES.length = 0;
   for (const def of keep) RAW_MODULES.push(def);
 
-  /* ── 5. ToggleSounds：原实现依赖 data-solstice-audio-base 与外部 wav，
+  /* ── 5. ToggleSounds：原实现依赖 data-erosclient-audio-base 与外部 wav，
         手机版没有这两个东西，改成 WebAudio 现场合成，三档音色与音量照旧可调。 ── */
   const ts = RAW_MODULES.find((m) => m.name === 'ToggleSounds');
-  if (ts && !window.__solsticeToggleAudio) {
-    window.__solsticeToggleAudio = true;
+  if (ts && !window.__erosclientToggleAudio) {
+    window.__erosclientToggleAudio = true;
     let actx = null;
     function beep(up) {
       try {
@@ -1958,7 +1958,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
         osc.stop(t0 + 0.19);
       } catch (e) {}
     }
-    document.addEventListener('solstice:module-toggle', (event) => {
+    document.addEventListener('erosclient:module-toggle', (event) => {
       const mod = typeof getMod === 'function' ? getMod('ToggleSounds') : null;
       if (!mod || !mod.on) return;
       beep(Boolean(event && event.detail && event.detail.enabled));
@@ -1966,7 +1966,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
   }
 
   /* ── 6. CustomName：游戏侧靠 hello 包里的 name 生效，这里补 6 档呼号选择，
-        下发键 customname.preset，由 solstice-game.js 的 stepCustomName 消费。 ── */
+        下发键 customname.preset，由 erosclient-game.js 的 stepCustomName 消费。 ── */
   const cn = RAW_MODULES.find((m) => m.name === 'CustomName');
   if (cn) {
     if (!hasKey(cn, 'preset')) {
@@ -1996,7 +1996,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
       if (!def.name || !def.cat || !id) bad.push({ name: def.name || null, cat: def.cat || null, id: id || null });
       cats[def.cat] = (cats[def.cat] || 0) + 1;
     }
-    window.__solsticeMoreInfo = {
+    window.__erosclientMoreInfo = {
       version: '1.8',
       modules: RAW_MODULES.length,
       uniqueIds: ids.length,
@@ -2014,9 +2014,9 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
 
 /* ===== js/modules-gap.js ===== */
 /**
- * Solstice 1.9.23 —— GodMode 面板入口 + MidClick 动作枚举化
+ * ErosClient 1.9.23 —— GodMode 面板入口 + MidClick 动作枚举化
  *
- * 审计口径：扫 extension/solstice-game.js、solstice-extra.js、solstice-plus.js 里真实的
+ * 审计口径：扫 extension/erosclient-game.js、erosclient-extra.js、erosclient-plus.js 里真实的
  * on()/num()/flag() 调用，取 (模块 id, 键名)，与 UI 侧 register() 声明做键级比对。
  *
  * 比对结果（v1.9.23）：
@@ -2155,8 +2155,8 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
 (() => {
   'use strict';
 
-  const inGame = typeof SolsticeGames !== 'undefined' && SolsticeGames.isGameFrameLocation(location);
-  const CHANNEL = 'solstice-augment';
+  const inGame = typeof ErosClientGames !== 'undefined' && ErosClientGames.isGameFrameLocation(location);
+  const CHANNEL = 'erosclient-augment';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const PARENT_ORIGIN = 'https://www.bilibili.com';
 
@@ -2319,7 +2319,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
      * 桥在把 config 交给模块之前调用。
      * 返回 false 表示这一帧不转发，模块自己会认为自己是关闭的。
      */
-    const gate = function solsticeGate(data) {
+    const gate = function erosclientGate(data) {
       if (!data || typeof data.module !== 'string') {
         return true;
       }
@@ -2332,7 +2332,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
 
       const game = window.game;
       const playing = Boolean(game && game.state === 'play');
-      const uiOpen = Boolean(window.SolsticeGame && window.SolsticeGame.uiOpen);
+      const uiOpen = Boolean(window.ErosClientGame && window.ErosClientGame.uiOpen);
 
       if (record.onlyInGame && !playing) {
         return false;
@@ -2345,7 +2345,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
       return true;
     };
 
-    Object.defineProperty(window, 'SolsticeGates', {
+    Object.defineProperty(window, 'ErosClientGates', {
       value: { check: gate },
       configurable: false,
       enumerable: false,
@@ -2360,7 +2360,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
   // ---------------------------------------------------------------------------
 
   function audioBase() {
-    return document.documentElement.getAttribute('data-solstice-audio-base') || '';
+    return document.documentElement.getAttribute('data-erosclient-audio-base') || '';
   }
 
   function playSound(file, volume) {
@@ -2381,7 +2381,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
 
   function notify(text) {
     try {
-      document.dispatchEvent(new CustomEvent('solstice:notify', { detail: { text } }));
+      document.dispatchEvent(new CustomEvent('erosclient:notify', { detail: { text } }));
     } catch {
 
     }
@@ -2437,7 +2437,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (typeof SolsticeGames === 'undefined' || !SolsticeGames.isGameFrame(frame)) {
+      if (typeof ErosClientGames === 'undefined' || !ErosClientGames.isGameFrame(frame)) {
         continue;
       }
 
@@ -2452,7 +2452,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
   setInterval(pushGates, 1000);
 
   /** 开关模块时的音效与通知 */
-  document.addEventListener('solstice:module-toggle', (event) => {
+  document.addEventListener('erosclient:module-toggle', (event) => {
     const detail = event.detail || {};
     const name = detail.name;
 

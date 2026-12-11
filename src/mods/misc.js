@@ -37,7 +37,7 @@ try{
     return value ? value.v : fallback;
   }
 
-  document.addEventListener('solstice:module-toggle', (event) => {
+  document.addEventListener('erosclient:module-toggle', (event) => {
     const module = getMod('ToggleSounds');
 
     if (!module?.on || !event.detail?.name) {
@@ -52,7 +52,7 @@ try{
       return;
     }
 
-    const base = document.documentElement?.getAttribute('data-solstice-audio-base');
+    const base = document.documentElement?.getAttribute('data-erosclient-audio-base');
 
     if (!base) {
       return;
@@ -106,9 +106,9 @@ try{
     return;
   }
 
-  const CHANNEL = 'solstice-misc';
+  const CHANNEL = 'erosclient-misc';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
-  const gamePrefix = () => (document.documentElement?.getAttribute('data-solstice-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
+  const gamePrefix = () => (document.documentElement?.getAttribute('data-erosclient-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
   const HEARTBEAT_MS = 500;
 
   let lastSentKey = '';
@@ -170,7 +170,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -457,7 +457,7 @@ try{
       }
     }
 
-    bridge.onConfig('solstice-misc', (data) => {
+    bridge.onConfig('erosclient-misc', (data) => {
       if (data.type === 'config' && data.module === 'unlock') {
         setEnabled(Boolean(data.enabled));
       }
@@ -629,7 +629,7 @@ try{
     }
 
     function installAutoEquip(skins) {
-      if (typeof skins.equip === 'function' && !skins.equip.__solsticeAutoEquip) {
+      if (typeof skins.equip === 'function' && !skins.equip.__erosclientAutoEquip) {
         originalSkinEquip = skins.equip;
 
         const wrapped = function autoEquip(gun, skin, ...args) {
@@ -675,11 +675,11 @@ try{
           return result;
         };
 
-        Object.defineProperty(wrapped, '__solsticeAutoEquip', { value: true });
+        Object.defineProperty(wrapped, '__erosclientAutoEquip', { value: true });
         skins.equip = wrapped;
       }
 
-      if (typeof skins.equipAll === 'function' && !skins.equipAll.__solsticeAutoEquip) {
+      if (typeof skins.equipAll === 'function' && !skins.equipAll.__erosclientAutoEquip) {
         originalSkinEquipAll = skins.equipAll;
 
         const wrappedAll = function autoEquipAll(skin, ...args) {
@@ -725,13 +725,13 @@ try{
           return result;
         };
 
-        Object.defineProperty(wrappedAll, '__solsticeAutoEquip', { value: true });
+        Object.defineProperty(wrappedAll, '__erosclientAutoEquip', { value: true });
         skins.equipAll = wrappedAll;
       }
     }
 
     function unlockSkinView(skins) {
-      if (!skins || skins.__solsticeUnlockView || skinObject === skins) {
+      if (!skins || skins.__erosclientUnlockView || skinObject === skins) {
         return;
       }
 
@@ -753,7 +753,7 @@ try{
         return originalSkinOwns.call(this, id);
       };
 
-      Object.defineProperty(owns, '__solsticeUnlockView', { value: true });
+      Object.defineProperty(owns, '__erosclientUnlockView', { value: true });
       skins.owns = owns;
 
       const originalGet = originalViewDescriptor?.get;
@@ -808,7 +808,7 @@ try{
       installAutoEquip(skins);
 
       try {
-        Object.defineProperty(skins, '__solsticeUnlockView', { value: true });
+        Object.defineProperty(skins, '__erosclientUnlockView', { value: true });
       } catch {
 
       }
@@ -825,7 +825,7 @@ try{
       unlockSkinView(window.XZ?.skins);
       syncStoredEquips();
 
-      if (typeof acc.has === 'function' && !acc.has.__solsticePotatoUnlock) {
+      if (typeof acc.has === 'function' && !acc.has.__erosclientPotatoUnlock) {
         originalHas = acc.has;
         const wrappedHas = function wrappedPotatoUnlockHas(name) {
           if (!enabled) {
@@ -835,11 +835,11 @@ try{
           return true;
         };
 
-        Object.defineProperty(wrappedHas, '__solsticePotatoUnlock', { value: true });
+        Object.defineProperty(wrappedHas, '__erosclientPotatoUnlock', { value: true });
         acc.has = wrappedHas;
       }
 
-      if (typeof acc.checkUnlocks === 'function' && !acc.checkUnlocks.__solsticePotatoUnlock) {
+      if (typeof acc.checkUnlocks === 'function' && !acc.checkUnlocks.__erosclientPotatoUnlock) {
         originalCheckUnlocks = acc.checkUnlocks;
         const wrappedCheckUnlocks = async function wrappedPotatoUnlockCheck(...args) {
           if (!enabled) {
@@ -850,17 +850,17 @@ try{
           return { inToy: false, forced: true };
         };
 
-        Object.defineProperty(wrappedCheckUnlocks, '__solsticePotatoUnlock', { value: true });
+        Object.defineProperty(wrappedCheckUnlocks, '__erosclientPotatoUnlock', { value: true });
         acc.checkUnlocks = wrappedCheckUnlocks;
       }
 
-      if (typeof acc.allUnlocked === 'function' && !acc.allUnlocked.__solsticePotatoUnlock) {
+      if (typeof acc.allUnlocked === 'function' && !acc.allUnlocked.__erosclientPotatoUnlock) {
         originalAllUnlocked = acc.allUnlocked;
         const wrappedAllUnlocked = function wrappedPotatoUnlockAll() {
           return enabled ? true : originalAllUnlocked.call(this);
         };
 
-        Object.defineProperty(wrappedAllUnlocked, '__solsticePotatoUnlock', { value: true });
+        Object.defineProperty(wrappedAllUnlocked, '__erosclientPotatoUnlock', { value: true });
         acc.allUnlocked = wrappedAllUnlocked;
       }
     }
@@ -872,15 +872,15 @@ try{
         return;
       }
 
-      if (originalHas && acc.has?.__solsticePotatoUnlock) {
+      if (originalHas && acc.has?.__erosclientPotatoUnlock) {
         acc.has = originalHas;
       }
 
-      if (originalCheckUnlocks && acc.checkUnlocks?.__solsticePotatoUnlock) {
+      if (originalCheckUnlocks && acc.checkUnlocks?.__erosclientPotatoUnlock) {
         acc.checkUnlocks = originalCheckUnlocks;
       }
 
-      if (originalAllUnlocked && acc.allUnlocked?.__solsticePotatoUnlock) {
+      if (originalAllUnlocked && acc.allUnlocked?.__erosclientPotatoUnlock) {
         acc.allUnlocked = originalAllUnlocked;
       }
 
@@ -922,7 +922,7 @@ try{
 
       if (skinObject) {
         try {
-          delete skinObject.__solsticeUnlockView;
+          delete skinObject.__erosclientUnlockView;
         } catch {
 
         }
@@ -1039,7 +1039,7 @@ try{
       }
     }
 
-    bridge.onConfig('solstice-misc', (data) => {
+    bridge.onConfig('erosclient-misc', (data) => {
       if (data.type === 'config' && data.module === 'unlock') {
         setEnabled(Boolean(data.enabled));
       }
@@ -1087,11 +1087,11 @@ try{
 (() => {
   'use strict';
 
-  if (SolsticeGames.isGameFrameLocation(location)) {
+  if (ErosClientGames.isGameFrameLocation(location)) {
     bootGame();
   }
 
-  const CHANNEL = 'solstice-misc';
+  const CHANNEL = 'erosclient-misc';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -1100,12 +1100,12 @@ try{
 
   function findGameFrame() {
     // 全部代码已经跑在游戏 iframe 里，配置直接发给自己，省掉跨 frame 一跳
-    if (SolsticeGames.isGameFrameLocation(location)) {
+    if (ErosClientGames.isGameFrameLocation(location)) {
       return { contentWindow: window };
     }
 
     for (const frame of document.querySelectorAll('iframe')) {
-      if (SolsticeGames.isGameFrame(frame)) {
+      if (ErosClientGames.isGameFrame(frame)) {
         return frame;
       }
     }
@@ -1177,7 +1177,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -1456,7 +1456,7 @@ try{
       };
     }
 
-    bridge.onConfig('solstice-misc', (data) => {
+    bridge.onConfig('erosclient-misc', (data) => {
       if (data.type !== 'config' || data.module !== 'autododge') {
         return;
       }
@@ -1529,10 +1529,10 @@ try{
     return;
   }
 
-  const CHANNEL = 'solstice-misc';
-  const KILL_CHANNEL = 'solstice-kill';
+  const CHANNEL = 'erosclient-misc';
+  const KILL_CHANNEL = 'erosclient-kill';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
-  const gamePrefix = () => (document.documentElement?.getAttribute('data-solstice-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
+  const gamePrefix = () => (document.documentElement?.getAttribute('data-erosclient-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
   const HEARTBEAT_MS = 500;
   const SOUNDS = {
     Cash: 'cash.wav',
@@ -1620,7 +1620,7 @@ try{
       return;
     }
 
-    const base = document.documentElement?.getAttribute('data-solstice-audio-base');
+    const base = document.documentElement?.getAttribute('data-erosclient-audio-base');
 
     if (!base) {
       return;
@@ -1655,7 +1655,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -1677,7 +1677,7 @@ try{
     function sendKill() {
       try {
         window.parent.postMessage({
-          channel: 'solstice-kill',
+          channel: 'erosclient-kill',
           type: 'kill'
         }, 'https://www.bilibili.com');
       } catch {
@@ -1690,7 +1690,7 @@ try{
       const hud = debug?.ctx?.hud || debug?.hud;
       const callback = hud?.cb;
 
-      if (!callback || typeof callback.hitSound !== 'function' || callback.hitSound.__solsticeKillSound) {
+      if (!callback || typeof callback.hitSound !== 'function' || callback.hitSound.__erosclientKillSound) {
         return;
       }
 
@@ -1704,10 +1704,10 @@ try{
 
         return originalSound.call(this, type, ...args);
       };
-      callback.hitSound.__solsticeKillSound = true;
+      callback.hitSound.__erosclientKillSound = true;
     }
 
-    bridge.onConfig('solstice-misc', (data) => {
+    bridge.onConfig('erosclient-misc', (data) => {
       if (data.type !== 'config' || data.module !== 'killsound') {
         return;
       }
@@ -1718,11 +1718,11 @@ try{
     function installPotatoHook() {
       const xz = window.XZ;
 
-      if (!xz || typeof xz.sound !== 'function' || xz.sound.__solsticeKillSound) {
+      if (!xz || typeof xz.sound !== 'function' || xz.sound.__erosclientKillSound) {
         return;
       }
 
-      if (typeof xz.killSoundOf === 'function' && !xz.killSoundOf.__solsticeKillSoundOf) {
+      if (typeof xz.killSoundOf === 'function' && !xz.killSoundOf.__erosclientKillSoundOf) {
         const originalKillSoundOf = xz.killSoundOf;
         const wrappedKillSoundOf = function killSoundOfXZ(...args) {
           if (enabled) {
@@ -1732,7 +1732,7 @@ try{
           return originalKillSoundOf.apply(this, args);
         };
 
-        Object.defineProperty(wrappedKillSoundOf, '__solsticeKillSoundOf', { value: true });
+        Object.defineProperty(wrappedKillSoundOf, '__erosclientKillSoundOf', { value: true });
         xz.killSoundOf = wrappedKillSoundOf;
       }
 
@@ -1746,7 +1746,7 @@ try{
         return originalSound.apply(this, [name, ...args]);
       };
 
-      Object.defineProperty(wrappedSound, '__solsticeKillSound', { value: true });
+      Object.defineProperty(wrappedSound, '__erosclientKillSound', { value: true });
       xz.sound = wrappedSound;
     }
 
@@ -1768,32 +1768,32 @@ try{
  *
  * 服务端代码不在客户端手里，但「它收什么、回什么」全在帧里。这个模块把三条链路
  * （房间 /room、P2P 数据面、原生 NetClient）的帧账本、RTT、服务端修正事件、
- * 弹道种子连续性汇总成一块 HUD，控制台入口是 window.__solsticeNet。
+ * 弹道种子连续性汇总成一块 HUD，控制台入口是 window.__erosclientNet。
  *
  * 探针（Probe）只选档位，真正上膛要手动，一次一条目标帧：
- *   __solsticeNet.arm('origin', 3)    // 下一发 f 包枪口起点沿弹道前移 3 格
- *   __solsticeNet.arm('spread')       // 下一发把 sh.sp 归零
- *   __solsticeNet.arm('index')        // 下一发 sh.n 跳号
- *   __solsticeNet.arm('angle', 2)     // 下一发弹道整体转 2°
- *   __solsticeNet.arm('tick', 3)      // 下一发出手 tick 回拨 3
- *   __solsticeNet.arm('hp', 20)       // 下一条 s 包自称满血
- *   __solsticeNet.arm('pos', 2)       // 下一条 s 包沿朝向前移 2 格（<4 避开 snap）
- *   __solsticeNet.arm('gun', 3)       // 下一条 s 包改称枪表第 3 把
- *   __solsticeNet.arm('atts')         // 下一条 s 包删掉配件串
- *   __solsticeNet.arm('input', 8192)  // 下一条 s 包输入末行置瞄准位
- *   __solsticeNet.arm('stamp', 200)   // 下一条 s 包时间戳回拨 200ms
- *   __solsticeNet.arm('hit', 999)     // 下一条 h 包把伤害宣称抬到 999
- *   __solsticeNet.arm('hurt', 0)      // 下一条房主 hurt 包：本机伤害打成 0（下行）
- *   __solsticeNet.arm('stack', 64)    // 下一条 drop 包：丢物品数量改成 64（客机→房主）
- *   __solsticeNet.arm('judge', 1)     // 下一条 hit 包：把打给房主的伤害宣称改成 1（客机→房主）
- *   __solsticeNet.arm('srvhp', 999)   // 下一条天梯局下行 shp：服务端纠血失效（下行，走预编码旁路）
- *   __solsticeNet.arm('srvpos')       // 下一条天梯局下行 sb：位置回弹改成「原地不动」（下行）
+ *   __erosclientNet.arm('origin', 3)    // 下一发 f 包枪口起点沿弹道前移 3 格
+ *   __erosclientNet.arm('spread')       // 下一发把 sh.sp 归零
+ *   __erosclientNet.arm('index')        // 下一发 sh.n 跳号
+ *   __erosclientNet.arm('angle', 2)     // 下一发弹道整体转 2°
+ *   __erosclientNet.arm('tick', 3)      // 下一发出手 tick 回拨 3
+ *   __erosclientNet.arm('hp', 20)       // 下一条 s 包自称满血
+ *   __erosclientNet.arm('pos', 2)       // 下一条 s 包沿朝向前移 2 格（<4 避开 snap）
+ *   __erosclientNet.arm('gun', 3)       // 下一条 s 包改称枪表第 3 把
+ *   __erosclientNet.arm('atts')         // 下一条 s 包删掉配件串
+ *   __erosclientNet.arm('input', 8192)  // 下一条 s 包输入末行置瞄准位
+ *   __erosclientNet.arm('stamp', 200)   // 下一条 s 包时间戳回拨 200ms
+ *   __erosclientNet.arm('hit', 999)     // 下一条 h 包把伤害宣称抬到 999
+ *   __erosclientNet.arm('hurt', 0)      // 下一条房主 hurt 包：本机伤害打成 0（下行）
+ *   __erosclientNet.arm('stack', 64)    // 下一条 drop 包：丢物品数量改成 64（客机→房主）
+ *   __erosclientNet.arm('judge', 1)     // 下一条 hit 包：把打给房主的伤害宣称改成 1（客机→房主）
+ *   __erosclientNet.arm('srvhp', 999)   // 下一条天梯局下行 shp：服务端纠血失效（下行，走预编码旁路）
+ *   __erosclientNet.arm('srvpos')       // 下一条天梯局下行 sb：位置回弹改成「原地不动」（下行）
  * 4 秒内看服务端回 shp（纠正）/ err·kick（拒绝）/ 静默（接受）。
- * 逐字段口径：__solsticeNet.uplink()；本侧宣称账本：__solsticeNet.claims()。
+ * 逐字段口径：__erosclientNet.uplink()；本侧宣称账本：__erosclientNet.claims()。
  *
  * 两条链路：常规房走 SrvLink（明文对象，改在编码前）；天梯局（g.match.gm）与
  * 2v2 服务端的 h 包走预编码旁路（wa/so），帧到 ws 时已换名+字符串化，只能在房间
- * ws 实例上「解 → 改 → 重编」。接管状态：__solsticeNet.watch()（ctor 已接管/进房后自动挂钩）。
+ * ws 实例上「解 → 改 → 重编」。接管状态：__erosclientNet.watch()（ctor 已接管/进房后自动挂钩）。
  *
  * 方向：前七档是「骗服务端」（上行），hurt 是「不信服务端」（下行），
  * stack / judge 走 P2P 数据面（客机→房主），房主就是服务端。
@@ -1821,7 +1821,7 @@ try {
       {
         t: 'e',
         n: 'Probe',
-        d: '探针档位：只选目标字段，上膛用 __solsticeNet.arm(档位)。一次一条目标帧，4 秒内出结论。'
+        d: '探针档位：只选目标字段，上膛用 __erosclientNet.arm(档位)。一次一条目标帧，4 秒内出结论。'
           + '前五档改开火包，中间七档改状态包与命中宣称，最后五档走下行走廊与 P2P 数据面。',
         v: 0,
         vals: [
@@ -1833,7 +1833,7 @@ try {
     ],
     onEnable() {
       try {
-        console.info('[Solstice] ServerScope 已启用：window.__solsticeNet.snapshot() / .trust() / .arm(档位)');
+        console.info('[ErosClient] ServerScope 已启用：window.__erosclientNet.snapshot() / .trust() / .arm(档位)');
       } catch (_) {}
     }
   });

@@ -8,7 +8,7 @@ try{
     return;
   }
 
-  const CHANNEL = 'solstice-levelinfo';
+  const CHANNEL = 'erosclient-levelinfo';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   let fps = 0;
   let requestTimer = 0;

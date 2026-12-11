@@ -101,7 +101,7 @@ function themed(index = 0){
   return riseStyleEnabled() ? riseThemeColor(index) : modernThemed(index);
 }
 
-window.SolsticeThemeColor = (index = 0) => themed(index);
+window.ErosClientThemeColor = (index = 0) => themed(index);
 
 function uiFont(){
   const f=iSet('Font');
@@ -142,7 +142,7 @@ register({
 /* 各模块段与本段不在同一 IIFE，裸引用 themed/uiFont/iSet 等会 ReferenceError，
    统一镜像到 window，让其它段的裸标识符解析到全局对象属性 */
 try{
-  window.themed=themed; window.uiFont=uiFont; window.__solsticeUiFont=uiFont; window.iSet=iSet;
+  window.themed=themed; window.uiFont=uiFont; window.__erosclientUiFont=uiFont; window.iSet=iSet;
   window.modName=modName; window.namingStyle=namingStyle; window.themeName=themeName;
   window.colorSpeed=colorSpeed; window.saturation=saturation; window.customColors=customColors;
   window.THEMES=THEMES; window.THEME_NAMES=THEME_NAMES;
@@ -174,15 +174,15 @@ function _solF(arr){
 function _solLong(){ return !!(S.longClick&&(Date.now()-(S.longClickAt||0))<520); }
 /* ── Config 面板（1.9.18）──────────────────────────────────────────────────
  * 三套主题共用一份数据层 + 一套行布局：
- *   Modern(Solstice)  : 独立浮层，顶部 保存 / 加载 / 导出，下方现有 config
+ *   Modern(ErosClient)  : 独立浮层，顶部 保存 / 加载 / 导出，下方现有 config
  *   Fatality / Vesper : 分类栏新增 Config 页，内容同 保存 / 加载 / 导出 + 列表
- * 数据键与 js/commands.js 完全同一份（solstice.configs），
- * 保存 / 加载 / 删除全部走 window.Solstice.execute('config ...')，
+ * 数据键与 js/commands.js 完全同一份（erosclient.configs），
+ * 保存 / 加载 / 删除全部走 window.ErosClient.execute('config ...')，
  * 不另写一套序列化，避免两套格式打架。
  * 交互：单击行 = 加载并选中 · 长按行 = 删除 · 长按「加载」= 粘贴导入
  * ───────────────────────────────────────────────────────────────────────── */
-const CFG_KEY = 'solstice.configs';
-const CFG_LAST = 'solstice.config.last';
+const CFG_KEY = 'erosclient.configs';
+const CFG_LAST = 'erosclient.config.last';
 const CFG_UI = {
   open: false,        // Modern 浮层是否展开
   scroll: 0, sEase: 0, maxScroll: 0,
@@ -227,8 +227,8 @@ function cfgSetActive(n) {
 }
 function cfgExec(cmd) {
   try {
-    if (window.Solstice && typeof window.Solstice.execute === 'function') {
-      window.Solstice.execute(cmd);
+    if (window.ErosClient && typeof window.ErosClient.execute === 'function') {
+      window.ErosClient.execute(cmd);
       return true;
     }
   } catch (_) { }
@@ -281,7 +281,7 @@ function cfgCopyText(txt) {
   } catch (_) { }
   try {
     const ta = document.createElement('textarea');
-    ta.setAttribute('data-solstice-ui', '1');
+    ta.setAttribute('data-erosclient-ui', '1');
     ta.value = s;
     ta.style.cssText = 'position:fixed;left:-9999px;top:0;width:8px;height:8px;opacity:0;';
     (document.body || document.documentElement).appendChild(ta);
@@ -301,7 +301,7 @@ function cfgExport(name) {
   const txt = JSON.stringify(all[n], null, 2);
   const ok = cfgCopyText(txt);
   cfgToast(ok ? ('已导出 ' + n + '（已复制到剪贴板）') : ('已导出 ' + n + '（复制失败，已打印到控制台）'));
-  if (!ok) { try { console.log('[Solstice][config] ' + n + '\n' + txt); } catch (_) { } }
+  if (!ok) { try { console.log('[ErosClient][config] ' + n + '\n' + txt); } catch (_) { } }
   return txt;
 }
 /* ── 导入：认 {modules:[...]} / {configs:{...}} / {name:{modules:[...]}} 三种形状 ── */
@@ -349,7 +349,7 @@ function cfgDomPrompt(title, initial, multiline, cb) {
   cfgDomClose();
   try {
     const host = document.createElement('div');
-    host.setAttribute('data-solstice-ui', '1');
+    host.setAttribute('data-erosclient-ui', '1');
     host.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483005;'
       + 'background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;'
       + 'padding:16px;box-sizing:border-box;';
@@ -632,11 +632,11 @@ function cfgDrawToast(cx, cy, cw, f) {
   text(bx + 12 * f, by + (bh - fs) / 2 - 1, CFG_UI.toast, [255, 255, 255], alpha, false, false, fs);
 }
 
-/* ── Modern(Solstice) 浮层几何 ── */
+/* ── Modern(ErosClient) 浮层几何 ── */
 function cfgSolRect() {
-  const mob = (typeof SOLSTICE_MOBILE !== 'undefined') && SOLSTICE_MOBILE;
+  const mob = (typeof EROSCLIENT_MOBILE !== 'undefined') && EROSCLIENT_MOBILE;
   if (mob) {
-    const top = (window.SOLSTICE_SAFE_TOP || 0) + 44;
+    const top = (window.EROSCLIENT_SAFE_TOP || 0) + 44;
     return { x: 8, y: top, w: W - 16, h: Math.max(220, H - top - 16), f: clamp(W / 380, 0.85, 1.25) };
   }
   const w = Math.min(W * 0.30, 430), h = Math.min(H * 0.64, 480);
@@ -644,7 +644,7 @@ function cfgSolRect() {
 }
 /* 入口药丸：手机端左下（悬浮球在右下），桌面右上 */
 function cfgSolButtonRect() {
-  const mob = (typeof SOLSTICE_MOBILE !== 'undefined') && SOLSTICE_MOBILE;
+  const mob = (typeof EROSCLIENT_MOBILE !== 'undefined') && EROSCLIENT_MOBILE;
   const bw = Math.round(mob ? 64 : 78), bh = Math.round(mob ? 26 : 28);
   if (mob) return { x: 10, y: H - bh - 14, w: bw, h: bh };
   return { x: W - bw - 20, y: 16, w: bw, h: bh };
@@ -724,9 +724,9 @@ window.__solCfgScrollBy = function (dy) {
 };
 window.__solCfgOpen = function () { return !!CFG_UI.open; };
 
-/* ── 兼容 Fatality 顶栏旧引用：window.SolsticeConfig ── */
+/* ── 兼容 Fatality 顶栏旧引用：window.ErosClientConfig ── */
 try {
-  window.SolsticeConfig = {
+  window.ErosClientConfig = {
     active: cfgActive,
     list: cfgList,
     save: cfgSaveNow,
@@ -755,7 +755,7 @@ try {
 function drawClickGui(dt){
   const a=S.anim, s=Math.max(0.0001,S.inScale*K);
   const cg=getMod('ClickGui'); if(cg) cg.on=S.open;
-  // 主题联动：GUI 的 Style 切到 Vesper 时水印同名样式自动跟随，切走时回落 Solstice
+  // 主题联动：GUI 的 Style 切到 Vesper 时水印同名样式自动跟随，切走时回落 ErosClient
   try{
     const _wmMod=getMod('Watermark');
     if(cg&&_wmMod&&_wmMod.settings){
@@ -767,7 +767,7 @@ function drawClickGui(dt){
           window.__vsLinked=_now;
           const _vi=_wmSt.vals.indexOf(_now);
           if(_vi>=0) _wmSt.v=_vi;
-          else if(_wmSt.vals[_wmSt.v|0]==='Vesper') _wmSt.v=_wmSt.vals.indexOf('Solstice');
+          else if(_wmSt.vals[_wmSt.v|0]==='Vesper') _wmSt.v=_wmSt.vals.indexOf('ErosClient');
         }
       }
     }
@@ -836,7 +836,7 @@ function drawClickGui(dt){
   ctx.save();
   ctx.translate(CX,CY); ctx.scale(s,s); ctx.translate(-CX,-CY);
 
-  const _smob=(typeof SOLSTICE_MOBILE!=='undefined')&&SOLSTICE_MOBILE;
+  const _smob=(typeof EROSCLIENT_MOBILE!=='undefined')&&EROSCLIENT_MOBILE;
   const _lng=_solLong();
   for(let i=0;i<CATS.length;i++){
     const cp=S.cats[i], mods=_solF(BY_CAT[i]);
@@ -847,7 +847,7 @@ function drawClickGui(dt){
     if(_smob){
       cp.dragging=false; S.dragCat=null;
       cp.x=MOBILE_MARGIN;
-      cp.y=(typeof SOLSTICE_ACTIVE_CAT!=='undefined'&&i===SOLSTICE_ACTIVE_CAT)?mobileCardTop():-20000;
+      cp.y=(typeof EROSCLIENT_ACTIVE_CAT!=='undefined'&&i===EROSCLIENT_ACTIVE_CAT)?mobileCardTop():-20000;
       if(!cp.extended) continue;
     }
     if(cp.dragging){
@@ -1092,7 +1092,7 @@ function drawClickGui(dt){
           } else if(S.clicked[0]&&!S.picker){
             if(mod.name==='ClickGui'){
               // 以前这里直接把 S.open 取反，绕过了 uiSetOpen 的 DOM 同步：
-              // 面板关掉了，data-solstice-open 和 pointer-events 还挂在开的状态，
+              // 面板关掉了，data-erosclient-open 和 pointer-events 还挂在开的状态，
               // 整个页面就被覆盖层吃掉鼠标。统一走 uiToggle。
               uiToggle();
               S.clicked[0]=false;
@@ -1168,7 +1168,7 @@ function drawClickGui(dt){
 function drawPicker(a,dt){
   const p=S.picker; if(!p) return;
   /* 手机窄屏：400x400 会横向溢出屏外（W=390 时左缘 -5、右缘 395），按屏宽/屏高收窄，内部排版比例不变 */
-  const _mob=(typeof SOLSTICE_MOBILE!=='undefined')&&SOLSTICE_MOBILE;
+  const _mob=(typeof EROSCLIENT_MOBILE!=='undefined')&&EROSCLIENT_MOBILE;
   const ww=_mob?Math.max(240,Math.min(400,(W||400)-24)):400;
   const wh=_mob?Math.max(300,Math.min(ww+110,(H||700)-100)):400;
   const wx=_mob?Math.round(((W||400)-ww)/2):CX-ww/2;
@@ -1320,7 +1320,7 @@ function ftMotion(key, target, dt, speed) {
    744x540 若是直接缩到手机宽度，字号只剩 5px，点都点不到。 */
 const FT_MOBILE = (() => {
   try {
-    if (window.__solsticeIsMobile === true) return true;
+    if (window.__erosclientIsMobile === true) return true;
     const ua = String((navigator && navigator.userAgent) || '');
     if (/Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(ua)) return true;
     if (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) return true;
@@ -1374,7 +1374,7 @@ function ftFit(text, px, bold, max) {
 
 /* 模块在 Fatality 面板里显示的行（第一个是 Visible，做成标题栏上的眼睛） */
 function ftRows(mod) {
-  const mob=(typeof SOLSTICE_MOBILE!=='undefined')&&SOLSTICE_MOBILE;
+  const mob=(typeof EROSCLIENT_MOBILE!=='undefined')&&EROSCLIENT_MOBILE;
   /* 手机端给标题栏加展开/收起：Fatality 一张卡片展开就是半屏，不能让所有卡都摊开 */
   if(mob&&mod.showSettings===false) return [];
   return mod.settings.filter((setting, index) => index > 0 && setting.vis);
@@ -1476,7 +1476,7 @@ function drawFatalityClickGui(a, dt) {
     /* 参考项目：窗口位置记忆。松手时存 localStorage，重开还原；尺寸仍按屏幕自适应。 */
     try {
       if (!FT_STATE.win._loaded) {
-        const saved = JSON.parse(localStorage.getItem('solstice-ft-layout') || 'null');
+        const saved = JSON.parse(localStorage.getItem('erosclient-ft-layout') || 'null');
         if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
           FT_STATE.win.x = saved.x;
           FT_STATE.win.y = saved.y;
@@ -1516,7 +1516,7 @@ function drawFatalityClickGui(a, dt) {
     FT_STATE.drag = null;
     /* 窗口拖动结束：把设计坐标位置持久化（参考项目 saveLayout） */
     if (FT_STATE.winDrag && !FT_MOBILE) {
-      try { localStorage.setItem('solstice-ft-layout', JSON.stringify({ x: FT_STATE.win.x, y: FT_STATE.win.y, cat: FT_STATE.cat })); } catch (_) {}
+      try { localStorage.setItem('erosclient-ft-layout', JSON.stringify({ x: FT_STATE.win.x, y: FT_STATE.win.y, cat: FT_STATE.cat })); } catch (_) {}
     }
     FT_STATE.winDrag = null;
   }
@@ -1558,15 +1558,15 @@ function drawFatalityClickGui(a, dt) {
   fillRR(X, Y, FTL.W, 1, 0, FTC.headerTop, 1, 0);
 
   setFont(17, true);
-  text(FTL.PAD + 2, Y + (FTL.HEADER - 17) / 2, 'solstice', FTC.logo, 1, false, true, 17);
+  text(FTL.PAD + 2, Y + (FTL.HEADER - 17) / 2, 'erosclient', FTC.logo, 1, false, true, 17);
 
   setFont(9.5, false);
   const tag = 'FATALITY STYLE';
   const tagW = tw(tag, 9.5, false);
-  fillRR(FTL.PAD + 2 + tw('solstice', 17, true) + 8, Y + (FTL.HEADER - 13) / 2, tagW + 10, 13, 2, FTC.accentDim, 0.9, 0);
-  text(FTL.PAD + 2 + tw('solstice', 17, true) + 13, Y + (FTL.HEADER - 13) / 2 + 2.5, tag, [255, 220, 216], 0.95, false, false, 9.5);
+  fillRR(FTL.PAD + 2 + tw('erosclient', 17, true) + 8, Y + (FTL.HEADER - 13) / 2, tagW + 10, 13, 2, FTC.accentDim, 0.9, 0);
+  text(FTL.PAD + 2 + tw('erosclient', 17, true) + 13, Y + (FTL.HEADER - 13) / 2 + 2.5, tag, [255, 220, 216], 0.95, false, false, 9.5);
 
-  const cfg = window.SolsticeConfig;
+  const cfg = window.ErosClientConfig;
   const cfgName = cfg && typeof cfg.active === 'function' ? cfg.active() : 'Default';
   setFont(10, false);
   const cfgLabel = `config: ${cfgName}`;
@@ -1718,7 +1718,7 @@ function drawFatalityClickGui(a, dt) {
 
   /* 输入层要知道面板和内容区的真实屏幕坐标，才能区分「点」和「拖动滚动」 */
   try {
-    window.__solsticeFt = {
+    window.__erosclientFt = {
       ready: true,
       mobile: FT_MOBILE,
       win: { x: ox, y: oy, w: winW, h: winH, s },
@@ -2224,7 +2224,7 @@ function drawVesperClickGui(a, dt) {
   dt = Math.min(0.05, dt || 0.016);
   const cg = getMod('ClickGui');
   if (!cg) return;
-  const mob = (typeof SOLSTICE_MOBILE !== 'undefined') && SOLSTICE_MOBILE;
+  const mob = (typeof EROSCLIENT_MOBILE !== 'undefined') && EROSCLIENT_MOBILE;
 
   let pw = VSP.W, ph = VSP.H, pf = 1;
   if (mob) {
@@ -2396,7 +2396,7 @@ function drawVesperClickGui(a, dt) {
   vsTS(lx + ls + 10, y0 + 15, 'VESPER', VSC.text, 0.96, true, 13, 2.4);
 
   const curCat = VST.cat >= CATS.length ? 'CONFIG' : (CATS[VST.cat] || 'Combat');
-  const rightTip = 'solstice · ' + curCat.toUpperCase();
+  const rightTip = 'erosclient · ' + curCat.toUpperCase();
   const tw2 = vsW(rightTip, 9.5, false);
   vsT(closeBr.x - 14 - tw2, y0 + 18, rightTip, VSC.dim, 0.9, false, 9.5);
 
@@ -2763,7 +2763,7 @@ let sevenTimer=0;
 let sevenGlowSprite=null;
 let sevenGlowSize=0;
 function loadSeven(){
-  const src=document.documentElement?.getAttribute('data-solstice-seven')||'';
+  const src=document.documentElement?.getAttribute('data-erosclient-seven')||'';
   if(src&&sevenImg.src!==src){
     sevenImg.src=src;
   }
@@ -2819,7 +2819,7 @@ function drawWatermark(dt){
         py=lerp(layout.y-220,layout.y,wm.anim)+Number(oyS?oyS.v:0);
 
   const stS=wm.settings.find(s=>s.n==='Style');
-  const style=stS?(stS.vals[stS.v]||'Solstice'):'Solstice';
+  const style=stS?(stS.vals[stS.v]||'ErosClient'):'ErosClient';
   if(style==='7 Days'){
     if(!sevenImg.complete||!sevenImg.naturalWidth){ loadSeven(); ctx.restore(); return; }
     const w=Math.max(1,Math.round(sevenImg.naturalWidth/10*wmScale));
@@ -2842,7 +2842,7 @@ function drawWatermark(dt){
   if(style==='Vesper'){
     const gS=wm.settings.find(s=>s.n==='Glow'), gOn=gS?gS.v===1:true;
     const c1=[152,72,242], c2=[228,92,204];
-    const word='vesper', sub='solstice';
+    const word='vesper', sub='erosclient';
     const size=44*wmScale;
     ctx.globalAlpha=wmAlpha;
     setFont(size,true);
@@ -2883,7 +2883,7 @@ function drawWatermark(dt){
 
   const glowS=wm.settings.find(s=>s.n==='Glow');
   const glow=glowS?glowS.v===1:true;
-  const text='solstice', size=45*wmScale;
+  const text='erosclient', size=45*wmScale;
   ctx.globalAlpha=wmAlpha;
   const chars=[]; let x=px;
   setFont(size,true);
@@ -2921,7 +2921,7 @@ register({
   nm:{l:"watermark",ls:"watermark",n:"Watermark",ns:"Watermark"},
   disp:"Style",
   settings:[
-    {t:"e",n:"Style",d:"The style of the watermark.",v:0,vals:["Solstice","7 Days","Vesper"]},
+    {t:"e",n:"Style",d:"The style of the watermark.",v:0,vals:["ErosClient","7 Days","Vesper"]},
     {t:"b",n:"Glow",d:"Enables glow",v:1},
     {t:"n",n:"Scale",d:"Watermark size",v:0.7,min:0.4,max:2.0,step:0.05},
     {t:"n",n:"Opacity",d:"Watermark opacity",v:0.6,min:0.0,max:1.0,step:0.05},
@@ -2938,7 +2938,7 @@ register({
 /* ===== modules/Visual/MusicPlayer.js ===== */
 try{
 /* ═══════════════════════════════════════════════════════════════════════════
-   MusicPlayer — Solstice 内置音乐播放器（Alt 唤出）
+   MusicPlayer — ErosClient 内置音乐播放器（Alt 唤出）
 
    参考：samuelgonzalez082012-dev/Sleeve-App 的唱片式方封面 + 波形进度 + 极简
         控制排布；beststoryilove/Harmonia-MusicPlayer 的玻璃卡片与胶囊按钮。
@@ -2950,12 +2950,12 @@ try{
    音频：单个 HTMLAudioElement + 可选 WebAudio 分析器（Spectrum=Real 时才接
         createMediaElementSource，Simulated 走解析式伪频谱，任何内核都不会被
         CORS 污染成静音）。
-   跨段落共享：window.SolsticeMusic 暴露 state 与 play/pause/next/prev/toggle/
+   跨段落共享：window.ErosClientMusic 暴露 state 与 play/pause/next/prev/toggle/
         open/close/add 等 API，供 DynamicIsland 读取与代行控制。
    ═══════════════════════════════════════════════════════════════════════════ */
 
-const MP_PREF='solstice.music.prefs';
-const MP_LIST='solstice.music.list';
+const MP_PREF='erosclient.music.prefs';
+const MP_LIST='erosclient.music.list';
 
 const MP={
   open:false,
@@ -3004,16 +3004,16 @@ function mpFxBlur(n){
 }
 
 const MP_BUILTIN=[
-  {name:'Celestial',        artist:'Solstice Audio', file:'celestial_on.wav'},
-  {name:'Smooth',           artist:'Solstice Audio', file:'smooth_on.wav'},
-  {name:'Nursultan',        artist:'Solstice Audio', file:'nursultan_on.wav'},
-  {name:'Windows Background',artist:'Solstice Audio', file:'windows_background.wav'},
-  {name:'Fard',             artist:'Solstice Audio', file:'fard.wav'}
+  {name:'Celestial',        artist:'ErosClient Audio', file:'celestial_on.wav'},
+  {name:'Smooth',           artist:'ErosClient Audio', file:'smooth_on.wav'},
+  {name:'Nursultan',        artist:'ErosClient Audio', file:'nursultan_on.wav'},
+  {name:'Windows Background',artist:'ErosClient Audio', file:'windows_background.wav'},
+  {name:'Fard',             artist:'ErosClient Audio', file:'fard.wav'}
 ];
 
 function mpAudioBase(){
   try{
-    const b=document.documentElement&&document.documentElement.getAttribute('data-solstice-audio-base');
+    const b=document.documentElement&&document.documentElement.getAttribute('data-erosclient-audio-base');
     return b||'';
   }catch(_){ return ''; }
 }
@@ -3209,11 +3209,11 @@ function mpVol(delta){
 }
 
 function mpAddFiles(){
-  let inp=document.getElementById('solstice-music-file');
+  let inp=document.getElementById('erosclient-music-file');
   if(!inp){
     inp=document.createElement('input');
     inp.type='file';
-    inp.id='solstice-music-file';
+    inp.id='erosclient-music-file';
     inp.accept='audio/*';
     inp.multiple=true;
     inp.style.display='none';
@@ -3265,18 +3265,18 @@ function mpOpen(){
   S.musicOpen=true;
   MP.openAnim=0;
   if(MP.idx<0&&MP.playlist.length) mpSelect(0,false);
-  try{ window.dispatchEvent(new CustomEvent('solstice:music-open')); }catch(_){}
+  try{ window.dispatchEvent(new CustomEvent('erosclient:music-open')); }catch(_){}
 }
 function mpClose(){
   MP.open=false;
   S.musicOpen=false;
   MP.scrubbing=false;
-  try{ window.dispatchEvent(new CustomEvent('solstice:music-close')); }catch(_){}
+  try{ window.dispatchEvent(new CustomEvent('erosclient:music-close')); }catch(_){}
 }
 function mpToggle(){ MP.open?mpClose():mpOpen(); }
 
 /* ── 跨段共享 API（DynamicIsland 用） ───────────────────────────────────── */
-window.SolsticeMusic={
+window.ErosClientMusic={
   state:MP,
   toggle:mpToggle,
   open:mpOpen,
@@ -3332,11 +3332,11 @@ try{
 }catch(_){}
 
 /* 跨源场景：游戏帧（bilibilitoy.com）与 UI 页（bilibili.com）不同源，游戏里按 Alt
-   父页收不到 keydown，由 extension/solstice-altkey.js 在游戏侧转发过来。 */
+   父页收不到 keydown，由 extension/erosclient-altkey.js 在游戏侧转发过来。 */
 try{
   window.addEventListener('message',(e)=>{
     const d=e&&e.data;
-    if(!d||d.channel!=='solstice-key'||d.type!=='alt') return;
+    if(!d||d.channel!=='erosclient-key'||d.type!=='alt') return;
     try{ if(S&&S.binding) return; }catch(_){}
     if(d.phase==='down'){
       if(performance.now()-(+MP.lastLocal||-1e9)<300) return;  // 本地已收到，忽略转发
@@ -3471,7 +3471,7 @@ function mpIcon(cx,cy,s,kind,color,alpha,lw){
 
 /* 唱片封面：曲目 hash → 色相，画同心弧 + 中心宝丽来方块 */
 function mpHue(tr){
-  let h=0; const s=(tr&&tr.name)||'solstice';
+  let h=0; const s=(tr&&tr.name)||'erosclient';
   for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))%360;
   return h;
 }
@@ -3923,7 +3923,7 @@ register({
 // 设置项与 MP 状态同步（播放器内部状态是权威，设置项只是入口）
 const __mpMod=getMod('MusicPlayer');
 if(__mpMod){
-  document.addEventListener('solstice:module-toggle',(e)=>{
+  document.addEventListener('erosclient:module-toggle',(e)=>{
     const d=e&&e.detail;
     if(!d||d.name!=='MusicPlayer') return;
     if(d.enabled){
@@ -3935,7 +3935,7 @@ if(__mpMod){
   });
 }
 
-window.__solsticeMusicTick=function(){
+window.__erosclientMusicTick=function(){
   const m=getMod('MusicPlayer');
   if(!m) return;
   const v=m.settings.find(s=>s.n==='Volume');
@@ -3943,7 +3943,7 @@ window.__solsticeMusicTick=function(){
   const sp=m.settings.find(s=>s.n==='Spectrum');
   if(sp){ const want=sp.vals&&sp.vals[sp.v]==='Real'?'Real':'Simulated'; if(want!==MP.spectrum){ MP.spectrum=want; if(want==='Real') mpGraph(); } }
 };
-setInterval(()=>{ try{ window.__solsticeMusicTick(); }catch(_){} },600);
+setInterval(()=>{ try{ window.__erosclientMusicTick(); }catch(_){} },600);
 
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/MusicPlayer.js')}catch(_){};__SX_ERRS.push('SEG@modules/Visual/MusicPlayer.js: '+(_e&&_e.message));}
 
@@ -3968,11 +3968,11 @@ try{
      · 大小可调：Size 设置项（50~200）+ 右下手柄拖拽，拖拽直接写回设置项，
        旧存档不依赖索引，靠名称查找。
 
-   数据源：window.SolsticeStatus / S.status 等多路探测（Targethud 代行）；
-          window.SolsticeMusic（Music 联动，无则自动降级）。
+   数据源：window.ErosClientStatus / S.status 等多路探测（Targethud 代行）；
+          window.ErosClientMusic（Music 联动，无则自动降级）。
    ═══════════════════════════════════════════════════════════════════════════ */
 
-const ID_LS='solstice.island.layout';
+const ID_LS='erosclient.island.layout';
 
 const ID={
   anim:0,
@@ -4038,7 +4038,7 @@ function idSpring2(obj,key,velKey,target,dt,omega){
    1.8 秒后自动退回常规内容，最多留最近 3 条。 */
 const ID_NOTES=[];
 try{
-  document.addEventListener('solstice:module-toggle',(ev)=>{
+  document.addEventListener('erosclient:module-toggle',(ev)=>{
     const d=ev&&ev.detail;
     if(!d||!d.name||d.name==='DynamicIsland') return;
     try{ idPushNote(d.name,!!d.enabled); }catch(_){}
@@ -4056,8 +4056,8 @@ function idPrefSet(o){
 /* ── 数据源探测 ─────────────────────────────────────────────────────────── */
 function idStatus(){
   const cands=[];
-  try{ if(window.SolsticeStatus) cands.push(window.SolsticeStatus); }catch(_){}
-  try{ if(window.__solsticeStatus) cands.push(window.__solsticeStatus); }catch(_){}
+  try{ if(window.ErosClientStatus) cands.push(window.ErosClientStatus); }catch(_){}
+  try{ if(window.__erosclientStatus) cands.push(window.__erosclientStatus); }catch(_){}
   try{ if(typeof S!=='undefined'&&S){
     if(S.status) cands.push(S.status);
     if(S.__status) cands.push(S.__status);
@@ -4088,7 +4088,7 @@ function idTarget(){
 }
 
 function idMusic(){
-  try{ return window.SolsticeMusic||null; }catch(_){ return null; }
+  try{ return window.ErosClientMusic||null; }catch(_){ return null; }
 }
 
 /* ── 模块开关采集 ───────────────────────────────────────────────────────── */
@@ -4573,8 +4573,8 @@ function idCompact(g,cfg,alpha,accent,accent2,src,tg,mu,note){
     c2=st.playing?accent2:[150,146,168];
   }else{
     const st=idStatus()||{};
-    main='Solstice';
-    sub=(st.fps?Math.round(st.fps)+' fps':'v'+(window.__solsticeGame||''));
+    main='ErosClient';
+    sub=(st.fps?Math.round(st.fps)+' fps':'v'+(window.__erosclientGame||''));
     if(st.ping) sub+='  '+Math.round(st.ping)+'ms';
   }
   const fs=Math.max(9,h*0.34);
@@ -4602,7 +4602,7 @@ function idExpanded(g,cfg,alpha,accent,accent2,tg,mu,note){
   const pad=Math.round(14*k);
 
   /* ① 顶行：标题 + 源 tab */
-  text(x+pad,y+Math.round(9*k),'SOLSTICE ISLAND',[188,184,206],0.5*alpha,false,true,Math.round(8.5*k));
+  text(x+pad,y+Math.round(9*k),'EROSCLIENT ISLAND',[188,184,206],0.5*alpha,false,true,Math.round(8.5*k));
   const tabs=['STATUS','MUSIC','TARGET'];
   const _mx=(typeof CX==='number')?CX+(S.mx-CX)/K:S.mx;
   const _my=S.my/K;
@@ -4667,7 +4667,7 @@ function idExpanded(g,cfg,alpha,accent,accent2,tg,mu,note){
     idShape(x+pad,midY,w-pad*2,midH,Math.round(11*k));
     ctx.fillStyle='rgba(255,255,255,'+(0.045*alpha).toFixed(3)+')'; ctx.fill();
 
-    let main='Solstice',sub='',pct=-1,tag='';
+    let main='ErosClient',sub='',pct=-1,tag='';
     if(tg){
       main=tg.name;
       sub=Math.round(tg.hp)+' hp   ·   '+(Number.isFinite(tg.d)?tg.d.toFixed(1)+' m':'-- m');
@@ -4682,7 +4682,7 @@ function idExpanded(g,cfg,alpha,accent,accent2,tg,mu,note){
       tag=st.playing?'LIVE':'IDLE';
     }else{
       const st=idStatus()||{};
-      main='Solstice';
+      main='ErosClient';
       sub=[st.fps?Math.round(st.fps)+' fps':'',st.ping?Math.round(st.ping)+' ms':'',st.tps?Math.round(st.tps)+' tps':''].filter(Boolean).join('   ·   ')||'ready';
       tag='SYSTEM';
     }
@@ -4793,7 +4793,7 @@ function idExpanded(g,cfg,alpha,accent,accent2,tg,mu,note){
     ID.quick=[];
     if(cfg.quickAct&&ID.open>=0.9){
       const acts=[
-        {id:'music',gl:'♫',fn:()=>{ try{ window.SolsticeMusic&&window.SolsticeMusic.play(); }catch(_){} }},
+        {id:'music',gl:'♫',fn:()=>{ try{ window.ErosClientMusic&&window.ErosClientMusic.play(); }catch(_){} }},
         {id:'fold',gl:'–',fn:()=>{ ID.manualOpen=false; }},
         {id:'source',gl:'⇄',fn:()=>{ ID.pin=(ID.pin+1)%4; idSetSetting('Source',['Auto','Status','Music','Target'][ID.pin]); ID.curT=performance.now(); }}
       ];
@@ -4815,7 +4815,7 @@ function idExpanded(g,cfg,alpha,accent,accent2,tg,mu,note){
     if(st.ping) bits.push(Math.round(st.ping)+' ms');
     if(st.tps) bits.push(Math.round(st.tps)+' tps');
     if(st.players) bits.push(Math.round(st.players)+' p');
-    const s=bits.length?bits.join('   ·   '):('v'+(window.__solsticeGame||'1.0.0'));
+    const s=bits.length?bits.join('   ·   '):('v'+(window.__erosclientGame||'1.0.0'));
     const tx=x+pad+sparkW+(sparkW?Math.round(6*k):0);
     const maxW=Math.max(0,(ID.quick.length?(ID.quick[0].x-Math.round(8*k)):(x+w-pad))-tx);
     /* 文字基线在 y+h-8k、top 对齐后向下铺开，clip 必须一直盖到岛底，
@@ -4924,7 +4924,7 @@ function drawIsland(dt){
 
   /* 音乐面板打开时让位 */
   let hide=0;
-  try{ if(window.SolsticeMusic&&window.SolsticeMusic.isOpen&&window.SolsticeMusic.isOpen()) hide=1; }catch(_){}
+  try{ if(window.ErosClientMusic&&window.ErosClientMusic.isOpen&&window.ErosClientMusic.isOpen()) hide=1; }catch(_){}
   const alpha=cfg.alpha*ID.anim*(1-hide*0.86);
   if(alpha<0.02){
     /* 岛已淡出/被音乐面板遮蔽：清掉上一帧的命中区，
@@ -5173,7 +5173,7 @@ register({
 idSyncToggles();
 setInterval(()=>{ try{ idSyncToggles(); }catch(_){} },1500);
 
-window.SolsticeIsland={
+window.ErosClientIsland={
   state:ID,
   sync:idSyncToggles,
   toggles:()=>ID.toggles,
@@ -5192,7 +5192,7 @@ window.SolsticeIsland={
     ID.offX=0; ID.offY=0; ID.lastBodyClick=0;
     idSetSetting('Offset X',0); idSetSetting('Offset Y',0); idSetSetting('Size',100);
   },
-  /* 其它模块/控制台也能往岛上推一条提示：SolsticeIsland.notify('已同步', true) */
+  /* 其它模块/控制台也能往岛上推一条提示：ErosClientIsland.notify('已同步', true) */
   notify:(text,on)=>{ try{ idPushNote(String(text==null?'':text).slice(0,24),on!==false); }catch(_){} },
   geometry:()=>({x:ID.x,y:ID.y,w:ID.w,h:ID.h,open:ID.open,anim:ID.anim})
 };
@@ -5206,12 +5206,12 @@ try{
  * FxQuality —— 性能档位切换（UI 层生效，不依赖游戏层）
  *
  * 把之前写死的三项性能参数做成面板可选项：
- *   Quality        -> window.SOLSTICE_FX        1 / 0.5 / 0 / Auto
- *   Idle Fps       -> window.SOLSTICE_IDLE_FPS  面板关闭时 HUD 刷新上限
- *   Resolution     -> window.SOLSTICE_DPR_SCALE 画布分辨率倍率
- *   Auto Downgrade -> window.SOLSTICE_NO_AUTODPR 掉帧时是否自动压分辨率
+ *   Quality        -> window.EROSCLIENT_FX        1 / 0.5 / 0 / Auto
+ *   Idle Fps       -> window.EROSCLIENT_IDLE_FPS  面板关闭时 HUD 刷新上限
+ *   Resolution     -> window.EROSCLIENT_DPR_SCALE 画布分辨率倍率
+ *   Auto Downgrade -> window.EROSCLIENT_NO_AUTODPR 掉帧时是否自动压分辨率
  *
- * 选择结果存 localStorage['solstice.fx.q']，刷新后自动回读。
+ * 选择结果存 localStorage['erosclient.fx.q']，刷新后自动回读。
  */
 (() => {
   'use strict';
@@ -5220,10 +5220,10 @@ try{
   // v3 键：出厂档位从「最低画质」改成「满特效」，必须换键重新判定。
   // 老键里的值就是旧出厂值（quality=2 / idleFps=30），无条件继承会让老用户升级后
   // 依然是低画质、看着像没修好，因此只继承「用户真正动过」的老存档。
-  const STORE_KEY = 'solstice.fx.q3';
+  const STORE_KEY = 'erosclient.fx.q3';
   const MIGRATE = [
-    { k: 'solstice.fx.q2', d: { quality: 2, idleFps: 30, resolution: 0, autoDowngrade: 1 } },
-    { k: 'solstice.fx.q', d: { quality: 0, idleFps: 60, resolution: 0, autoDowngrade: 0 } }
+    { k: 'erosclient.fx.q2', d: { quality: 2, idleFps: 30, resolution: 0, autoDowngrade: 1 } },
+    { k: 'erosclient.fx.q', d: { quality: 0, idleFps: 60, resolution: 0, autoDowngrade: 0 } }
   ];
   const FX_VALUES = [1, 0.5, 0, 1];
   const RES_VALUES = [1, 0.9, 0.75, 0.6];
@@ -5315,16 +5315,16 @@ try{
     applied.autoDowngrade = autoDowngrade;
 
     const auto = quality === 3;
-    window.SOLSTICE_FX = auto ? 1 : FX_VALUES[quality];
-    window.SOLSTICE_FX_AUTO = auto ? 1 : 0;
-    window.SOLSTICE_IDLE_FPS = idleFps;
-    window.SOLSTICE_DPR_SCALE = RES_VALUES[resolution];
-    window.SOLSTICE_NO_AUTODPR = autoDowngrade ? 0 : 1;
+    window.EROSCLIENT_FX = auto ? 1 : FX_VALUES[quality];
+    window.EROSCLIENT_FX_AUTO = auto ? 1 : 0;
+    window.EROSCLIENT_IDLE_FPS = idleFps;
+    window.EROSCLIENT_DPR_SCALE = RES_VALUES[resolution];
+    window.EROSCLIENT_NO_AUTODPR = autoDowngrade ? 0 : 1;
 
     if (autoChanged) {
       // 开关一改就立即回满档：以前只在打开时置 1，关掉不清，用户看到的现象就是
       // 「Auto Downgrade 关了画面还是糊的」。
-      window.SOLSTICE_DPR_LEVEL = 1;
+      window.EROSCLIENT_DPR_LEVEL = 1;
       if (typeof resize === 'function') { try { resize(); } catch (e) {} }
     }
 
@@ -5354,11 +5354,11 @@ try{
   (function seed() {
     const st = loadStore();
     const auto = st.quality === 3;
-    window.SOLSTICE_FX = auto ? 1 : (FX_VALUES[st.quality] === undefined ? 0 : FX_VALUES[st.quality]);
-    window.SOLSTICE_FX_AUTO = auto ? 1 : 0;
-    window.SOLSTICE_IDLE_FPS = st.idleFps;
-    window.SOLSTICE_DPR_SCALE = RES_VALUES[st.resolution];
-    window.SOLSTICE_NO_AUTODPR = st.autoDowngrade ? 0 : 1;
+    window.EROSCLIENT_FX = auto ? 1 : (FX_VALUES[st.quality] === undefined ? 0 : FX_VALUES[st.quality]);
+    window.EROSCLIENT_FX_AUTO = auto ? 1 : 0;
+    window.EROSCLIENT_IDLE_FPS = st.idleFps;
+    window.EROSCLIENT_DPR_SCALE = RES_VALUES[st.resolution];
+    window.EROSCLIENT_NO_AUTODPR = st.autoDowngrade ? 0 : 1;
   })();
 
   register({
@@ -5382,7 +5382,7 @@ try{
     onEnable() { push(); }
   });
 
-  document.addEventListener('solstice:module-toggle', e => {
+  document.addEventListener('erosclient:module-toggle', e => {
     if (e && e.detail && e.detail.name === 'FxQuality') push();
   });
   setInterval(push, 250);
@@ -5399,7 +5399,7 @@ try{
 
   // 上游 LoHJG/solstice-goldenhour: PotatoEpic 站点额外提供 TargetHUD 拖动项
   try {
-    const game = document.documentElement?.getAttribute('data-solstice-game') ||
+    const game = document.documentElement?.getAttribute('data-erosclient-game') ||
       (location.pathname.includes('/potatoepic/') ? 'potatoepic' : '');
 
     if (game === 'potatoepic') {
@@ -5426,7 +5426,7 @@ try{
       wasDragging = false;
     }
 
-    document.dispatchEvent(new Event('solstice:hud-editor'));
+    document.dispatchEvent(new Event('erosclient:hud-editor'));
   }
 
   function ensureElements() {
@@ -5672,7 +5672,7 @@ function alMigrateScale(){
   _alScaleMig=false;
   try{
     let done=false;
-    try{ done=localStorage.getItem('solstice.al.v3')==='1'; }catch(_){}
+    try{ done=localStorage.getItem('erosclient.al.v3')==='1'; }catch(_){}
     if(done) return;
     const s=alSet('Scale');
     if(s){
@@ -5680,7 +5680,7 @@ function alMigrateScale(){
       // 0.8 是更早的旧默认，0.5 是上一版的默认；两个都当成"没动过"，抬到 0.85
       if(!Number.isFinite(v)||v<=0||Math.abs(v-0.8)<1e-6||Math.abs(v-0.5)<1e-6) s.v=0.85;
     }
-    try{ localStorage.setItem('solstice.al.v3','1'); }catch(_){}
+    try{ localStorage.setItem('erosclient.al.v3','1'); }catch(_){}
   }catch(_){}
 }
 
@@ -5710,7 +5710,7 @@ function drawArrayList(dt){
   const sortMode=enumVal(sortS,'Width');
   const showCount=cntS?!!cntS.v:false;
   const align=enumVal(alignS,'Right');
-  const MOBILE=!!window.SOLSTICE_MOBILE;
+  const MOBILE=!!window.EROSCLIENT_MOBILE;
   const FS=25*scale;
   const LH=MOBILE?Math.max(FS+2,Math.round(FS*1.12)):Math.max(FS+1,Math.round(FS*1.06));
 
@@ -5765,7 +5765,7 @@ function drawArrayList(dt){
   if(prepared.length>maxRows) prepared.length=maxRows;
 
   /* ④ 排位：固定行距，动画只影响透明度与横向入场 */
-  const topPad=MOBILE?(Number(window.SOLSTICE_SAFE_TOP)||0):0;
+  const topPad=MOBILE?(Number(window.EROSCLIENT_SAFE_TOP)||0):0;
   let y=topPad+5;
   const rows=[];
   for(let i=0;i<prepared.length;i++){
@@ -5909,14 +5909,14 @@ try{
 (() => {
   'use strict';
 
-  const K = window.SolsticeKit;
+  const K = window.ErosClientKit;
 
   if (!K) {
     return;
   }
 
   function st() {
-    return window.SolsticeStatus || { fps: 0, pos: [0, 0, 0], vel: [0, 0, 0], targets: [], players: 0 };
+    return window.ErosClientStatus || { fps: 0, pos: [0, 0, 0], vel: [0, 0, 0], targets: [], players: 0 };
   }
 
   function sv(mod, key, fallback) {
@@ -5957,7 +5957,7 @@ try{
   }
 
   K.define({
-    channel: 'solstice-visual',
+    channel: 'erosclient-visual',
     category: 'Visual',
     modules: [
       {
@@ -6177,7 +6177,7 @@ try{
           const w = Number(sv(mod, 'w', 120));
           const h = Number(sv(mod, 'h', 34));
           const a = Number(sv(mod, 'alpha', 100)) / 100;
-          const g = window.__solsticeFpsHist || (window.__solsticeFpsHist = []);
+          const g = window.__erosclientFpsHist || (window.__erosclientFpsHist = []);
           const fps = s.fps || 0;
 
           if (!g.length || performance.now() - (window.__fpsAt || 0) > 200) {
@@ -6247,19 +6247,19 @@ try{
  * HUD 补充组（Visual 第二批）
  *
  * 再加五个信息模块，凑齐 Visual 分类的规模。
- * 同样读 window.SolsticeStatus，同样画在 core 的 canvas 上。
+ * 同样读 window.ErosClientStatus，同样画在 core 的 canvas 上。
  */
 (() => {
   'use strict';
 
-  const K = window.SolsticeKit;
+  const K = window.ErosClientKit;
 
   if (!K) {
     return;
   }
 
   function st() {
-    return window.SolsticeStatus || { targets: [], pos: [0, 0, 0] };
+    return window.ErosClientStatus || { targets: [], pos: [0, 0, 0] };
   }
 
   function sv(mod, key, fallback) {
@@ -6272,7 +6272,7 @@ try{
   }
 
   K.define({
-    channel: 'solstice-visual2',
+    channel: 'erosclient-visual2',
     category: 'Visual',
     modules: [
       {
@@ -6393,7 +6393,7 @@ try{
           const w = Number(sv(mod, 'w', 110));
           const h = Number(sv(mod, 'h', 26));
           const a = Number(sv(mod, 'alpha', 100)) / 100;
-          const hist = window.__solsticePingHist || (window.__solsticePingHist = []);
+          const hist = window.__erosclientPingHist || (window.__erosclientPingHist = []);
           const ping = Number(s.ping);
 
           if (Number.isFinite(ping) && performance.now() - (window.__pingAt || 0) > 300) {
@@ -6605,7 +6605,7 @@ try{
   function isGameSource(source) {
     for (const frame of document.querySelectorAll('iframe')) {
       if (
-        SolsticeGames.isGameFrame(frame) &&
+        ErosClientGames.isGameFrame(frame) &&
         frame.contentWindow === source
       ) {
         return true;
@@ -6622,7 +6622,7 @@ try{
 
     const data = event.data;
 
-    if (!data || data.channel !== 'solstice-input' || data.type !== 'state') {
+    if (!data || data.channel !== 'erosclient-input' || data.type !== 'state') {
       return;
     }
 
@@ -6769,7 +6769,7 @@ try{
     }
   }
 
-  document.addEventListener('solstice:module-toggle', (event) => {
+  document.addEventListener('erosclient:module-toggle', (event) => {
     const detail = event.detail;
 
     if (!detail?.name) {
@@ -6804,10 +6804,10 @@ try{
       if (setting('Show on join', true)) {
         const game = (() => {
           try {
-            return document.documentElement?.getAttribute('data-solstice-game') || '';
+            return document.documentElement?.getAttribute('data-erosclient-game') || '';
           } catch (_) { return ''; }
         })();
-        add(`Connected to ${game === 'potatoepic' ? 'Potato Epic' : game === 'goldenhour' ? 'GOLDEN HOUR' : 'SOLSTICE'}`, 6);
+        add(`Connected to ${game === 'potatoepic' ? 'Potato Epic' : game === 'goldenhour' ? 'GOLDEN HOUR' : 'EROSCLIENT'}`, 6);
       }
     }
 
@@ -6919,7 +6919,7 @@ try{
     return;
   }
 
-  const CHANNEL = 'solstice-tracer';
+  const CHANNEL = 'erosclient-tracer';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HEARTBEAT_MS = 500;
 
@@ -6938,7 +6938,7 @@ try{
 
   function themeColor(index = 0) {
     try {
-      const color = window.SolsticeThemeColor?.(index);
+      const color = window.ErosClientThemeColor?.(index);
 
       if (Array.isArray(color) && color.length >= 3) {
         return color.slice(0, 3).map((value) => Math.max(0, Math.min(255, Number(value) || 0)));
@@ -7003,7 +7003,7 @@ try{
     let attempts = 0;
 
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
 
       if (!bridge) {
         if (attempts++ < 100) {
@@ -7310,7 +7310,7 @@ try{
       }
     }
 
-    bridge.onConfig('solstice-tracer', (data) => {
+    bridge.onConfig('erosclient-tracer', (data) => {
       if (data.type !== 'config') {
         return;
       }

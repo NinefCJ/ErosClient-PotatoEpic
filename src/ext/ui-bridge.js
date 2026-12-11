@@ -12,16 +12,16 @@
 (() => {
   'use strict';
 
-  const host = document.getElementById('solstice-root');
+  const host = document.getElementById('erosclient-root');
 
   if (!host || typeof S === 'undefined') {
     return;
   }
 
   const EVENTS = {
-    open: 'solstice:ui:open',
-    close: 'solstice:ui:close',
-    toggle: 'solstice:ui:toggle'
+    open: 'erosclient:ui:open',
+    close: 'erosclient:ui:close',
+    toggle: 'erosclient:ui:toggle'
   };
 
   /* 真正的状态切换与 DOM 同步都在 js/core.js：
@@ -43,9 +43,9 @@
   document.addEventListener(EVENTS.open, () => setOpen(true));
   document.addEventListener(EVENTS.close, () => setOpen(false));
   document.addEventListener(EVENTS.toggle, () => toggle());
-  document.addEventListener('solstice:hud-editor', () => sync());
+  document.addEventListener('erosclient:hud-editor', () => sync());
 
-  window.addEventListener('solstice:key', (event) => {
+  window.addEventListener('erosclient:key', (event) => {
     const detail = event.detail;
 
     if (!detail) {
@@ -65,7 +65,7 @@
       if (S.binding) {
         const mod = S.binding;
         mod.key = 0;
-        window.Solstice?.saveModuleBind?.(mod);
+        window.ErosClient?.saveModuleBind?.(mod);
         S.binding = null;
         detail.handled = true;
         return;
@@ -92,7 +92,7 @@
   });
 
   // 对外统一入口，任何模块想开关面板都走这里
-  window.SolsticeUI = {
+  window.ErosClientUI = {
     get open() { return Boolean(S.open); },
     set open(v) { setOpen(v); },
     toggle,
@@ -104,21 +104,21 @@
 /*
  * 面板 → 游戏 配置桥
  *
- * 面板那套是原版 Solstice 的 Canvas GUI，模块实体都在 MODS 里（43 个 kit 模块
+ * 面板那套是原版 ErosClient 的 Canvas GUI，模块实体都在 MODS 里（43 个 kit 模块
  * 加 19 个独立模块）。这里统一拍平成 { 模块id: { on, ...设置 } } 发给游戏 iframe，
- * 游戏侧 solstice-game.js 的 applyConfig 直接吃批量格式。
+ * 游戏侧 erosclient-game.js 的 applyConfig 直接吃批量格式。
  */
 (() => {
   'use strict';
 
-  const CHANNEL = 'solstice-config';
+  const CHANNEL = 'erosclient-config';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
 
-  if (window.__solsticeBridge) {
+  if (window.__erosclientBridge) {
     return;
   }
 
-  window.__solsticeBridge = true;
+  window.__erosclientBridge = true;
 
   function camel(text) {
     return String(text)
@@ -130,19 +130,19 @@
    * /toy/potatoepic/*）时页面上根本没有子 iframe，旧版这里只会 return null，
    * push() 于是永远不发配置 —— UI 点了开关，游戏侧 S[mod].on 纹丝不动，
    * 表现就是「油猴脚本版无法开关模块」。当前窗即游戏页时目标就是 window 自己，
-   * postMessage 用 '*'（同窗自发自收，游戏侧 solstice-game.js 的 message
+   * postMessage 用 '*'（同窗自发自收，游戏侧 erosclient-game.js 的 message
    * 监听会接住），与 module-kit 的自发自收分支完全一致。 */
   function gameFrame() {
     try {
-      if (typeof SolsticeGames !== 'undefined'
-        && SolsticeGames.isGameFrameLocation(location)) {
+      if (typeof ErosClientGames !== 'undefined'
+        && ErosClientGames.isGameFrameLocation(location)) {
         return { contentWindow: window };
       }
     } catch {
 
     }
 
-    // 兜底：某些油猴注入点 SolsticeGames 尚未就绪，但地址本身就是游戏页
+    // 兜底：某些油猴注入点 ErosClientGames 尚未就绪，但地址本身就是游戏页
     try {
       const u = new URL(location.href);
       if (u.origin === GAME_ORIGIN && u.pathname.indexOf('/toy/potatoepic/') === 0) {
@@ -344,12 +344,12 @@
 })();
 
 /* ===== extension/action-bridge.js ===== */
-// Solstice 360 桥接：把扩展后台的 runtime 消息转成 UI 层可识别的 DOM 事件。
+// ErosClient 360 桥接：把扩展后台的 runtime 消息转成 UI 层可识别的 DOM 事件。
 // 运行世界：ISOLATED（与 page.js 同世界，因此可直接派发 document 事件）。
 (() => {
   'use strict';
-  if (window.__solsticeActionBridge) return;
-  window.__solsticeActionBridge = true;
+  if (window.__erosclientActionBridge) return;
+  window.__erosclientActionBridge = true;
 
   function fire(name) {
     try {
@@ -362,10 +362,10 @@
   }
 
   const onMessage = (msg) => {
-    if (!msg || msg.channel !== 'solstice') return;
-    if (msg.type === 'solstice/ui/toggle') fire('solstice:ui:toggle');
-    else if (msg.type === 'solstice/ui/open') fire('solstice:ui:open');
-    else if (msg.type === 'solstice/ui/close') fire('solstice:ui:close');
+    if (!msg || msg.channel !== 'erosclient') return;
+    if (msg.type === 'erosclient/ui/toggle') fire('erosclient:ui:toggle');
+    else if (msg.type === 'erosclient/ui/open') fire('erosclient:ui:open');
+    else if (msg.type === 'erosclient/ui/close') fire('erosclient:ui:close');
   };
 
   try {
@@ -379,7 +379,7 @@
   // 快捷键兜底：Ctrl+Shift+Y 与图标点击等效（360 工具栏图标被折叠时可用）
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.shiftKey && (e.key === 'Y' || e.key === 'y' || e.keyCode === 89)) {
-      fire('solstice:ui:toggle');
+      fire('erosclient:ui:toggle');
     }
   }, true);
 })();

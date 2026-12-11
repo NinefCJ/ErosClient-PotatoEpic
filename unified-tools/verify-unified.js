@@ -10,13 +10,13 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'solstice-unified', 'tools', 'segments.json'), 'utf8')).version || '1.0.0';
-const ROOT = process.env.SOLSTICE_ROOT || path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, 'solstice-' + VERSION);
-const UNIFIED = path.join(ROOT, 'solstice-unified');
-const TMP = path.join(require('os').tmpdir(), 'solstice_verify_' + VERSION.replace(/\./g, ''));
-const USER = path.join(OUT, 'Solstice-v' + VERSION + '.user.js');
-const MOBILE = path.join(OUT, 'Solstice-v' + VERSION + '-Mobile.user.js');
+const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'erosclient-unified', 'tools', 'segments.json'), 'utf8')).version || '1.0.0';
+const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
+const OUT = path.join(ROOT, 'erosclient-' + VERSION);
+const UNIFIED = path.join(ROOT, 'erosclient-unified');
+const TMP = path.join(require('os').tmpdir(), 'erosclient_verify_' + VERSION.replace(/\./g, ''));
+const USER = path.join(OUT, 'ErosClient-v' + VERSION + '.user.js');
+const MOBILE = path.join(OUT, 'ErosClient-v' + VERSION + '-Mobile.user.js');
 
 let fails = 0;
 
@@ -73,21 +73,21 @@ for (const name of ['AutoTrade', 'AutoCheckin', 'MobAura', 'OreScanner', 'ItemIn
   ok('module ' + name, u.includes("name: '" + name + "'"));
 }
 
-ok('deep runtime present', u.includes('__solsticeDeep') && u.includes('solstice-deep'));
+ok('deep runtime present', u.includes('__erosclientDeep') && u.includes('erosclient-deep'));
 for (const id of ['cheststealer', 'autosort', 'autoequip', 'nuker', 'scaffold']) {
   ok('deep step ' + id, u.includes("['" + id + "', step"));
 }
-ok('acf selfcheck present', u.includes('__solsticeACF'));
-ok('userscript serverscope', u.includes("name: 'ServerScope'") && u.includes('window.__solsticeNet'));
+ok('acf selfcheck present', u.includes('__erosclientACF'));
+ok('userscript serverscope', u.includes("name: 'ServerScope'") && u.includes('window.__erosclientNet'));
 ok('userscript wire table', u.includes('function scopeTable(') && u.includes("'71e74728b7e106f7e5d3854b68de0052'"));
 ok('acf governor present', u.includes('governor on') && u.includes("gate: govGate"));
-ok('gun runtime present', u.includes('__solsticeGun') && u.includes('spreadNow') && u.includes('XZGUNS'));
+ok('gun runtime present', u.includes('__erosclientGun') && u.includes('spreadNow') && u.includes('XZGUNS'));
 ok('gun trigger wired', u.includes('GU.pull(g, true)') || u.includes('GU.pull(g, true) === true'));
-ok('gun release on lost target', (u.match(/__solsticeGun\.release/g) || []).length >= 2);
+ok('gun release on lost target', (u.match(/__erosclientGun\.release/g) || []).length >= 2);
 ok('gun pulse step', u.includes("['gunpulse', stepPulse]"));
 const fx = [
-  ['fx runtime', "window.__solsticeFX"],
-  ['fx draw hook', "__solsticeDeep.onDraw(drawAll)"],
+  ['fx runtime', "window.__erosclientFX"],
+  ['fx draw hook', "__erosclientDeep.onDraw(drawAll)"],
   ['fx hurt hook', 'Proto.hurt = wrapped'],
   ['fx bomb timer', "bomb.leftMs"],
   ['fx scope alert', "aimAmount(e)"],
@@ -111,8 +111,8 @@ ok('aimbot predict', u.includes("num('aimbot', 'predict', 0)") && u.includes('pr
 ok('aura predict', u.includes("num(id, 'predict', 0)"));
 ok('triggerbot predict', u.includes("num('triggerbot', 'predict', 0)"));
 ok('esp weapon tag', u.includes("flag('esp', 'weapon', false)") && u.includes('ADS'));
-ok('overlay fixed css', u.includes("#solstice-root{position:fixed!important") && u.includes('html[data-solstice-open] #solstice-root>canvas#hud{pointer-events:auto'));
-ok('hud pointer none by default', u.includes('#solstice-root>canvas#hud{position:absolute!important') && u.includes('pointer-events:none!important'));
+ok('overlay fixed css', u.includes("#erosclient-root{position:fixed!important") && u.includes('html[data-erosclient-open] #erosclient-root>canvas#hud{pointer-events:auto'));
+ok('hud pointer none by default', u.includes('#erosclient-root>canvas#hud{position:absolute!important') && u.includes('pointer-events:none!important'));
 ok('module row single click', (u.match(/setModuleOn\(mod,!mod\.on\)/g) || []).length >= 1 && !u.includes('cfgArmed(mod.name,function(){ setModuleOn'));
 ok('vesper single click', u.includes('vsSetOn(m, !m.on)'));
 ok('arraylist scale default', u.includes('v:0.85,min:0.2,max:2.0'));
@@ -138,7 +138,7 @@ ok('island ring', u.includes('function idRing(') && u.includes("'Progress Ring'"
 ok('island settings', u.includes("'Toggle Dots'") && u.includes("'Notifications'") && u.includes("'Source'"));
 ok('island expanded height', u.includes('Math.round(218*k)'));
 /* NoSpread 必须走共享 cheat state（只写 cheatOf 在联机无效） */
-ok('cheat state shared', u.includes('window.__solsticeCheat = ensureCheatState') && u.includes('window.__solsticeCheat()'));
+ok('cheat state shared', u.includes('window.__erosclientCheat = ensureCheatState') && u.includes('window.__erosclientCheat()'));
 ok('nospread uses shared state', u.includes("state.nospread = true") && u.includes("bag0.state.nospread = false"));
 ok('guntweaks OR nospread', u.includes("state.nospread = Boolean(flag('guntweaks', 'spread', true)) || on('nospread')"));
 ok('shot authority badge', u.includes("authority = 'SRV'") && u.includes('弹道：服务端复算'));
@@ -149,7 +149,7 @@ ok('gate single criterion', u.includes('const cone = Math.atan2(hw, d) * DEG;') 
 ok('gunpack defines E', (() => { const i = u.indexOf("window.__SXSEG='mods/gameplay.js'"); const j = u.indexOf('window.__SXSEG=', i + 10); const seg = u.slice(i, j > 0 ? j : u.length); const g = seg.indexOf('===== modules/Combat/GunPack.js ====='); const c = seg.indexOf('===== modules/Combat/CombatFx.js ====='); return seg.slice(g, c); })().includes('const E = (n, k, vals') && (() => { const i = u.indexOf("window.__SXSEG='mods/gameplay.js'"); const j = u.indexOf('window.__SXSEG=', i + 10); const seg = u.slice(i, j > 0 ? j : u.length); const g = seg.indexOf('===== modules/Combat/GunPack.js ====='); const c = seg.indexOf('===== modules/Combat/CombatFx.js ====='); return seg.slice(g, c); })().includes("E('Mode'"));
 ok('no dangling E in gunpack', (() => { const i = u.indexOf("window.__SXSEG='mods/gameplay.js'"); const j = u.indexOf('window.__SXSEG=', i + 10); const seg = u.slice(i, j > 0 ? j : u.length); const g = seg.indexOf('===== modules/Combat/GunPack.js ====='); const c = seg.indexOf('===== modules/Combat/CombatFx.js ====='); return seg.slice(g, c); })().indexOf('const E = (n, k, vals') >= 0);
 ok('farm auto pipeline', u.includes('function farmAuto') && u.includes('function farmOne') && u.includes('makeMailbox'));
-ok('farm token pool', u.includes('solstice.bilireg.pool') && u.includes('function poolStats'));
+ok('farm token pool', u.includes('erosclient.bilireg.pool') && u.includes('function poolStats'));
 ok('pseudo login client', u.includes('function pseudoLogin') && u.includes('function pseudoBase') && u.includes('installGameToken'));
 ok('farm panel buttons', u.includes('小号机全自动') && u.includes('伪登录 8843'));
 ok('pseudo url enum', u.includes('pseudoUrl') && u.includes('xz.honghemc.cn:8843'));
@@ -159,7 +159,7 @@ ok('loginspoof single def', (fs.readFileSync(path.join(UNIFIED, 'src', 'ui/setti
 ok('account suite in ui bundle', (() => { const j = JSON.parse(fs.readFileSync(path.join(UNIFIED, 'tools/segments.json'), 'utf8')); return j.ui.includes('modules/Misc/AccountSuite.js'); })());
 ok('farm api backend', u.includes('farmApi') && u.includes('/api/bili/farm') && u.includes('farmViaApi'));
 ok('island inside bounds', u.includes('完整内收') && u.includes('x=clamp(x,mx,Math.max(mx,LW-w-mx))') && u.includes('ctx.rect(cx-2,y,avail,h)'));
-ok('background localhost proxy', (() => { const z = fs.readFileSync(path.join(OUT, 'Solstice-v' + VERSION + '-chrome.zip')); const zlib = require('zlib'); for (let i = 0; i < z.length - 30; i++) { if (z[i] === 0x50 && z[i + 1] === 0x4b && z[i + 2] === 0x03 && z[i + 3] === 0x04) { const m = z.readUInt16LE(i + 8), cs = z.readUInt32LE(i + 18), nl = z.readUInt16LE(i + 26), el = z.readUInt16LE(i + 28), name = z.slice(i + 30, i + 30 + nl).toString('utf8'); if (name.endsWith('background-360.js')) { const raw = z.slice(i + 30 + nl + el, i + 30 + nl + el + cs); const t = (m === 8 ? zlib.inflateRawSync(raw) : raw).toString('utf8'); return t.includes('127.0.0.1:8844') && t.includes('Referer'); } i += 30 + nl + el + cs - 1; } } return false; })());
+ok('background localhost proxy', (() => { const z = fs.readFileSync(path.join(OUT, 'ErosClient-v' + VERSION + '-chrome.zip')); const zlib = require('zlib'); for (let i = 0; i < z.length - 30; i++) { if (z[i] === 0x50 && z[i + 1] === 0x4b && z[i + 2] === 0x03 && z[i + 3] === 0x04) { const m = z.readUInt16LE(i + 8), cs = z.readUInt32LE(i + 18), nl = z.readUInt16LE(i + 26), el = z.readUInt16LE(i + 28), name = z.slice(i + 30, i + 30 + nl).toString('utf8'); if (name.endsWith('background-360.js')) { const raw = z.slice(i + 30 + nl + el, i + 30 + nl + el + cs); const t = (m === 8 ? zlib.inflateRawSync(raw) : raw).toString('utf8'); return t.includes('127.0.0.1:8844') && t.includes('Referer'); } i += 30 + nl + el + cs - 1; } } return false; })());
 ok('recoil closed loop', u.includes("'Closed Loop'") && u.includes('st.base = p.pitch'));
 ok('recoil hold only', u.includes("'holdonly'") && u.includes('aimLocked'));
 ok('guninfo gate badge', u.includes('✓可打'));
@@ -191,7 +191,7 @@ ok('island fps sparkline', u.includes('function idSparkline(') && u.includes('ID
 ok('island quick actions', u.includes('ID.quick=[]') && u.includes("'Quick Actions'") && u.includes('ID.hotQuick>=0'));
 ok('island hover spring', u.includes("idSpring2(ID,'hoverA','vHover'"));
 ok('userscript self-post game frame', u.includes('function gameFrame()')
-  && u.includes('SolsticeGames.isGameFrameLocation(location)')
+  && u.includes('ErosClientGames.isGameFrameLocation(location)')
   && u.includes('u.origin === GAME_ORIGIN && u.pathname.indexOf(\'/toy/potatoepic/\') === 0')
   && u.includes('function frameOrigin(frame)')
   && u.includes("frame.contentWindow === window ? '*' : GAME_ORIGIN"));
@@ -237,7 +237,7 @@ ok('acevasion telemetry on false', u.includes('T.on = function aceOn() { return 
 ok('acevasion new telemetry subsystems', u.includes("'Crumbs', 'Instances', 'SensorProbe'")
   && u.includes('/api/telemetry'));
 ok('acevasion native disguise', u.includes('function native(fn, raw)') && u.includes('[native code]'));
-ok('acevasion exposed diag', u.includes("'__solsticeACE'") && u.includes('simulateScan'));
+ok('acevasion exposed diag', u.includes("'__erosclientACE'") && u.includes('simulateScan'));
 
 /* 第十七轮：Silent Aim —— 不瞄准自动打 */
 ok('aura silent setting', u.includes("n: 'Silent Aim', k: 'silent'")
@@ -253,7 +253,7 @@ ok('aura quiet swing', u.includes('const quietSwing = silent && flag(id, \'silen
   && u.includes('if (!quietSwing && flag(id, \'swing\', true))'));
 ok('aura protocol no look', u.includes("net.send({ t: 'attack', id: nid })")
   && u.includes('服务端按 id 结算，不需要挥击上下文'));
-ok('acevasion docs', fs.existsSync(path.join(ROOT, 'solstice-docs', '1.0.0-反作弊对抗与静默Aura.md')));
+ok('acevasion docs', fs.existsSync(path.join(ROOT, 'erosclient-docs', '1.0.0-反作弊对抗与静默Aura.md')));
 
 /* 第十八轮：PotatoMod 官方桥接 + opsg 签名诊断（v88798 新挖接口） */
 ok('modbridge module present', u.includes("window.__SXSEG='modules/Misc/ModBridge.js'")
@@ -262,9 +262,9 @@ ok('modbridge official entry', u.includes("self.PotatoMod || window.PotatoMod")
   && u.includes("p.code(ID, (api) =>") && u.includes("p._hook()"));
 ok('modbridge commands', u.includes("add('sx', function ()") && u.includes("add('sxmods', function ()")
   && u.includes("add('sxapi', function ()") && u.includes("add('sxworld', function ()"));
-ok('modbridge world api exposure', u.includes("window.__solsticeModApi = api")
+ok('modbridge world api exposure', u.includes("window.__erosclientModApi = api")
   && u.includes('worldKeys: S.api && S.api.world ? Object.keys(S.api.world) : []'));
-ok('modbridge diag', u.includes("'__solsticeBridge'") && u.includes('ready: () => Boolean(S.ready)'));
+ok('modbridge diag', u.includes("'__erosclientBridge'") && u.includes('ready: () => Boolean(S.ready)'));
 ok('opsgdiag module present', u.includes("window.__SXSEG='modules/Misc/OpsgDiag.js'")
   && u.includes("name: 'OpsgDiag'"));
 ok('opsgdiag hooks signer', u.includes("self.__opsg || window.__opsg")
@@ -273,8 +273,8 @@ ok('opsgdiag strip branch', u.includes("opt('strip', 0) ? '' : out")
   && u.includes('无签名分支'));
 ok('opsgdiag records sign', u.includes('S.calls.push(rec)')
   && u.includes('path: String(path || \'\'), pt: String(pt || \'\')'));
-ok('opsgdiag diag', u.includes("'__solsticeOpsg'") && u.includes('version: () => S.signerVersion'));
-ok('sexploits docs', fs.existsSync(path.join(ROOT, 'solstice-docs', '1.0.0-接口漏洞挖掘-v88798.md')));
+ok('opsgdiag diag', u.includes("'__erosclientOpsg'") && u.includes('version: () => S.signerVersion'));
+ok('sexploits docs', fs.existsSync(path.join(ROOT, 'erosclient-docs', '1.0.0-接口漏洞挖掘-v88798.md')));
 
 /* 三套移植 UI（Samsara 默认 / Moon / Krs）作为 ClickGui style */
 ok('three ui skins present',
@@ -285,13 +285,13 @@ ok('clickgui style has four skins',
   u.includes('vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]')
   && u.includes('v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]'));
 ok('astolfo ui skin present', u.includes("window.__SXSEG='modules/Visual/SkinAstolfo.js'")
-  && u.includes('drawAstolfoClickGui') && u.includes('AST_COLORS') && u.includes('__solsticeAst'));
+  && u.includes('drawAstolfoClickGui') && u.includes('AST_COLORS') && u.includes('__erosclientAst'));
 ok('clickgui dispatches astolfo', u.includes("stName==='Astolfo'&&typeof drawAstolfoClickGui==='function'"));
 ok('fatality search wired', u.includes("(typeof window.__solFilter === 'function') ? window.__solFilter(rawMods) : rawMods"));
 ok('fatality side index + smooth locate', u.includes('ftCardTargetY') && u.includes('FT_STATE.sideActive')
   && u.includes('FT_STATE.sideScroll'));
-ok('fatality window move + persist', u.includes("localStorage.getItem('solstice-ft-layout')")
-  && u.includes("localStorage.setItem('solstice-ft-layout'") && u.includes('FT_STATE.winDrag'));
+ok('fatality window move + persist', u.includes("localStorage.getItem('erosclient-ft-layout')")
+  && u.includes("localStorage.setItem('erosclient-ft-layout'") && u.includes('FT_STATE.winDrag'));
 ok('fatality toast + exponential motion', u.includes('ftToast(') && u.includes('Math.exp(-Math.max(0, Math.min(0.1, dt))'));
 ok('clickgui dispatches three skins',
   u.includes("stName==='Samsara'&&typeof drawSamsaraClickGui==='function'")
@@ -307,12 +307,12 @@ ok('krs nanovg palette', u.includes('krsPal()') && u.includes('[26,30,36]') && u
 ok('touch dispatch four skins', u.includes('style === 3') && u.includes('style === 4')
   && u.includes('style === 5') && u.includes('style === 6'));
 ok('pinch hud scale wired', u.includes('__solSamHudScale') && u.includes('Math.hypot(a.clientX - b.clientX'));
-ok('ui skins docs', fs.existsSync(path.join(ROOT, 'solstice-docs', '1.0.0-三套UI接入-Samsara默认.md')));
+ok('ui skins docs', fs.existsSync(path.join(ROOT, 'erosclient-docs', '1.0.0-三套UI接入-Samsara默认.md')));
 
 ok('nospread step', u.includes("['nospread', stepNoSpread]") && u.includes('cheatOf(g)'));
 ok('hud self-heal present', u.includes('ensureHudCanvas') && u.includes('stubCtx'));
-ok('mobile shell present', u.includes("BAR_ID = 'solstice-mobile-shell'") && u.includes('__solsticeMobileShell'));
-ok('boot hud idempotent', u.includes("document.getElementById('hud')") && !u.includes("if (document.getElementById('solstice-root')) {\n    return;"));
+ok('mobile shell present', u.includes("BAR_ID = 'erosclient-mobile-shell'") && u.includes('__erosclientMobileShell'));
+ok('boot hud idempotent', u.includes("document.getElementById('hud')") && !u.includes("if (document.getElementById('erosclient-root')) {\n    return;"));
 ok('account suite present', u.includes('loginspoof') && u.includes('passport.bilibili.com'));
 
 /* 第十三轮：枪战游戏模块分层 —— 43 个 MC 遗留死开关默认隐藏 */
@@ -323,9 +323,9 @@ ok('legacy flagged on modules', u.includes('m.legacy=ids.some(id=>LEGACY_SET[id]
   && u.includes('m.available=!m.legacy;'));
 ok('legacy hidden from panel by default', u.includes('BY_CAT=CATS.map(c=>MODS.filter(m=>m.cat===c&&(legacyOn||!m.legacy)))')
   && u.includes('RENDER_MODS=MODS.filter(m=>m.onRender&&(legacyOn||!m.legacy))'));
-ok('legacy toggle exposed', u.includes('window.__solsticeShowLegacy=setShowLegacy')
+ok('legacy toggle exposed', u.includes('window.__erosclientShowLegacy=setShowLegacy')
   && u.includes("'Show Legacy Modules'"));
-ok('legacy persistence', u.includes("const LEGACY_KEY='solstice.showLegacy'")
+ok('legacy persistence', u.includes("const LEGACY_KEY='erosclient.showLegacy'")
   && u.includes('_showLegacyState=Boolean(v)'));
 ok('legacy setting sync after rebuild', u.includes('try{syncLegacySetting();}catch(_){}')
   && u.includes('if(want!==_showLegacyState) setShowLegacy(want);'));
@@ -335,8 +335,8 @@ ok('lowammo id alias', u.includes('lowammoalert:') && u.includes("'lowammo'"));
 ok('no duplicate bullettracers alias', (u.match(/bullettracers:/g) || []).length === 1);
 
 /* 第十五轮：step 错误诊断对外可见 —— 排查"功能点了没反应" */
-const gsrc = fs.readFileSync(path.join(UNIFIED, 'src', 'extension', 'solstice-game.js'), 'utf8');
-ok('diag api exposed', gsrc.includes('window.__solsticeDiag = function ()')
+const gsrc = fs.readFileSync(path.join(UNIFIED, 'src', 'extension', 'erosclient-game.js'), 'utf8');
+ok('diag api exposed', gsrc.includes('window.__erosclientDiag = function ()')
   && gsrc.includes('out.stepErrors = Object.assign({}, diag.errs)')
   && gsrc.includes('out.configured ='));
 ok('diag per-step errors', gsrc.includes('frameErrs[STEPS[i][0]]')
@@ -373,7 +373,7 @@ ok('damage numbers part coloring', cfx.includes("h.hs ? 'rgba(255,205,70,0.98)'"
 ok('headshot sound kind', cfx.includes("const head = kind === 'head';")
   && cfx.includes("dead ? 'kill' : (hs ? 'head' : 'hit')"));
 ok('ammo cap uses XZ.cap (attachments)', cfx.includes('typeof api.cap === \'function\' ? numOr(api.cap(held), 0) : 0'));
-ok('game api accessor exposed', cfx.includes('window.__solsticeGameAPI = function ()')
+ok('game api accessor exposed', cfx.includes('window.__erosclientGameAPI = function ()')
   && cfx.includes("const capKeys = ['gun', 'isGun', 'isAmmo', 'cap', 'rounds', 'setRounds'")
   && cfx.includes('out.gun = {')
   && cfx.includes('out.shot = api.lastShot;'));
@@ -415,14 +415,14 @@ ok('single Aura module', count(u, "name: 'Aura'") === 1, 'n=' + count(u, "name: 
 const segs = JSON.parse(read(path.join(UNIFIED, 'tools', 'segments.json')));
 ok('segment lists unique', new Set(segs.userscript).size === segs.userscript.length
   && new Set(segs.ui).size === segs.ui.length, 'u=' + segs.userscript.length + ' ui=' + segs.ui.length);
-ok('no solstice-extra segment', !segs.userscript.includes('extension/solstice-extra.js')
-  && !segs.game.includes('extension/solstice-extra.js'));
+ok('no erosclient-extra segment', !segs.userscript.includes('extension/erosclient-extra.js')
+  && !segs.game.includes('extension/erosclient-extra.js'));
 
 /* --------------------------------------------------------------- variants */
-unzip(path.join(OUT, 'Solstice-v' + VERSION + '-All.zip'), path.join(TMP, 'all'));
+unzip(path.join(OUT, 'ErosClient-v' + VERSION + '-All.zip'), path.join(TMP, 'all'));
 
 for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
-  const zp = path.join(OUT, 'Solstice-v' + VERSION + '-' + v + '.zip');
+  const zp = path.join(OUT, 'ErosClient-v' + VERSION + '-' + v + '.zip');
   ok(v + ' zip exists', fs.existsSync(zp));
   const dest = path.join(TMP, v);
   unzip(zp, dest);
@@ -442,13 +442,13 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   // 那条历史是「整包 + 增量目录」叠加打包留下的，1.9.28 起改成合并。
   {
     const tops = fs.readdirSync(dest).filter((n) => fs.statSync(path.join(dest, n)).isDirectory());
-    ok(v + ' single top dir', tops.length === 1 && tops[0] === 'Solstice-v' + VERSION + '-' + v, tops.join(','));
-    ok(v + ' no legacy version dir', !tops.some((n) => /Solstice-v1\.9\.(2[0-7])/.test(n)));
+    ok(v + ' single top dir', tops.length === 1 && tops[0] === 'ErosClient-v' + VERSION + '-' + v, tops.join(','));
+    ok(v + ' no legacy version dir', !tops.some((n) => /ErosClient-v1\.9\.(2[0-7])/.test(n)));
   }
 
   // manifest 里声明的每个具体文件都必须真的在包里（cookie-writer 那次就是被目录去重删掉的）
   if (mj) {
-    const root = path.join(dest, 'Solstice-v' + VERSION + '-' + v);
+    const root = path.join(dest, 'ErosClient-v' + VERSION + '-' + v);
     const rel = new Set(files.map((p) => path.relative(root, p).split(path.sep).join('/')));
     const wanted = [];
     for (const g of (mj.web_accessible_resources || [])) {
@@ -470,7 +470,7 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   ok(v + ' solo targethud', count(uiSrc, "name: 'TargetHUD'") === 1, 'n=' + count(uiSrc, "name: 'TargetHUD'"));
 
   const gSrc = read(gB);
-  ok(v + ' deep runtime in game', gSrc.includes('__solsticeDeep'));
+  ok(v + ' deep runtime in game', gSrc.includes('__erosclientDeep'));
   ok(v + ' game has humanized aim', gSrc.includes("num('aimbot', 'jitter'") && gSrc.includes('EaseOut'));
   ok(v + ' game no targetinfo step', !gSrc.includes("['targetinfo'"));
   ok(v + ' game targethud step', gSrc.includes("['targethud', stepTargetHUD2]"));
@@ -489,7 +489,7 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   ok(v + ' serverscope preset target map',
     gSrc.includes('SCOPE_PRESET_META') && gSrc.includes('function scopePresetTarget('));
   ok(v + ' serverscope claim ledger', gSrc.includes('function scopeClaim(') && gSrc.includes('function scopeClaimView('));
-  ok(v + ' serverscope api', gSrc.includes('window.__solsticeNet')
+  ok(v + ' serverscope api', gSrc.includes('window.__erosclientNet')
     && gSrc.includes('uplink: scopeUplink') && gSrc.includes('claims()'));
   ok(v + ' serverscope hud draw', gSrc.includes('function drawNet(') && gSrc.includes('drawNet(ctx, g);'));
   ok(v + ' serverscope hud claims line', gSrc.includes("'上行 s'") && gSrc.includes('dmg峰'));
@@ -524,7 +524,7 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
     && gSrc.includes("via: 'down-wire'"));
   ok(v + ' serverscope ws onmessage own accessor', gSrc.includes("Object.defineProperty(ws, 'onmessage'")
     && gSrc.includes('nativeSet.call(ws, handler)'));
-  ok(v + ' serverscope host two arg onMsg', gSrc.includes('function solsticeScopeHostMsg(peer, frame)')
+  ok(v + ' serverscope host two arg onMsg', gSrc.includes('function erosclientScopeHostMsg(peer, frame)')
     && gSrc.includes('arguments[1] = next'));
   ok(v + ' serverscope srvhp/srvpos presets', gSrc.includes("key !== 'srvhp'")
     && gSrc.includes("key !== 'srvpos'") && gSrc.includes('function scopeLocalPos('));
@@ -536,7 +536,7 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   ok(v + ' ui serverscope probe enum', uiSrc.includes("'Self HP'") && uiSrc.includes("'Hit Damage'")
     && uiSrc.includes("'Input Flags'"));
 
-  const deep = files.find((p) => path.basename(p) === 'solstice-deep.js');
+  const deep = files.find((p) => path.basename(p) === 'erosclient-deep.js');
   ok(v + ' deep file present', !!deep && checkSyntax(deep));
   const acf = files.find((p) => path.basename(p) === 'ACFortify.js');
   ok(v + ' acf file present', !!acf && checkSyntax(acf));
@@ -544,9 +544,9 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   ok(v + ' account file present', !!acct && checkSyntax(acct));
 
   const bg = files.find((p) => /background.*\.js$/.test(path.basename(p)));
-  ok(v + ' cookie bridge', !!bg && read(bg).includes('solstice-cookie-set'));
+  ok(v + ' cookie bridge', !!bg && read(bg).includes('erosclient-cookie-set'));
 
-  const allCopy = path.join(TMP, 'all', 'Solstice-v' + VERSION + '-' + v + '.zip');
+  const allCopy = path.join(TMP, 'all', 'ErosClient-v' + VERSION + '-' + v + '.zip');
   ok(v + ' all.zip identical', fs.existsSync(allCopy)
     && Buffer.compare(fs.readFileSync(zp), fs.readFileSync(allCopy)) === 0);
 }

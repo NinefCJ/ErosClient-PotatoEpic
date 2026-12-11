@@ -12,9 +12,9 @@
      AstolfoNumberButton   : 进度条按 (v-min)/(max-min)，拖动按 clamp((mx-x)/w,0,1) 取值
    原作八类色谱映射到本地六类：Combat/Movement/Player/Visual/Misc/Sandbox。
 
-   与 ClickGui 主体、Fatality/Vesper/Samsara 段同处 __solsticeStartUI 作用域，复用
+   与 ClickGui 主体、Fatality/Vesper/Samsara 段同处 __erosclientStartUI 作用域，复用
    ctx/S/W/H/K/CX/CY/rgb/lerp/lerpC/clamp/setFont/text/tw/fillRR/CORNER_TOP/CORNER_BOTTOM/MODS/
-   BY_CAT/CATS/getMod/setModuleOn/_solF/_solLong/modName/uiSetOpen/SOLSTICE_MOBILE。
+   BY_CAT/CATS/getMod/setModuleOn/_solF/_solLong/modName/uiSetOpen/EROSCLIENT_MOBILE。
    ═══════════════════════════════════════════════════════════════════════════ */
 try {
 
@@ -157,7 +157,7 @@ function astApply(s, mx, x, w, y) {
 function drawAstolfoClickGui(a, dt) {
   dt = Math.min(0.05, dt || 0.016);
   if (!getMod('ClickGui')) return;
-  const mob = (typeof SOLSTICE_MOBILE !== 'undefined') && SOLSTICE_MOBILE;
+  const mob = (typeof EROSCLIENT_MOBILE !== 'undefined') && EROSCLIENT_MOBILE;
   if (!AST_STATE.inited) astInit();
   astSyncCols();
 
@@ -296,7 +296,7 @@ function drawAstolfoClickGui(a, dt) {
   try {
     window.__solAstDragBusy = function () { return !!(AST_STATE.drag || AST_STATE.setDrag); };
     window.__solAstScrollBy = function (d) { for (const c of AST_STATE.cols) c.offY = clamp(c.offY + d, -AST.DESIGN_H, AST.DESIGN_H); };
-    window.__solsticeAst = {
+    window.__erosclientAst = {
       report: function () {
         return {
           style: 'Astolfo', cols: AST_STATE.cols.map(c => ({ cat: c.cat, open: c.open, mods: c.mods.length })),

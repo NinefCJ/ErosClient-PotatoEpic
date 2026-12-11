@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'H:/Opencode/Workspace/1/solstice-unified/src';
+const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -46,7 +46,7 @@ for (const f of files) {
   // 所有 (on|flag|num|text|settingValue|getMod)('id', 'key') 的消费
   const cr = /\b(?:on|flag|num|text|settingValue|getMod)\(\s*'([a-z0-9_-]{2,40})'/g;
   while ((m = cr.exec(s))) consumers.add(m[1]);
-  const sr = /__solsticeRegisterStep\(\s*'([a-z0-9_-]{2,40})'/g;
+  const sr = /__erosclientRegisterStep\(\s*'([a-z0-9_-]{2,40})'/g;
   while ((m = sr.exec(s))) steps.add(m[1]);
 }
 

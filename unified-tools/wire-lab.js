@@ -27,7 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = path.join(__dirname, '..', 'solstice-unified', 'src', 'extension', 'solstice-game.js');
+const SRC = path.join(__dirname, '..', 'erosclient-unified', 'src', 'extension', 'erosclient-game.js');
 const DEFAULT_SEED = '71e74728b7e106f7e5d3854b68de0052';
 
 function loadTableFactory() {

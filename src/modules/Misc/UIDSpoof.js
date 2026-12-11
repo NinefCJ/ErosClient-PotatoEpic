@@ -4,9 +4,9 @@ try{
 (() => {
   'use strict';
 
-  const CHANNEL = 'solstice-uidspoof';
+  const CHANNEL = 'erosclient-uidspoof';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
-  const gamePrefix = () => (document.documentElement?.getAttribute('data-solstice-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
+  const gamePrefix = () => (document.documentElement?.getAttribute('data-erosclient-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
   const HEARTBEAT_MS = 500;
   let lastSentAt = 0;
 
@@ -63,7 +63,7 @@ try{
   function bootGame() {
     let attempts = 0;
     function start() {
-      const bridge = window.SolsticeGame;
+      const bridge = window.ErosClientGame;
       if (!bridge) {
         if (attempts++ < 100) {
           setTimeout(start, 25);
@@ -220,28 +220,28 @@ try{
     }
 
     function installNetworkHook() {
-      if (typeof WebSocket === 'function' && !WebSocket.prototype.send.__solsticeUidSpoof) {
+      if (typeof WebSocket === 'function' && !WebSocket.prototype.send.__erosclientUidSpoof) {
         const originalSend = WebSocket.prototype.send;
         const send = function send(data) {
           return originalSend.call(this, rewriteMessage(data));
         };
-        Object.defineProperty(send, '__solsticeUidSpoof', { value: true });
+        Object.defineProperty(send, '__erosclientUidSpoof', { value: true });
         WebSocket.prototype.send = send;
       }
-      if (typeof RTCDataChannel === 'function' && !RTCDataChannel.prototype.send.__solsticeUidSpoof) {
+      if (typeof RTCDataChannel === 'function' && !RTCDataChannel.prototype.send.__erosclientUidSpoof) {
         const originalSend = RTCDataChannel.prototype.send;
         const send = function send(data) {
           return originalSend.call(this, rewriteMessage(data));
         };
-        Object.defineProperty(send, '__solsticeUidSpoof', { value: true });
+        Object.defineProperty(send, '__erosclientUidSpoof', { value: true });
         RTCDataChannel.prototype.send = send;
       }
-      if (typeof WritableStreamDefaultWriter === 'function' && !WritableStreamDefaultWriter.prototype.write.__solsticeUidSpoof) {
+      if (typeof WritableStreamDefaultWriter === 'function' && !WritableStreamDefaultWriter.prototype.write.__erosclientUidSpoof) {
         const originalWrite = WritableStreamDefaultWriter.prototype.write;
         const write = function write(chunk) {
           return originalWrite.call(this, rewriteMessage(chunk));
         };
-        Object.defineProperty(write, '__solsticeUidSpoof', { value: true });
+        Object.defineProperty(write, '__erosclientUidSpoof', { value: true });
         WritableStreamDefaultWriter.prototype.write = write;
       }
     }
@@ -322,7 +322,7 @@ try{
     function installHook() {
       const toy = getToy();
 
-      if (!toy || typeof toy.profile !== 'function' || toy.profile.__solsticePotatoUidSpoof) {
+      if (!toy || typeof toy.profile !== 'function' || toy.profile.__erosclientPotatoUidSpoof) {
         return;
       }
 
@@ -340,7 +340,7 @@ try{
         };
       };
 
-      Object.defineProperty(wrappedProfile, '__solsticePotatoUidSpoof', { value: true });
+      Object.defineProperty(wrappedProfile, '__erosclientPotatoUidSpoof', { value: true });
       toy.profile = wrappedProfile;
     }
 
@@ -350,7 +350,7 @@ try{
       if (
         typeof Account === 'undefined' ||
         typeof Account.loadGate !== 'function' ||
-        Account.loadGate.__solsticePotatoUidNoLogin
+        Account.loadGate.__erosclientPotatoUidNoLogin
       ) {
         return;
       }
@@ -364,12 +364,12 @@ try{
         return { requireAccount: false, follow: false, triple: false };
       };
 
-      Object.defineProperty(wrappedLoadGate, '__solsticePotatoUidNoLogin', { value: true });
+      Object.defineProperty(wrappedLoadGate, '__erosclientPotatoUidNoLogin', { value: true });
       Account.loadGate = wrappedLoadGate;
     }
 
     function removeLoginBypass() {
-      if (originalLoadGate && Account.loadGate?.__solsticePotatoUidNoLogin) {
+      if (originalLoadGate && Account.loadGate?.__erosclientPotatoUidNoLogin) {
         Account.loadGate = originalLoadGate;
       }
 
@@ -382,7 +382,7 @@ try{
       if (
         typeof Account === 'undefined' ||
         typeof Account.loginBili !== 'function' ||
-        Account.loginBili.__solsticePotatoUidLogin
+        Account.loginBili.__erosclientPotatoUidLogin
       ) {
         return;
       }
@@ -397,7 +397,7 @@ try{
         return originalLoginBili.apply(this, args);
       };
 
-      Object.defineProperty(wrappedLoginBili, '__solsticePotatoUidLogin', { value: true });
+      Object.defineProperty(wrappedLoginBili, '__erosclientPotatoUidLogin', { value: true });
       Account.loginBili = wrappedLoginBili;
     }
 

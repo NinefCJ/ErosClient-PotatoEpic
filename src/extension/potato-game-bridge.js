@@ -4,7 +4,7 @@ try{
 (() => {
   'use strict';
 
-  if (window.SolsticeGame?.game === 'potatoepic') {
+  if (window.ErosClientGame?.game === 'potatoepic') {
     return;
   }
 
@@ -338,15 +338,15 @@ try{
   function installXZHooks() {
     const xz = window.XZ;
 
-    if (!xz || typeof xz.onFired !== 'function' || xz.onFired.__solsticeTargetHud) {
+    if (!xz || typeof xz.onFired !== 'function' || xz.onFired.__erosclientTargetHud) {
       return;
     }
 
     const original = xz.onFired;
 
-    const wrapped = function solsticeTargetHudFired(firedGame, player, ...args) {
+    const wrapped = function erosclientTargetHudFired(firedGame, player, ...args) {
       try {
-        const target = window.SolsticeAuraTarget;
+        const target = window.ErosClientAuraTarget;
         const entity = target?._entity;
 
         if (firedGame?.player === player && entity) {
@@ -383,7 +383,7 @@ try{
       return original.apply(this, arguments);
     };
 
-    Object.defineProperty(wrapped, '__solsticeTargetHud', { value: true });
+    Object.defineProperty(wrapped, '__erosclientTargetHud', { value: true });
     xz.onFired = wrapped;
   }
 
@@ -612,7 +612,7 @@ try{
       }
 
       window.parent.postMessage({
-        channel: 'solstice-levelinfo',
+        channel: 'erosclient-levelinfo',
         type: 'state',
         playing: game?.state === 'play',
         x,
@@ -634,8 +634,8 @@ try{
     if (now - lastHudAt < 33) return;
     lastHudAt = now;
 
-    const actor = window.SolsticeAuraTarget;
-    const targetAt = Number(window.SolsticeAuraTargetAt) || 0;
+    const actor = window.ErosClientAuraTarget;
+    const targetAt = Number(window.ErosClientAuraTargetAt) || 0;
     const fresh = Boolean(
       actor &&
       game?.state === 'play' &&
@@ -647,7 +647,7 @@ try{
       if (now - lastHudHiddenAt < 120) return;
       lastHudHiddenAt = now;
       window.parent.postMessage({
-        channel: 'solstice-targethud',
+        channel: 'erosclient-targethud',
         type: 'state',
         hasTarget: false
       }, PARENT_ORIGIN);
@@ -676,7 +676,7 @@ try{
     const localHealth = Number(game?.player?.health) || 0;
 
     window.parent.postMessage({
-      channel: 'solstice-targethud',
+      channel: 'erosclient-targethud',
       type: 'state',
       hasTarget: true,
       at: now,
@@ -713,7 +713,7 @@ try{
     const space = Boolean(keys.Space || keys[' '] || keys.space);
 
     window.parent.postMessage({
-      channel: 'solstice-input',
+      channel: 'erosclient-input',
       type: 'state',
       w: playing && w,
       a: playing && a,
@@ -893,7 +893,7 @@ try{
     }
   }
 
-  /* ---- 兼容层：把 solstice-goldenhour 的 game-key-bridge API 补齐到土豆桥上 ----
+  /* ---- 兼容层：把 erosclient-goldenhour 的 game-key-bridge API 补齐到土豆桥上 ----
      客户端里 AimBot / Aura / NoRecoil / AntiAim / AutoDodge / BulletTracers 等模块
      早先是按 game-key-bridge 的 API 写的，原来土豆桥缺这些方法，于是开关点了没反应。 */
   const features = new Map();
@@ -1031,7 +1031,7 @@ try{
     }
     const data = event.data;
 
-    if (data.channel === 'solstice-levelinfo' && data.type === 'request') {
+    if (data.channel === 'erosclient-levelinfo' && data.type === 'request') {
       postLevelInfo(performance.now());
       return;
     }
@@ -1048,7 +1048,7 @@ try{
   });
 
   function installAntiCheatSink() {
-    if (typeof WebSocket !== 'function' || WebSocket.__solsticeIcSink) {
+    if (typeof WebSocket !== 'function' || WebSocket.__erosclientIcSink) {
       return;
     }
 
@@ -1082,8 +1082,8 @@ try{
         }
       }
 
-      if (typeof window.__solsticeOnFiredBase === 'function') {
-        cleanXz.set('onFired', window.__solsticeOnFiredBase);
+      if (typeof window.__erosclientOnFiredBase === 'function') {
+        cleanXz.set('onFired', window.__erosclientOnFiredBase);
       }
     }
 
@@ -1153,10 +1153,10 @@ try{
       const restoreXz = withCleanXzFunctions();
       const hiddenDom = [];
       const hiddenStorage = [];
-      const solsticeName = /solstice/i;
+      const erosclientName = /erosclient/i;
 
       try {
-        for (const element of document.querySelectorAll('[id*="solstice" i], [class*="solstice" i]')) {
+        for (const element of document.querySelectorAll('[id*="erosclient" i], [class*="erosclient" i]')) {
           const parent = element.parentNode;
 
           if (!parent || !element.isConnected) {
@@ -1174,7 +1174,7 @@ try{
         for (let index = 0; index < localStorage.length; index++) {
           const key = localStorage.key(index);
 
-          if (!key || !solsticeName.test(key)) {
+          if (!key || !erosclientName.test(key)) {
             continue;
           }
 
@@ -1188,7 +1188,7 @@ try{
 
       Object.getOwnPropertyNames = function getOwnPropertyNames(target) {
         return nativeOwnNames.call(Object, target)
-          .filter((name) => typeof name !== 'string' || !solsticeName.test(name));
+          .filter((name) => typeof name !== 'string' || !erosclientName.test(name));
       };
 
       Array.prototype.slice = function slice(start, end) {
@@ -1273,7 +1273,7 @@ try{
       }
     }
 
-    const PatchedWebSocket = function SolsticeWebSocket(...args) {
+    const PatchedWebSocket = function ErosClientWebSocket(...args) {
       const socket = new NativeWebSocket(...args);
       const nativeSend = socket.send;
 
@@ -1311,14 +1311,14 @@ try{
 
     }
 
-    Object.defineProperty(PatchedWebSocket, '__solsticeIcSink', { value: true });
+    Object.defineProperty(PatchedWebSocket, '__erosclientIcSink', { value: true });
     window.WebSocket = PatchedWebSocket;
     captureCleanXz();
     setInterval(captureCleanXz, 5);
   }
   // ACF 统一接管 WebSocket 检测面，桥接不再替换 WebSocket。
 
-  window.SolsticeGame = bridge;
+  window.ErosClientGame = bridge;
   installGameHooks();
   setInterval(installGameHooks, 250);
   window.requestAnimationFrame(runFrame);

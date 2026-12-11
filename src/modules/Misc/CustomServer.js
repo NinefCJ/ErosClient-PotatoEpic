@@ -4,12 +4,12 @@ try{
 (() => {
   'use strict';
 
-  const CHANNEL = 'solstice-customserver';
+  const CHANNEL = 'erosclient-customserver';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const HVH_ORIGIN = 'https://play.yokaicat.cc:8123';
   const LOCALHOST_ORIGIN = 'http://127.0.0.1:8123';
   const MODES = ['Official', 'HVH', 'LocalHost', 'Custom'];
-  const STORAGE_KEY = 'solstice.customserver';
+  const STORAGE_KEY = 'erosclient.customserver';
   const STORAGE_VERSION = 2;
   let stateCache = null;
 
@@ -231,7 +231,7 @@ try{
     };
   }
 
-  window.SolsticeCustomServer = { set: setCustom, current };
+  window.ErosClientCustomServer = { set: setCustom, current };
 
   function bootGame() {
     const originalApiOrigin = document.documentElement.dataset.apiOrigin || '';
@@ -260,7 +260,7 @@ try{
       }
 
       const box = document.createElement('div');
-      box.id = 'solstice-loopback-permission';
+      box.id = 'erosclient-loopback-permission';
       box.style.cssText = [
         'position:fixed',
         'left:50%',
@@ -456,7 +456,7 @@ try{
     }
 
     function installBridge() {
-      bridge = window.SolsticeGame;
+      bridge = window.ErosClientGame;
       if (!bridge) {
         setTimeout(installBridge, 25);
         return;

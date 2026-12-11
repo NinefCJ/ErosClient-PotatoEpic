@@ -1,10 +1,10 @@
 ;window.__SXSEG='modules/Plus/DeepPack.js';
 
 /**
- * Solstice 1.0.0 · 深水包（DeepPack）
+ * ErosClient 1.0.0 · 深水包（DeepPack）
  *
  * 这些模块的共同点：都需要读游戏内部对象（shader/商店/世界方块/背包/签到接口），
- * 光靠 HUD 层拿不到数据，所以游戏侧实现在 extension/solstice-deep.js，
+ * 光靠 HUD 层拿不到数据，所以游戏侧实现在 extension/erosclient-deep.js，
  * 这里只负责把开关与设置挂进面板。
  *
  * 键名约定：游戏侧一律 num('<id>', '<k>') / flag('<id>', '<k>') 读取，

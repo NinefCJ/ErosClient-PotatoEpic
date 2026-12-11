@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'H:/Opencode/Workspace/1/solstice-unified/src';
+const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
 const OUT = 'H:/Opencode/Workspace/1/artifacts/browser/gui-lab';
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -66,12 +66,12 @@ const SKINS = [
 
 const inject = SKINS.map(sk => {
   const body = moduleBody('modules/Visual/' + ({samsara:'SkinSamsara',moon:'SkinMoon',krs:'SkinKrs',astolfo:'SkinAstolfo'}[sk.key]) + '.js');
-  const argNames = ['ctx','S','W','H','CX','CY','K','CATS','MODS','BY_CAT','rgb','lerp','lerpC','clamp','getMod','setModuleOn','_solF','_solLong','uiSetOpen','modName','FX','fxBlur','SOLSTICE_MOBILE','setFont','tw','text','fillRR','CORNER_TOP','CORNER_BOTTOM','drawDim','window','__SX_ERRS','Map','Set','Date','Math','Number','String','Array','Object','JSON'];
+  const argNames = ['ctx','S','W','H','CX','CY','K','CATS','MODS','BY_CAT','rgb','lerp','lerpC','clamp','getMod','setModuleOn','_solF','_solLong','uiSetOpen','modName','FX','fxBlur','EROSCLIENT_MOBILE','setFont','tw','text','fillRR','CORNER_TOP','CORNER_BOTTOM','drawDim','window','__SX_ERRS','Map','Set','Date','Math','Number','String','Array','Object','JSON'];
   return `window.__skins['${sk.key}'] = (function(){\n  var factory = new Function(${JSON.stringify(argNames.join(','))}, ${JSON.stringify(body + '\n' + sk.export)});\n  return factory.apply(null, GLOBALS);\n})();`;
 }).join('\n');
 
 const html = `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
-<title>Solstice GUI Lab</title>
+<title>ErosClient GUI Lab</title>
 <style>
  html,body{margin:0;padding:0;background:#111;color:#ddd;font:14px system-ui;}
  #stage{position:relative;width:1200px;height:800px;margin:12px auto;background:#222;}
@@ -111,10 +111,10 @@ var _solF=function(a){return a||[];};
 var _solLong=function(){return false;};
 var uiSetOpen=function(v){S.open=v;};
 function modName(m){return m&&m.nm?m.nm.ns:(m?m.name:'');}
-var FX=function(){return 1;},fxBlur=function(x){return x;},SOLSTICE_MOBILE=false;
+var FX=function(){return 1;},fxBlur=function(x){return x;},EROSCLIENT_MOBILE=false;
 var __SX_ERRS=[];
 var mockWindow={};
-var GLOBALS=[ctx,S,W,H,CX,CY,K,CATS,MODS,BY_CAT,rgb,lerp,lerpC,clamp,getMod,setModuleOn,_solF,_solLong,uiSetOpen,modName,FX,fxBlur,SOLSTICE_MOBILE,setFont,tw,text,fillRR,CORNER_TOP,CORNER_BOTTOM,drawDim,mockWindow,__SX_ERRS,Map,Set,Date,Math,Number,String,Array,Object,JSON];
+var GLOBALS=[ctx,S,W,H,CX,CY,K,CATS,MODS,BY_CAT,rgb,lerp,lerpC,clamp,getMod,setModuleOn,_solF,_solLong,uiSetOpen,modName,FX,fxBlur,EROSCLIENT_MOBILE,setFont,tw,text,fillRR,CORNER_TOP,CORNER_BOTTOM,drawDim,mockWindow,__SX_ERRS,Map,Set,Date,Math,Number,String,Array,Object,JSON];
 window.__skins={};
 ${inject}
 var order=['samsara','moon','krs','astolfo'], labels={samsara:'Samsara',moon:'Moon',krs:'Krs',astolfo:'Astolfo'};

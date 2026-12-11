@@ -22,12 +22,12 @@ try{
 (() => {
   'use strict';
 
-  const K = window.SolsticeKit;
+  const K = window.ErosClientKit;
   if (!K) {
     return;
   }
 
-  const CHANNEL = 'solstice-combat';
+  const CHANNEL = 'erosclient-combat';
 
   /** 目标筛选：敌我 + 距离 + 视线 */
   function pass(ctx, actor, cfg) {
@@ -155,7 +155,7 @@ try{
     category: 'Combat',
     modules: [
       // KillAura 已合并进 Aura（modules/Combat/Aura.js）：
-      // 联机出口只有 solstice-aura.js 的 pick/aim/strike 一条，本文件里的
+      // 联机出口只有 erosclient-aura.js 的 pick/aim/strike 一条，本文件里的
       // 单机 strike() 路径在服务端模式下完全不结算，留着只会让面板出现
       // 两个"Aura"，同时开两套还会抢目标。原 KillAura 的 CPS / Max Targets /
       // Priority / Aim Smooth 语义已作为设置项并入 Aura。
@@ -286,12 +286,12 @@ try{
             }
 
             if (cfg.growH) {
-              const base = entity.__solsticeBaseH || (entity.__solsticeBaseH = Number(entity.h) || 1.8);
+              const base = entity.__erosclientBaseH || (entity.__erosclientBaseH = Number(entity.h) || 1.8);
               entity.h = base * (Number(cfg.scale) || 1.6);
             }
 
             if (cfg.growW && Array.isArray(entity.parts)) {
-              const base = entity.__solsticeBaseParts || (entity.__solsticeBaseParts = entity.parts.map((part) => JSON.parse(JSON.stringify(part))));
+              const base = entity.__erosclientBaseParts || (entity.__erosclientBaseParts = entity.parts.map((part) => JSON.parse(JSON.stringify(part))));
 
               entity.parts.forEach((part, index) => {
                 const origin = base[index];
@@ -321,12 +321,12 @@ try{
               continue;
             }
 
-            if (entity.__solsticeBaseH) {
-              entity.h = entity.__solsticeBaseH;
+            if (entity.__erosclientBaseH) {
+              entity.h = entity.__erosclientBaseH;
             }
 
-            if (entity.__solsticeBaseParts) {
-              entity.parts = entity.__solsticeBaseParts;
+            if (entity.__erosclientBaseParts) {
+              entity.parts = entity.__erosclientBaseParts;
             }
           }
         }
@@ -416,15 +416,15 @@ try{
           // Packet / Fall：伪造一个向下的瞬时速度，命中引擎的暴击判定
           // （引擎条件：attackStrength > .9 && vel[1] < -.05 && !onGround && !inWater）
           if (Number(player.vel[1]) > -0.06) {
-            player.__solsticeBaseVy = Number(player.vel[1]) || 0;
+            player.__erosclientBaseVy = Number(player.vel[1]) || 0;
             player.vel[1] = -(Number(cfg.strength) || 0.12);
           }
         },
         onReset(bridge) {
           const player = bridge.getPlayer();
 
-          if (player && player.vel && player.__solsticeBaseVy !== undefined) {
-            player.vel[1] = player.__solsticeBaseVy;
+          if (player && player.vel && player.__erosclientBaseVy !== undefined) {
+            player.vel[1] = player.__erosclientBaseVy;
           }
         }
       },
@@ -552,27 +552,27 @@ try{
             return;
           }
 
-          /* 用游戏侧暴露的共享 state（ext/solstice-game.js 的 ensureCheatState）：
+          /* 用游戏侧暴露的共享 state（ext/erosclient-game.js 的 ensureCheatState）：
              ＊它负责保存原始函数并覆写 cheat/cheatSrc/cheatOf 三入口；
              * 这里只写字段，避免与 NoSpread 各写一套互相顶掉。 */
-          const shared = (typeof window.__solsticeCheat === 'function') ? window.__solsticeCheat() : null;
+          const shared = (typeof window.__erosclientCheat === 'function') ? window.__erosclientCheat() : null;
 
           if (!shared) {
-            if (!XZ.__solsticeCheat) {
-              XZ.__solsticeCheat = {
+            if (!XZ.__erosclientCheat) {
+              XZ.__erosclientCheat = {
                 cheat: XZ.cheat,
                 cheatSrc: XZ.cheatSrc,
                 cheatOf: XZ.cheatOf,
                 kick: XZ.kick,
                 state: {}
               };
-              XZ.cheatSrc = () => XZ.__solsticeCheat.state;
-              XZ.cheatOf = () => XZ.__solsticeCheat.state;
-              XZ.cheat = (world, key) => Boolean(XZ.__solsticeCheat.state[key]);
+              XZ.cheatSrc = () => XZ.__erosclientCheat.state;
+              XZ.cheatOf = () => XZ.__erosclientCheat.state;
+              XZ.cheat = (world, key) => Boolean(XZ.__erosclientCheat.state[key]);
             }
           }
 
-          const state = shared || XZ.__solsticeCheat.state;
+          const state = shared || XZ.__erosclientCheat.state;
 
           state.inf = Boolean(cfg.inf);
           state.norecoil = Boolean(cfg.recoil);
@@ -581,8 +581,8 @@ try{
 
           if (cfg.recoil && typeof XZ.kick === 'function') {
             XZ.kick = () => {};
-          } else if (XZ.__solsticeCheat && XZ.__solsticeCheat.kick) {
-            XZ.kick = XZ.__solsticeCheat.kick;
+          } else if (XZ.__erosclientCheat && XZ.__erosclientCheat.kick) {
+            XZ.kick = XZ.__erosclientCheat.kick;
           }
 
           if (cfg.attachments && XZ.skins) {
@@ -592,23 +592,23 @@ try{
         onReset() {
           const XZ = window.XZ || self.XZ;
 
-          if (!XZ || !XZ.__solsticeCheat) {
+          if (!XZ || !XZ.__erosclientCheat) {
             return;
           }
 
-          XZ.cheat = XZ.__solsticeCheat.cheat;
-          XZ.cheatSrc = XZ.__solsticeCheat.cheatSrc;
-          XZ.cheatOf = XZ.__solsticeCheat.cheatOf;
+          XZ.cheat = XZ.__erosclientCheat.cheat;
+          XZ.cheatSrc = XZ.__erosclientCheat.cheatSrc;
+          XZ.cheatOf = XZ.__erosclientCheat.cheatOf;
 
-          if (XZ.__solsticeCheat.state) {
-            XZ.__solsticeCheat.state.inf = false;
-            XZ.__solsticeCheat.state.norecoil = false;
-            XZ.__solsticeCheat.state.nospread = false;
-            XZ.__solsticeCheat.state.oneshot = false;
+          if (XZ.__erosclientCheat.state) {
+            XZ.__erosclientCheat.state.inf = false;
+            XZ.__erosclientCheat.state.norecoil = false;
+            XZ.__erosclientCheat.state.nospread = false;
+            XZ.__erosclientCheat.state.oneshot = false;
           }
 
-          if (XZ.__solsticeCheat.kick) {
-            XZ.kick = XZ.__solsticeCheat.kick;
+          if (XZ.__erosclientCheat.kick) {
+            XZ.kick = XZ.__erosclientCheat.kick;
           }
         }
       },
@@ -753,15 +753,15 @@ try{
 (() => {
   'use strict';
 
-  const K = window.SolsticeKit;
+  const K = window.ErosClientKit;
   if (!K) {
     return;
   }
 
-  const CHANNEL = 'solstice-player';
+  const CHANNEL = 'erosclient-player';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const PARENT_ORIGIN = 'https://www.bilibili.com';
-  const ESP_CHANNEL = 'solstice-esp';
+  const ESP_CHANNEL = 'erosclient-esp';
 
   const inGame = K.inGameFrame();
   const espState = { boxes: [], names: [], at: 0 };
@@ -976,7 +976,7 @@ try{
           const speed = Number(cfg.speed) || 1.2;
 
           if (cfg.attack && Number.isFinite(game.attackCd)) {
-            game.__solsticeTickScale = speed;
+            game.__erosclientTickScale = speed;
           }
 
           if (cfg.world && Number.isFinite(game.worldTime)) {
@@ -987,7 +987,7 @@ try{
           const game = bridge.getGame();
 
           if (game) {
-            game.__solsticeTickScale = undefined;
+            game.__erosclientTickScale = undefined;
           }
         }
       },
@@ -1156,7 +1156,7 @@ try{
             api.bridge.provide('teams', empty);
 
             try {
-              window.__solsticeUiTeams = empty;
+              window.__erosclientUiTeams = empty;
             } catch (_) {}
 
             return;
@@ -1206,7 +1206,7 @@ try{
           api.bridge.provide('teams', payload);
 
           try {
-            window.__solsticeUiTeams = payload;
+            window.__erosclientUiTeams = payload;
           } catch (_) {}
         }
       },
@@ -1229,8 +1229,8 @@ try{
             return;
           }
 
-          if (game.__solsticePerspective === undefined) {
-            game.__solsticePerspective = Number(game.perspective) || 0;
+          if (game.__erosclientPerspective === undefined) {
+            game.__erosclientPerspective = Number(game.perspective) || 0;
           }
 
           if (cfg.mode === 'Fixed') {
@@ -1239,14 +1239,14 @@ try{
           }
 
           game.perspective = 2;
-          game.__solsticeFreeCamDistance = Number(cfg.distance) || 3;
-          game.__solsticeFreeCamHeight = Number(cfg.height) || 0.4;
+          game.__erosclientFreeCamDistance = Number(cfg.distance) || 3;
+          game.__erosclientFreeCamHeight = Number(cfg.height) || 0.4;
         },
         onReset(bridge) {
           const game = bridge.getGame();
 
-          if (game && game.__solsticePerspective !== undefined) {
-            game.perspective = game.__solsticePerspective;
+          if (game && game.__erosclientPerspective !== undefined) {
+            game.perspective = game.__erosclientPerspective;
           }
         }
       },
@@ -1338,12 +1338,12 @@ try{
 (() => {
   'use strict';
 
-  const K = window.SolsticeKit;
+  const K = window.ErosClientKit;
   if (!K) {
     return;
   }
 
-  const CHANNEL = 'solstice-movement';
+  const CHANNEL = 'erosclient-movement';
 
   function keysOf(ctx) {
     const game = ctx.bridge.getGame();
@@ -1449,7 +1449,7 @@ try{
             return;
           }
 
-          player.__solsticeFlyBase = player.__solsticeFlyBase || Number(player.flying) || 0;
+          player.__erosclientFlyBase = player.__erosclientFlyBase || Number(player.flying) || 0;
           player.flying = true;
         },
         applyAfter(ctx, cfg) {
@@ -1501,8 +1501,8 @@ try{
         onReset(bridge) {
           const player = bridge.getPlayer();
 
-          if (player && player.__solsticeFlyBase !== undefined) {
-            player.flying = Boolean(player.__solsticeFlyBase);
+          if (player && player.__erosclientFlyBase !== undefined) {
+            player.flying = Boolean(player.__erosclientFlyBase);
           }
         }
       },
@@ -2046,14 +2046,14 @@ try{
 (() => {
   'use strict';
 
-  const K = window.SolsticeKit;
+  const K = window.ErosClientKit;
   if (!K) {
     return;
   }
 
-  const CHANNEL = 'solstice-misc';
+  const CHANNEL = 'erosclient-misc';
   const PARENT_ORIGIN = 'https://www.bilibili.com';
-  const KILL_CHANNEL = 'solstice-killsuit';
+  const KILL_CHANNEL = 'erosclient-killsuit';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
 
   const inGame = K.inGameFrame();
@@ -2067,7 +2067,7 @@ try{
   if (inGame && typeof window.WebSocket === 'function') {
     const NativeSocket = window.WebSocket;
 
-    if (!NativeSocket.__solsticePatched) {
+    if (!NativeSocket.__erosclientPatched) {
       const PatchedSocket = function PatchedSocket(...args) {
         const socket = new NativeSocket(...args);
         sockets.push(socket);
@@ -2095,7 +2095,7 @@ try{
           });
         } catch (_) {}
       });
-      Object.defineProperty(PatchedSocket, '__solsticePatched', { value: true });
+      Object.defineProperty(PatchedSocket, '__erosclientPatched', { value: true });
       window.WebSocket = PatchedSocket;
     }
   }
@@ -2144,7 +2144,7 @@ try{
       }
 
       try {
-        const base = document.documentElement.getAttribute('data-solstice-audio-base');
+        const base = document.documentElement.getAttribute('data-erosclient-audio-base');
 
         if (!base) {
           return;
@@ -2179,7 +2179,7 @@ try{
 
           try {
             if (cfg.persist) {
-              names = JSON.parse(localStorage.getItem('solstice.friends') || '[]');
+              names = JSON.parse(localStorage.getItem('erosclient.friends') || '[]');
             }
           } catch {
             names = [];
@@ -2220,17 +2220,17 @@ try{
 
           state.at = now;
 
-          if (cfg.surface && typeof window !== 'undefined' && window.__solsticeDetect) {
+          if (cfg.surface && typeof window !== 'undefined' && window.__erosclientDetect) {
             try {
-              state.surface = window.__solsticeDetect.surface();
+              state.surface = window.__erosclientDetect.surface();
             } catch {
               state.surface = null;
             }
           }
 
-          if (cfg.wire && typeof window !== 'undefined' && window.__solsticeDetect) {
+          if (cfg.wire && typeof window !== 'undefined' && window.__erosclientDetect) {
             try {
-              state.wire = window.__solsticeDetect.wire();
+              state.wire = window.__erosclientDetect.wire();
             } catch {
               state.wire = null;
             }
@@ -2268,7 +2268,7 @@ try{
             const surf = state.surface;
 
             if (surf && (surf.swProps.length || !surf.tickNative || surf.swNodes)) {
-              console.warn('[Solstice] detect surface exposed', {
+              console.warn('[ErosClient] detect surface exposed', {
                 swProps: surf.swProps,
                 tickNative: surf.tickNative,
                 swNodes: surf.swNodes,
@@ -2277,7 +2277,7 @@ try{
             }
 
             if (state.wire) {
-              console.info('[Solstice] netforge wire', state.wire.types, {
+              console.info('[ErosClient] netforge wire', state.wire.types, {
                 forged: state.wire.forged,
                 injected: state.wire.injected,
                 hooked: state.wire.hooked,
@@ -2291,7 +2291,7 @@ try{
           }
 
           if (cfg.console) {
-            console.warn('[Solstice] anti-cheat flags', report);
+            console.warn('[ErosClient] anti-cheat flags', report);
           }
 
           if (cfg.warn && report.some((row) => row.flags >= Number(cfg.warnCount))) {
@@ -2315,17 +2315,17 @@ try{
         apply(api, cfg) {
           if (typeof AntiCheat !== 'undefined' && AntiCheat) {
             if (cfg.hit && typeof AntiCheat.p2pHit === 'function') {
-              AntiCheat.__solsticeHit = AntiCheat.__solsticeHit || AntiCheat.p2pHit;
+              AntiCheat.__erosclientHit = AntiCheat.__erosclientHit || AntiCheat.p2pHit;
               AntiCheat.p2pHit = () => 99;
             }
 
             if (cfg.move) {
-              AntiCheat.__solsticeState = AntiCheat.__solsticeState || AntiCheat.p2pState;
+              AntiCheat.__erosclientState = AntiCheat.__erosclientState || AntiCheat.p2pState;
               AntiCheat.p2pState = () => {};
             }
 
             if (cfg.flag) {
-              AntiCheat.__solsticeFlag = AntiCheat.__solsticeFlag || AntiCheat.p2pFlag;
+              AntiCheat.__erosclientFlag = AntiCheat.__erosclientFlag || AntiCheat.p2pFlag;
               AntiCheat.p2pFlag = () => {};
               AntiCheat.flag = () => {};
               AntiCheat.scan = () => {};
@@ -2333,36 +2333,36 @@ try{
           }
 
           if (cfg.telemetry && typeof Telemetry !== 'undefined' && Telemetry) {
-            Telemetry.__solsticeEvent = Telemetry.__solsticeEvent || Telemetry.event;
+            Telemetry.__erosclientEvent = Telemetry.__erosclientEvent || Telemetry.event;
             Telemetry.event = () => {};
           }
 
           if (cfg.integrity && typeof Integrity !== 'undefined' && Integrity) {
-            Integrity.__solsticeReport = Integrity.__solsticeReport || Integrity.reportWithin;
+            Integrity.__erosclientReport = Integrity.__erosclientReport || Integrity.reportWithin;
             Integrity.reportWithin = async () => null;
           }
         },
         onReset() {
           if (typeof AntiCheat !== 'undefined' && AntiCheat) {
-            if (AntiCheat.__solsticeHit) {
-              AntiCheat.p2pHit = AntiCheat.__solsticeHit;
+            if (AntiCheat.__erosclientHit) {
+              AntiCheat.p2pHit = AntiCheat.__erosclientHit;
             }
 
-            if (AntiCheat.__solsticeState) {
-              AntiCheat.p2pState = AntiCheat.__solsticeState;
+            if (AntiCheat.__erosclientState) {
+              AntiCheat.p2pState = AntiCheat.__erosclientState;
             }
 
-            if (AntiCheat.__solsticeFlag) {
-              AntiCheat.p2pFlag = AntiCheat.__solsticeFlag;
+            if (AntiCheat.__erosclientFlag) {
+              AntiCheat.p2pFlag = AntiCheat.__erosclientFlag;
             }
           }
 
-          if (typeof Telemetry !== 'undefined' && Telemetry && Telemetry.__solsticeEvent) {
-            Telemetry.event = Telemetry.__solsticeEvent;
+          if (typeof Telemetry !== 'undefined' && Telemetry && Telemetry.__erosclientEvent) {
+            Telemetry.event = Telemetry.__erosclientEvent;
           }
 
-          if (typeof Integrity !== 'undefined' && Integrity && Integrity.__solsticeReport) {
-            Integrity.reportWithin = Integrity.__solsticeReport;
+          if (typeof Integrity !== 'undefined' && Integrity && Integrity.__erosclientReport) {
+            Integrity.reportWithin = Integrity.__erosclientReport;
           }
         }
       },
@@ -2382,7 +2382,7 @@ try{
         apply(api, cfg) {
           const socket = activeSocket();
 
-          if (!socket || socket.__solsticeSendHooked) {
+          if (!socket || socket.__erosclientSendHooked) {
             return;
           }
 
@@ -2415,7 +2415,7 @@ try{
             return original(payload);
           };
 
-          Object.defineProperty(socket, '__solsticeSendHooked', { value: true });
+          Object.defineProperty(socket, '__erosclientSendHooked', { value: true });
         }
       },
       {
@@ -2459,7 +2459,7 @@ try{
           const sent = sendPacket({ t: 'queue', mode: cfg.mode === 'Room' ? 'room' : 'ladder' });
 
           if (sent && cfg.notify) {
-            console.info('[Solstice] AutoQueue attempt', state.tries);
+            console.info('[ErosClient] AutoQueue attempt', state.tries);
           }
         },
         onReset(bridge) {
@@ -2530,7 +2530,7 @@ try{
           }
 
           if (cfg.sound) {
-            console.warn('[Solstice] staff detected', fresh);
+            console.warn('[ErosClient] staff detected', fresh);
           }
         }
       },
@@ -2642,14 +2642,14 @@ try{
           { t: 'b', n: 'Open Panel', k: 'openPanel', d: '打开账号面板（用完自动复位）', v: 0 },
           { t: 's', n: 'Farm Count', k: 'farmCount', d: '小号机一次注册几个', v: 1, min: 1, max: 20, step: 1 },
           { t: 's', n: 'Farm Cool Ms', k: 'farmCool', d: '小号机注册冷却（时限，防风控）', v: 45000, min: 5000, max: 180000, step: 5000 },
-          { t: 'e', n: 'Farm API', k: 'farmApi', d: '小号机后端：Browser=页面直发（会被 CORS 拦，仅油猴可用）；Local 8844=跑 potatoepic-re/auth-server/bili-farm.js；Custom=localStorage[\"solstice.bili.farm.url\"]', v: 1, vals: ['Browser', 'Local 8844', 'Custom'] },
+          { t: 'e', n: 'Farm API', k: 'farmApi', d: '小号机后端：Browser=页面直发（会被 CORS 拦，仅油猴可用）；Local 8844=跑 potatoepic-re/auth-server/bili-farm.js；Custom=localStorage[\"erosclient.bili.farm.url\"]', v: 1, vals: ['Browser', 'Local 8844', 'Custom'] },
           { t: 'e', n: 'Pseudo URL', k: 'pseudoUrl', d: '伪登录签发服（自建服跑 potatoepic-re/auth-server/pseudo-login.js）', v: 0, vals: ['xz.honghemc.cn:8843', 'Local 8843', 'Local 8787', 'Custom'] }
         ],
         onEnable() {
-          try { window.__solsticeAccount && window.__solsticeAccount.onEnable(); } catch (_) {}
+          try { window.__erosclientAccount && window.__erosclientAccount.onEnable(); } catch (_) {}
         },
         onRender() {
-          try { window.__solsticeAccount && window.__solsticeAccount.onRender(); } catch (_) {}
+          try { window.__erosclientAccount && window.__erosclientAccount.onRender(); } catch (_) {}
         }
       },
       {
@@ -2735,8 +2735,8 @@ try{
             return;
           }
 
-          if (!game.__solsticeSettingsBackup) {
-            game.__solsticeSettingsBackup = {
+          if (!game.__erosclientSettingsBackup) {
+            game.__erosclientSettingsBackup = {
               renderDist: settings.renderDist,
               resScale: settings.resScale,
               shaders: settings.shaders,
@@ -2789,11 +2789,11 @@ try{
         onReset(bridge) {
           const game = bridge.getGame();
 
-          if (!game || !game.settings || !game.__solsticeSettingsBackup) {
+          if (!game || !game.settings || !game.__erosclientSettingsBackup) {
             return;
           }
 
-          const backup = game.__solsticeSettingsBackup;
+          const backup = game.__erosclientSettingsBackup;
 
           for (const key of Object.keys(backup)) {
             if (backup[key] !== undefined) {

@@ -11,10 +11,10 @@
        Palette.kt        Opai Lavender / Light Pink 双色板
      docs/UI-分析.md     配色/几何/字号/动效的原始数值
 
-   本段与 ClickGui 主体、Fatality/Vesper 段同处 __solsticeStartUI 作用域，
+   本段与 ClickGui 主体、Fatality/Vesper 段同处 __erosclientStartUI 作用域，
    直接复用 ctx / S / W / H / K / CX / CY / rgb / lerp / clamp / MODS / BY_CAT /
    CATS / getMod / setModuleOn / _solF / _solLong / uiSetOpen / FX / fxBlur /
-   SOLSTICE_MOBILE 等既有全局。
+   EROSCLIENT_MOBILE 等既有全局。
 
    特别维护点：
      - 移动端：单指拖动移动列、长按展开设置、双指轻点关闭、HUD 双指缩放/双击复位
@@ -173,7 +173,7 @@ function drawSamsaraClickGui(a, dt) {
   const cg = getMod('ClickGui');
   if (!cg) return;
   const pal = samPalette();
-  const mob = (typeof SOLSTICE_MOBILE !== 'undefined') && SOLSTICE_MOBILE;
+  const mob = (typeof EROSCLIENT_MOBILE !== 'undefined') && EROSCLIENT_MOBILE;
 
   // 视口缩放：移植皮肤自带 fit，不再乘全局 K（K 含 W/1680 缩小，会造成二次缩小、
   // 字号被压到 6px 以下）。桌面按设计宽高取 min 等比，手机满宽单列。
@@ -512,7 +512,7 @@ function samDrawHud(dt, pal, viewW, viewH, gmx, gmy, clk, dn, long) {
       const frac = clamp(1 - (now - n.t) / n.dur, 0, 1);
       samFill(ix + 8, iy + ih - 3, (iw - 16) * frac, 2, 1, pal.hudProgress, 0.9);
     } else {
-      const fpsTxt = (typeof window.__solsticeFPS === 'number' ? window.__solsticeFPS : 60) + ' fps';
+      const fpsTxt = (typeof window.__erosclientFPS === 'number' ? window.__erosclientFPS : 60) + ' fps';
       samT(ix + 10, iy + 7, '●', pal.accent, 1, false, 8);
       samT(ix + 24, iy + 7, fpsTxt, pal.text, 0.9, false, 9, iw - 32);
     }

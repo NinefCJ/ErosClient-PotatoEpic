@@ -27,13 +27,13 @@ try{
  *   3) _hook() 幂等（r._hooked），与游戏自身 mod 加载共用一条分发链。
  *
  * 本模块只做「桥接 + 注册 + 暴露」，不接管任何现有功能的执行：
- *   window.__solsticeModApi  官方 api 对象（其它模块可选用）
- *   window.__solsticeBridge  report()/api()/ready()/run(cmd)
+ *   window.__erosclientModApi  官方 api 对象（其它模块可选用）
+ *   window.__erosclientBridge  report()/api()/ready()/run(cmd)
  */
 (() => {
   'use strict';
 
-  const ID = 'solstice';
+  const ID = 'erosclient';
 
   const S = {
     enabled: 1,
@@ -84,7 +84,7 @@ try{
     };
 
     add('sx', function () {
-      say(this, 'Solstice v1.0.0 · PotatoMod 桥接已就绪 · 用 /sxmods 看模块，/sxapi 看接口');
+      say(this, 'ErosClient v1.0.0 · PotatoMod 桥接已就绪 · 用 /sxmods 看模块，/sxapi 看接口');
     });
 
     add('sxmods', function () {
@@ -100,7 +100,7 @@ try{
       if (!names.length) {
         try { names = Object.keys((typeof MODS !== 'undefined' && MODS) || {}); } catch (_) {}
       }
-      say(this, 'Solstice 已加载模块 (' + names.length + '): ' + names.slice(0, 24).join(', '));
+      say(this, 'ErosClient 已加载模块 (' + names.length + '): ' + names.slice(0, 24).join(', '));
     });
 
     add('sxapi', function () {
@@ -131,8 +131,8 @@ try{
       const r = safe('key ' + name, () => api.key(name, cn, def, down, up));
       if (r !== null) S.keysRegistered.push(name);
     };
-    add('sxpanel', 'Solstice 面板', 'Backquote', () => {
-      try { window.postMessage({ channel: 'solstice-ui', type: 'open' }, '*'); } catch (_) {}
+    add('sxpanel', 'ErosClient 面板', 'Backquote', () => {
+      try { window.postMessage({ channel: 'erosclient-ui', type: 'open' }, '*'); } catch (_) {}
     });
   }
 
@@ -153,7 +153,7 @@ try{
       S.api = api;
       S.ready = 1;
       S.at = Date.now();
-      try { window.__solsticeModApi = api; } catch (_) {}
+      try { window.__erosclientModApi = api; } catch (_) {}
       regCommands(api);
       regKeys(api);
     }));
@@ -182,7 +182,7 @@ try{
   }
 
   try {
-    Object.defineProperty(window, '__solsticeBridge', {
+    Object.defineProperty(window, '__erosclientBridge', {
       value: {
         report,
         api: () => S.api,
