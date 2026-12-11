@@ -365,7 +365,8 @@ function drawSamsaraClickGui(a, dt) {
     for (let i = 0; i < SST.cols.length; i++) {
       const on = SST.cols[i].expanded;
       if (on) samFill(i * tabW + 2, 3, tabW - 4, tabH - 6, 6, pal.accent, 0.28);
-      samT(i * tabW + 4, 9, SAM.CATS[i].slice(0, 4),
+      const _cat=(typeof window.__erosclientCatCN==='function'?window.__erosclientCatCN(SAM.CATS[i]):null)||SAM.CATS[i];
+      samT(i * tabW + 4, 9, _cat,
         on ? pal.accent : pal.text, 1, on, 9, tabW - 8);
     }
   }

@@ -19,6 +19,22 @@
 
 ### 新增
 
+- **手机悬浮球**：右下角蓝色圆形 'E' 按钮，点击开关 ClickGui、可拖动、面板打开时半透明；
+  仅移动端创建，touch/mouse 双通道。`window.__erosclientFab` 可诊断/隐藏。
+- **全中文显示**：新增 `CN_MODS`（180+）/ `CN_CATS`（6）显示层映射，`modName()` 统一出口覆盖
+  ArrayList、Samsara/Moon/Krs/Astolfo 卡片与灵动岛；分类标题、手机页签同步中文。
+  内部 id / 存储键 / 过滤搜索索引保持英文，**已有配置不丢**。Astolfo 原本绕过 `modName`
+  直接渲染 `mod.name` 的漏网点一并修正。诊断 `__erosclientModCN()` / `__erosclientCatCN()`。
+- **全屏 UI 修复**：游戏进入全屏后只合成 fullscreenElement 子树，挂在 body 的画布随之消失。
+  现监听 fullscreenchange（含 webkit/moz/ms）+ 包装 requestFullscreen + 400ms 兜底，
+  把 5 个宿主节点 reparent 进全屏元素、退出归位。Via 等移动注入场景适用。
+  诊断 `window.__erosclientFullscreenHost`。
+
+### 变更
+
+- **水印文字 → Eros**：主水印与 Vesper 副标题的 `erosclient` 改为 `Eros`，Fatality 头部 logo 同步；
+  `Style` 枚举值 `ErosClient` 保留（样式联动按该字符串索引，改值会破坏切换）。
+
 - **GodMode → Creative Mode**：直接调用游戏原生 `Game.prototype.setMode('creative')`，
   不掉血/不耗物品/5 格距离；对 POTATO 枪战页每帧把创造打回生存的行为自动重断言。
   配套 `Creative NoClip`。
@@ -47,6 +63,21 @@
 - **Vesper 按钮分离**：设置箭头 chevron 从模块开关上方移到开关左侧，点击热区同步分离
   （开关 `gmx>=swX` 切模块，箭头热区开设置），新增 `verify-vesper-geom.js` 几何回归断言。
 
+### 性能（零降级）
+
+- **撤销所有"用功能换性能"的改动**：自动关阴影、摘除背景模糊、降到 60% 分辨率、
+  空闲 12fps、轮询放宽到 1.5s、启动扫描缩到 45 帧、空闲帧改 setTimeout —— 全部回退。
+  画质、刷新率、轮询、扫描恢复出厂/用户设置，功能一点不少。
+- 保留语义不变的优化：`setFont` 字体串去重（canvas 重建/ctx 替换时失效）、
+  `S.clicked`/`__tclk` 原地清零、`MODS.forEach` 改索引循环；原有渐变/文本宽度缓存保留。
+- 新增**只读性能探针**：`__erosclientPerf()` 报硬件画像与实际画质/DPR/帧率，
+  `degradation.active` 恒为 false；`LowEndBoost` 改为默认关闭的诊断模块，
+  可选逐模块 `onRender` 耗时剖析（2 秒窗口，关闭时零开销），用数据定位真正瓶颈。
+- 字体去重经浏览器逐像素校验：3,840,000 字节差异 0，画面完全一致；
+  耗时 1.58ms vs 1.63ms 在噪声内，不计为提速。GUI 绘制本身仅 0.87ms/帧，
+  远低于 16.7ms 预算，这也是撤销降档的依据。详见
+  `erosclient-docs/1.0.0-低配电脑优化.md`。
+
 ### 修复
 
 - `hookNet`/`hookLink` 把 `__sxACE` 标记打在 `send` 上却检查宿主对象，导致重复包装；改为检查 `send.__sxACE`。
@@ -55,8 +86,9 @@
 
 ### 验证
 
-`verify FAILURES 0` · `smoke SMOKE FAILURES 0` · `audit dupNames=0 dupIds=0`。
-userscript 段 28 → 31。未做真机联网实测。
+`verify FAILURES 0` · `smoke SMOKE FAILURES 0` · `smoke-skins 0` · `vesper-geom 0` ·
+`audit dupNames=0 dupIds=0` · `verify-lowend LOWEND FAILURES 0（40/40，零降级反向断言）`。
+userscript 段 31 → 36。未做真机联网实测。
 
 ---
 

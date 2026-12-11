@@ -23,9 +23,80 @@
 
 /* ===== modules/Visual/Interface.js ===== */
 try{
+/* ===== 全中文显示名映射（不碰内部 id / 存储键）=====
+ * 只用于"给人看的"地方：ArrayList、GUI 卡片、灵动岛通知、绑定提示。
+ * 内部契约一律继续用 m.name / nm.l，故存档、过滤、搜索键不变。
+ * 中文无大小写，namingStyle 的 lower 分支对中文不再生效（这是显示层语义）。
+ */
+const CN_MODS={
+  ACEvasion:'反作弊规避',ACFortify:'反作弊加固','Aim Info':'瞄准信息',AimAssist:'瞄准辅助',
+  AimBot:'自动瞄准',AirJump:'空中跳跃',AirSpeed:'空中加速',AmmoHUD:'弹药显示',
+  'Anti-CheatDetecter':'反作弊检测',AntiAFK:'防挂机',AntiAim:'反向瞄准',AntiBot:'反机器人',
+  AntiVoid:'防虚空',Armor:'护甲显示',ArmorSwap:'护甲切换',Arraylist:'模块列表',Aura:'光环',
+  AutoArmor:'自动穿甲',AutoCheckin:'自动签到',AutoClicker:'自动点击',AutoDisconnect:'自动断线',
+  AutoDodge:'自动闪避',AutoEat:'自动进食',AutoEquip:'自动装备',AutoFire:'自动开火',
+  AutoFish:'自动钓鱼',AutoGapple:'自动金苹果',AutoJump:'自动跳跃',AutoLight:'自动照明',
+  AutoLook:'自动看向',AutoPearl:'自动珍珠',AutoQueue:'自动排队',AutoReport:'自动举报',
+  AutoRespawn:'自动重生',AutoSort:'自动整理',AutoSwitch:'自动切换',AutoSword:'自动换剑',
+  AutoTool:'自动工具',AutoTotem:'自动图腾',AutoTrade:'自动交易',AutoWalk:'自动行走',
+  BackTrack:'回溯',BHop:'连跳',BlockHighlight:'方块高亮',BombTimer:'炸弹计时',
+  Breadcrumbs:'足迹',BreakBoost:'破坏加速',BulletPredict:'弹道预测',BulletTracers:'子弹轨迹',
+  Celestial:'天体',ChestStealer:'箱子窃取',ClickGui:'点击界面',Combo:'连击',Compass:'指南针',
+  Coordinates:'坐标',Cosmetic:'装饰',CPS:'CPS 显示',CreativeInv:'创造背包',CritAura:'暴击光环',
+  Criticals:'暴击',Crosshair:'准星',CrosshairInfo:'准星信息',CrouchShot:'蹲伏射击',
+  CustomName:'自定义名称',CustomServer:'自定义服务器',DamageBoost:'伤害增强',
+  DamageIndicator:'伤害指示',DamageNumbers:'伤害数字',DeathCam:'死亡视角',DeathMarker:'死亡标记',
+  Derp:'抽风',DeviceSpoof:'设备伪装','Direction Arrow':'方向箭头',Disaber:'缴械',
+  DragonStatus:'巨龙状态',DynamicIsland:'灵动岛',EconAssist:'经济辅助',Effects:'药水效果',
+  ESP:'透视',Example:'示例',Fard:'丢弃物',FastFall:'快速下落',FastPlace:'快速放置',
+  FastReload:'快速装填',FastShot:'快速射击',FastStop:'急停',Fly:'飞行',ForwardTrack:'前置追踪',
+  FovCircle:'视场圈',FPS:'帧率显示','FPS Graph':'帧率图表',FreeCam:'自由视角',Friends:'好友',
+  FxQuality:'画质',GodMode:'上帝模式',GunInfo:'枪械信息',GunTweaks:'枪械调整',
+  HeadCircle:'头部圈',HeadHide:'隐藏头部',Health:'血量显示',HealthText:'血量文字',
+  'Held Item':'手持物品',HitBox:'命中盒',HitLog:'命中记录',HitMarker:'命中标记',
+  HitRate:'命中率',Hitscan:'瞬时命中',HitSelect:'命中选择',HitSound:'命中音效',
+  HudEditor:'界面编辑器',InfAmmo:'无限弹药',InfiniteAura:'无限光环',InfoHud:'信息面板',
+  Interface:'界面',InventoryMove:'背包移动',ItemESP:'物品透视',ItemInfo:'物品信息',
+  KeyStats:'按键统计',Keystrokes:'按键显示',KillFeed:'击杀提示',KillSound:'击杀音效',
+  KillSuit:'击杀套装',LevelInfo:'等级信息',LoginSpoof:'登录伪装',LongJump:'长跳',
+  LowAmmoAlert:'低弹药提醒',LowEndBoost:'性能探针',Memory:'内存显示','MidClick Action':'中键动作',
+  MobAlert:'生物提醒',MobAura:'生物光环',ModBridge:'模块桥',Moonwalk:'月球漫步',
+  MultiAura:'多重光环',Music:'音乐',MusicPlayer:'音乐播放器',NadePreview:'投掷物预览',
+  NadeTimer:'手雷计时',Nametags:'名牌','Net Graph':'网络图表','No Rotate':'禁止旋转',
+  NoAttackCooldown:'无视攻击冷却',NoFall:'防摔',NoHunger:'无饥饿',NoJumpDelay:'无跳跃延迟',
+  NoPacket:'无封包',NoRecoil:'无后坐力',NoSlowdown:'无减速',NoSpread:'无散射',
+  NoSwimDown:'不下沉',Notifications:'通知',Nuker:'挖掘机',Nursultan:'努尔苏丹',
+  Offscreen:'离屏渲染',OneShot:'一击必杀',OpsgDiag:'签名诊断',Optimize:'优化',
+  OreScanner:'矿石扫描',Penetration:'穿透',PerfGuard:'性能守卫',Phase:'穿墙',Ping:'延迟显示',
+  'Player Count':'玩家数量','Player List':'玩家列表',PortalTracker:'传送门追踪',
+  PredictImpact:'落点预测',Radar:'雷达',RaidAlert:'突袭提醒',RangeRing:'距离环',
+  RapidFire:'快速连发',Reach:'攻击距离',RecoilControl:'后坐力控制',ReverseStep:'反向台阶',
+  SafeWalk:'安全行走',Scaffold:'搭桥',ScopeAlert:'瞄准镜提醒',Score:'计分板',
+  'Server Info':'服务器信息',ServerScope:'服务器范围',ServerSneak:'服务器潜行',
+  SessionInfo:'会话信息',ShotTrace:'弹道轨迹',SilentAim:'静默瞄准',Skeleton:'骨骼透视',
+  Slide:'滑铲',Smooth:'平滑',SpawnerESP:'刷怪笼透视',Spectate:'旁观',Speed:'速度',
+  'Speed Meter':'速度计',SpreadGate:'散布闸门',Sprint:'疾跑',SprintJump:'疾跑跳',
+  StaffAlert:'管理提醒',StepUp:'自动上台阶',StopOnShoot:'射击急停',Strafe:'侧移',
+  Surround:'环绕',TargetHUD:'目标信息',TargetStrafe:'目标绕圈',TargetSwitch:'目标切换',
+  TeamPanel:'队伍面板',Teams:'队伍',ThirdPersonView:'第三人称',Timer:'计时器',
+  ToggleSounds:'切换音效',Tracers:'追踪线',TriggerBot:'自动扳机',UIDSpoof:'UID 伪装',
+  UnLock:'解锁',Velocity:'速度控制',ViewCone:'视野锥',ViewLock:'视角锁定',
+  Wallbang:'穿墙射击',WallRun:'爬墙',Watermark:'水印',WaterWalk:'水上行走',
+  'Windows Background':'窗口背景','World Time':'世界时间'
+};
+const CN_CATS={Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒'};
+function cnNorm(s){ return String(s==null?'':s).toLowerCase().replace(/[\s_\-.]/g,''); }
+const CN_MODS_N=Object.create(null);
+for (const _k in CN_MODS) if (Object.prototype.hasOwnProperty.call(CN_MODS,_k)) CN_MODS_N[cnNorm(_k)]=CN_MODS[_k];
+window.__erosclientCatCN=(en)=>CN_CATS[en]||en;
+window.__erosclientModCN=(name)=>CN_MODS_N[cnNorm(name)]||'';
+
 function modName(m){
   if(!m) return '';
-  if(!m.nm) return String(m.name||'');        // 少数运行期对象没有 nm 描述，这里兜底，避免整帧名字渲染崩掉
+  const key=m.name||(m.nm&&m.nm.n);
+  const cn=CN_MODS_N[cnNorm(key)];
+  if(cn) return cn;                          // 命中中文表：所有显示面统一中文
+  if(!m.nm) return String(m.name||'');       // 少数运行期对象没有 nm 描述，这里兜底，避免整帧名字渲染崩掉
   const st=namingStyle();
   const k=['l','ls','n','ns'][st]||'ns';
   let v=m.nm[k]||m.nm.ns||m.name;
@@ -1124,7 +1195,7 @@ function drawClickGui(dt){
     fillRR(catRect.x,catRect.y,CAT_W,catRect.h-catRect.y+1.5,15,[24,24,24],a,CORNER_TOP);
 
     const lower=(namingStyle()===0||namingStyle()===1);
-    const catName=lower?CATS[i].toLowerCase():CATS[i];
+    const catName=(typeof window.__erosclientCatCN==='function'?window.__erosclientCatCN(CATS[i]):null)||(lower?CATS[i].toLowerCase():CATS[i]);
     const cRectCentreY=catRect.y+((catRect.h-catRect.y)-TH)/2;
     const cRectCentreX=catRect.x+((CAT_W)-tw(catName,20.7,true))/2;
 
@@ -1558,13 +1629,13 @@ function drawFatalityClickGui(a, dt) {
   fillRR(X, Y, FTL.W, 1, 0, FTC.headerTop, 1, 0);
 
   setFont(17, true);
-  text(FTL.PAD + 2, Y + (FTL.HEADER - 17) / 2, 'erosclient', FTC.logo, 1, false, true, 17);
+  text(FTL.PAD + 2, Y + (FTL.HEADER - 17) / 2, 'Eros', FTC.logo, 1, false, true, 17);
 
   setFont(9.5, false);
   const tag = 'FATALITY STYLE';
   const tagW = tw(tag, 9.5, false);
-  fillRR(FTL.PAD + 2 + tw('erosclient', 17, true) + 8, Y + (FTL.HEADER - 13) / 2, tagW + 10, 13, 2, FTC.accentDim, 0.9, 0);
-  text(FTL.PAD + 2 + tw('erosclient', 17, true) + 13, Y + (FTL.HEADER - 13) / 2 + 2.5, tag, [255, 220, 216], 0.95, false, false, 9.5);
+  fillRR(FTL.PAD + 2 + tw('Eros', 17, true) + 8, Y + (FTL.HEADER - 13) / 2, tagW + 10, 13, 2, FTC.accentDim, 0.9, 0);
+  text(FTL.PAD + 2 + tw('Eros', 17, true) + 13, Y + (FTL.HEADER - 13) / 2 + 2.5, tag, [255, 220, 216], 0.95, false, false, 9.5);
 
   const cfg = window.ErosClientConfig;
   const cfgName = cfg && typeof cfg.active === 'function' ? cfg.active() : 'Default';
@@ -2842,7 +2913,7 @@ function drawWatermark(dt){
   if(style==='Vesper'){
     const gS=wm.settings.find(s=>s.n==='Glow'), gOn=gS?gS.v===1:true;
     const c1=[152,72,242], c2=[228,92,204];
-    const word='vesper', sub='erosclient';
+    const word='vesper', sub='Eros';
     const size=44*wmScale;
     ctx.globalAlpha=wmAlpha;
     setFont(size,true);
@@ -2883,7 +2954,7 @@ function drawWatermark(dt){
 
   const glowS=wm.settings.find(s=>s.n==='Glow');
   const glow=glowS?glowS.v===1:true;
-  const text='erosclient', size=45*wmScale;
+  const text='Eros', size=45*wmScale;
   ctx.globalAlpha=wmAlpha;
   const chars=[]; let x=px;
   setFont(size,true);

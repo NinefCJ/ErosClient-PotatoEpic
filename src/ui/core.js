@@ -447,10 +447,16 @@ function sxFontName(){
   }catch(_){}
   return 'Product Sans';
 }
+/* 字体字符串去重：一次 GUI 重绘会调用 setFont 几百次，绝大多数相邻调用参数相同。
+   ctx.font 是状态赋值，重复写同样的值仍要走浏览器字体解析；这里只在字符串真的
+   变化时写一次。canvas 改 width/height 会重置整个 2D 状态，resize() 里会清掉缓存，
+   所以不会把旧字体带到新位图上。绘制结果逐像素不变。 */
+let _lastFont='';
 function setFont(px,bold,icons){
-  ctx.font = icons? `400 ${px}px "Tenacity Icons", monospace`
-                  : `${bold?'700':'400'} ${px}px "${sxFontName()}", system-ui, sans-serif`;
-  ctx.textBaseline='top';
+  const f = icons? `400 ${px}px "Tenacity Icons", monospace`
+                 : `${bold?'700':'400'} ${px}px "${sxFontName()}", system-ui, sans-serif`;
+  if(f!==_lastFont){ _lastFont=f; ctx.font=f; }
+  if(ctx.textBaseline!=='top') ctx.textBaseline='top';
 }
 function tw(str,px,bold,icons){
   const k=(icons?'i':(bold?'b':'r'))+px+'|'+(icons?'':sxFontName())+'|'+str;
@@ -643,6 +649,7 @@ function hudWatchdog(){
       if(!next||next===canvas) return;
       canvas=next;
       ctx=next.getContext('2d')||stubCtx();
+      _lastFont='';   // 换了 ctx，2D 状态默认全丢，字体缓存必须跟着失效
       W=0; H=0; DPR=1;
       resize();
     }catch(_){}
@@ -890,7 +897,7 @@ function erosclientSetActiveCat(i) {
 window.__erosclientSetCat = erosclientSetActiveCat;
 window.__erosclientActiveCat = () => EROSCLIENT_ACTIVE_CAT;
 window.__erosclientCatCount = () => CATS.length;
-window.__erosclientCatNames = () => CATS.slice();
+window.__erosclientCatNames = () => (typeof window.__erosclientCatCN === 'function' ? CATS.map(c => window.__erosclientCatCN(c)) : CATS.slice());
 window.__erosclientIsMobile = () => EROSCLIENT_MOBILE;
 window.__erosclientRelayout = () => { if (EROSCLIENT_MOBILE) { mobileLayoutCats(); } };
 
@@ -981,11 +988,55 @@ function settingsHeight(mod){
 
 // 统一清缓存：径向渐变 / 线性渐变 / 纵向渐变 / 文本宽度。
 // 换档位或改 DPR 后调用，避免旧参数建的渐变继续生效。
+/* ===== 可选模块耗时剖析 =====
+ * 默认关闭；开启后每个 RENDER_MODS.onRender 记一次耗时，按 2 秒窗口滚动。
+ * 目的：把「优化」从猜（关阴影/降分辨率）变成看数据——先知道哪个模块真的慢。
+ */
+(() => {
+  const P = window.__erosclientProfile || (window.__erosclientProfile = { on: false });
+  let acc = Object.create(null);
+  let frames = 0;
+  let windowStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  let last = Object.create(null);
+  let lastFrames = 0;
+  P.begin = function () {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    if (now - windowStart >= 2000) {
+      last = acc; lastFrames = frames;
+      acc = Object.create(null); frames = 0; windowStart = now;
+    }
+  };
+  P.sample = function (name, ms) {
+    if (!name) return;
+    acc[name] = (acc[name] || 0) + ms;
+  };
+  P.end = function () { frames += 1; };
+  P.report = function () {
+    // 不足 2 秒时用当前窗口，避免刚打开探针时报告为空
+    const src = lastFrames > 0 ? last : acc;
+    const n = Math.max(1, lastFrames > 0 ? lastFrames : frames);
+    const rows = [];
+    for (const k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      rows.push({ name: k, msPerFrame: Math.round((src[k] / n) * 1000) / 1000 });
+    }
+    rows.sort((a, b) => b.msPerFrame - a.msPerFrame);
+    return {
+      sampleMs: Math.round(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - windowStart)),
+      frames: n,
+      top: rows.slice(0, 12),
+      totalMsPerFrame: Math.round(rows.reduce((s, r) => s + r.msPerFrame, 0) * 1000) / 1000
+    };
+  };
+})();
+
 function fxFlushCaches(){
   _radialCache.clear();
   _lgGradCache.clear();
   _gfCache.clear();
   measureCache.clear();
+  // canvas 位图重建会重置 2D 状态（font/textBaseline 回到默认），缓存的字体串必须失效
+  _lastFont='';
 }
 
 /* ===================== 模块搜索（1.9.14） =====================
@@ -1442,6 +1493,318 @@ window.__erosSyncSearch = function (show) {
       build();
     },
     paint
+  };
+})();
+
+/* ===== js/fullscreen-host.js =====
+ * 全屏下 UI 消失的根因与修复
+ * ------------------------------------------------------------------
+ * 根因：浏览器进入全屏(Element.requestFullscreen / webkitRequestFullscreen)后，
+ * 只有全屏元素及其子树会被合成显示，document.body 上的其它兄弟节点一律不渲染。
+ * 我们的 #erosclient-root（含 #hud 画布）挂在 body 上，于是游戏一全屏，
+ * GUI/HUD 全部消失——Via 等移动浏览器注入脚本时尤其明显。
+ *
+ * 修复：探测到 fullscreenElement 后，把本客户端所有宿主节点 reparent 进去；
+ * 退出全屏再移回 body。全程不改 CSS（仍是 100vw/100vh + 高 z-index），
+ * 只换挂载点。带 webkit 前缀 + 事件 + 定时兜底三条保险。
+ * ================================================================== */
+(() => {
+  'use strict';
+
+  if (window.__erosclientFullscreenHost) {
+    return;
+  }
+
+  const IDS = [
+    'erosclient-root',
+    'erosclient-mobile-shell',
+    'erosclient-fab',
+    'erosclient-gun-hud',
+    'erosclient-plus-hud'
+  ];
+
+  function fullscreenEl() {
+    try {
+      return document.fullscreenElement || document.webkitFullscreenElement ||
+        document.mozFullScreenElement || document.msFullscreenElement || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /* 记住每个宿主的"正常父节点"（body/html），退全屏时归位 */
+  const home = Object.create(null);
+  let placed = null;
+
+  function reparent(el, target) {
+    if (!el || el.parentNode === target) {
+      return;
+    }
+
+    if (!home[el.id] && (el.parentNode === document.body || el.parentNode === document.documentElement)) {
+      home[el.id] = el.parentNode;
+    }
+
+    try {
+      target.appendChild(el);
+    } catch (_) { }
+  }
+
+  function sync() {
+    const fs = fullscreenEl();
+
+    if (fs && fs !== document.documentElement && fs !== document.body) {
+      if (placed !== fs) {
+        for (let i = 0; i < IDS.length; i += 1) {
+          reparent(document.getElementById(IDS[i]), fs);
+        }
+
+        placed = fs;
+
+        /* 全屏元素尺寸可能与视口不同，强制重算画布与手机布局 */
+        try {
+          window.dispatchEvent(new Event('resize'));
+        } catch (_) { }
+
+        try {
+          const rl = window.__erosclientRelayout;
+          if (typeof rl === 'function') {
+            rl();
+          }
+        } catch (_) { }
+
+        try {
+          const sh = window.__erosclientMobileShell;
+          if (sh && typeof sh.paint === 'function') {
+            sh.paint();
+          }
+        } catch (_) { }
+      }
+
+      return;
+    }
+
+    if (placed) {
+      for (let i = 0; i < IDS.length; i += 1) {
+        const el = document.getElementById(IDS[i]);
+        const back = el && home[el.id];
+
+        if (el && back && el.parentNode !== back) {
+          try {
+            back.appendChild(el);
+          } catch (_) { }
+        }
+      }
+
+      placed = null;
+
+      try {
+        window.dispatchEvent(new Event('resize'));
+      } catch (_) { }
+    }
+  }
+
+  ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach((evt) => {
+    document.addEventListener(evt, () => setTimeout(sync, 0), true);
+  });
+
+  /* 游戏可能重写 requestFullscreen；包装原型方法，调用后下一拍重挂载 */
+  (function hookFs() {
+    const proto = Element.prototype;
+    const methods = ['requestFullscreen', 'webkitRequestFullscreen', 'mozRequestFullScreen', 'msRequestFullscreen'];
+
+    for (let i = 0; i < methods.length; i += 1) {
+      const name = methods[i];
+      const raw = proto[name];
+
+      if (typeof raw !== 'function' || raw.__erosclientFsHooked) {
+        continue;
+      }
+
+      const patched = function () {
+        const out = raw.apply(this, arguments);
+        setTimeout(sync, 0);
+        setTimeout(sync, 60);
+        return out;
+      };
+
+      patched.__erosclientFsHooked = true;
+
+      try {
+        patched.toString = raw.toString.bind(raw);
+      } catch (_) { }
+
+      try {
+        proto[name] = patched;
+      } catch (_) { }
+    }
+  })();
+
+  /* 有些 WebView 不派发事件（或事件早于脚本注入），定时兜底 */
+  setInterval(sync, 400);
+
+  window.__erosclientFullscreenHost = {
+    sync,
+    get element() { return fullscreenEl(); },
+    get placed() { return placed; }
+  };
+})();
+
+/* ===== js/mobile-fab.js =====
+ * 手机版悬浮球：右下角一个 'E'，点击开关 ClickGui，可拖动。
+ * 仅移动端出现；桌面完全不建节点。自身 pre-stamp data-pot，避免被游戏的
+ * DOM 守卫误判成游戏元素而改 id。
+ * ================================================================ */
+(() => {
+  'use strict';
+
+  if (window.__erosclientFab) {
+    return;
+  }
+
+  const FAB_ID = 'erosclient-fab';
+  const isMobile = (typeof window.__erosclientIsMobile === 'function')
+    ? window.__erosclientIsMobile()
+    : (typeof EROSCLIENT_MOBILE !== 'undefined' && EROSCLIENT_MOBILE);
+
+  if (!isMobile) {
+    window.__erosclientFab = { el: () => null };
+    return;
+  }
+
+  if (document.getElementById(FAB_ID)) {
+    window.__erosclientFab = { el: () => document.getElementById(FAB_ID) };
+    return;
+  }
+
+  const fab = document.createElement('div');
+  fab.id = FAB_ID;
+  fab.setAttribute('data-pot', '1');
+  fab.textContent = 'E';
+  fab.setAttribute('role', 'button');
+  fab.setAttribute('aria-label', '打开 ErosClient 菜单');
+  fab.style.cssText = [
+    'position:fixed',
+    'right:14px',
+    'bottom:calc(16px + env(safe-area-inset-bottom, 0px))',
+    'width:52px',
+    'height:52px',
+    'line-height:52px',
+    'text-align:center',
+    'border-radius:50%',
+    'background:linear-gradient(145deg,rgba(88,132,255,.92),rgba(48,84,196,.92))',
+    'border:1px solid rgba(190,214,255,.75)',
+    'box-shadow:0 4px 16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)',
+    'color:#fff',
+    'font:700 24px/52px "Product Sans",system-ui,sans-serif',
+    'z-index:2147482800',
+    'pointer-events:auto',
+    'touch-action:none',
+    'user-select:none',
+    '-webkit-user-select:none',
+    '-webkit-tap-highlight-color:transparent',
+    'transition:opacity .18s,transform .12s'
+  ].join(';');
+
+  (document.body || document.documentElement).appendChild(fab);
+
+  /* 拖动 + 点击消抖：位移超阈值算拖动，不算点击 */
+  let startX = 0, startY = 0, baseX = 0, baseY = 0, moved = false, dragging = false;
+
+  function pointOf(e) {
+    if (e.touches && e.touches.length) {
+      return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+
+    if (e.changedTouches && e.changedTouches.length) {
+      return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    }
+
+    return { x: e.clientX, y: e.clientY };
+  }
+
+  function onStart(e) {
+    const p = pointOf(e);
+    startX = p.x;
+    startY = p.y;
+    baseX = fab.offsetLeft;
+    baseY = fab.offsetTop;
+    moved = false;
+    dragging = true;
+    fab.style.transform = 'scale(.94)';
+  }
+
+  function onMove(e) {
+    if (!dragging) {
+      return;
+    }
+
+    const p = pointOf(e);
+    const dx = p.x - startX;
+    const dy = p.y - startY;
+
+    if (Math.abs(dx) + Math.abs(dy) > 6) {
+      moved = true;
+    }
+
+    if (!moved) {
+      return;
+    }
+
+    e.preventDefault();
+
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const size = 52;
+    let x = baseX + dx;
+    let y = baseY + dy;
+    x = Math.max(2, Math.min(vw - size - 2, x));
+    y = Math.max(2, Math.min(vh - size - 2, y));
+
+    /* 从 right/bottom 定位切到 left/top，避免拖动后再 resize 弹回右下角 */
+    fab.style.left = x + 'px';
+    fab.style.top = y + 'px';
+    fab.style.right = 'auto';
+    fab.style.bottom = 'auto';
+  }
+
+  function onEnd() {
+    if (!dragging) {
+      return;
+    }
+
+    dragging = false;
+    fab.style.transform = '';
+
+    if (!moved) {
+      try {
+        const core = window.__erosclientCore;
+        if (core && typeof core.toggle === 'function') {
+          core.toggle();
+        } else if (typeof window.__zpToggle === 'function') {
+          window.__zpToggle();
+        }
+      } catch (_) { }
+    }
+  }
+
+  fab.addEventListener('touchstart', onStart, { passive: true });
+  fab.addEventListener('touchmove', onMove, { passive: false });
+  fab.addEventListener('touchend', onEnd, { passive: true });
+  fab.addEventListener('touchcancel', onEnd, { passive: true });
+  fab.addEventListener('mousedown', (e) => { e.preventDefault(); onStart(e); });
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onEnd);
+
+  /* 面板打开时半透明，避免挡住右下角的设置行；关闭后恢复 */
+  setInterval(() => {
+    const open = document.documentElement.hasAttribute('data-erosclient-open');
+    fab.style.opacity = open ? '0.28' : '1';
+  }, 250);
+
+  window.__erosclientFab = {
+    el: () => fab,
+    show(v) { fab.style.display = v ? '' : 'none'; }
   };
 })();
 

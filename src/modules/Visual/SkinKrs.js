@@ -111,7 +111,8 @@ function drawKrsClickGui(a,dt){
   for(let i=0;i<CATS.length;i++){
     const ny=navTop+i*navItem,on=i===KRST.cat;
     if(on)kFill(x0+6,ny,navW-12,navItem-6,7,[255,255,255],0.95);
-    kT(x0+16,ny+11,CATS[i],on?pal.acc:pal.dim,1,on,9.5,navW-24);
+    const _lbl=(typeof window.__erosclientCatCN==='function'?window.__erosclientCatCN(CATS[i]):null)||CATS[i];
+    kT(x0+16,ny+11,_lbl,on?pal.acc:pal.dim,1,on,9.5,navW-24);
   }
   // 内容
   ctx.save();ctx.beginPath();ctx.rect(cx,cy,cw,chh);ctx.clip();

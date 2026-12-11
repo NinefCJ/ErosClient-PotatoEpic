@@ -366,6 +366,9 @@ let lastTs=0;
 let lastPaint=0, ftAcc=0, ftN=0;
 // 面板关闭时的 HUD 限帧，读数来自 FxQuality 模块的 Idle Fps
 const idleFps=()=>{const v=Number(window.EROSCLIENT_IDLE_FPS);return v>=10?Math.min(240,v):30;};
+// 主循环保持每帧 rAF：空闲限帧只决定「画不画」，不改变回调频率。
+// 曾试过用 setTimeout 代替空闲帧的 rAF，实测会把 60fps 的 HUD 掉到约 38fps，
+// 属于用功能换性能，已撤销。
 function frame(ts){
   requestAnimationFrame(frame);
   NOW_MS=ts;
@@ -387,7 +390,7 @@ function frame(ts){
   if(S.__visKey!==visKey){ S.__visKey=visKey; uiSyncVisibility(); }
   // 空闲限帧：面板关着且动画已收敛时，画布刷新压到 Idle Fps，游戏帧不受影响
   const idleGap = 1000/idleFps();
-  if (!active && S.ease.p<=0 && ts-lastPaint < idleGap-1.5) { S.clicked=[false,false,false]; S.wheel=0; return; }
+  if (!active && S.ease.p<=0 && ts-lastPaint < idleGap-1.5) { S.clicked[0]=S.clicked[1]=S.clicked[2]=false; S.wheel=0; return; }
   lastPaint = ts;
 
   // 自适应降档：持续掉帧且面板开着，把画布 DPR 压到 0.75 再观察
@@ -439,10 +442,23 @@ function frame(ts){
 
   if (visible) {
     ctx.clearRect(0,0,W,H);
+    /* 逐模块耗时剖析：默认关闭时只多读一个布尔值，零分配、不触碰绘制路径。
+       打开后才用 performance.now() 包住每个 onRender，用来定位真正慢的模块。 */
+    const prof = window.__erosclientProfile;
+    const doProf = !!(prof && prof.on);
+    if (doProf && prof.begin) prof.begin();
     // 单个模块抛错不能连累后面的模块，更不能让这一帧画到一半就断
     for (let mi=0; mi<RENDER_MODS.length; mi++) {
       const m = RENDER_MODS[mi];
-      try { m.onRender(dt); }
+      try {
+        if (doProf) {
+          const t0=performance.now();
+          m.onRender(dt);
+          prof.sample(m.name, performance.now()-t0);
+        } else {
+          m.onRender(dt);
+        }
+      }
       catch (err) {
         const msg = (m && m.name ? m.name : '?') + ': ' + String((err && err.message) || err);
         S.__renderErr = msg;
@@ -450,6 +466,7 @@ function frame(ts){
         if (S.__renderErrs.length < 12) S.__renderErrs.push(msg);
       }
     }
+    if (doProf && prof.end) prof.end();
     S.__drawnAt = ts;
   }
 
@@ -458,16 +475,16 @@ function frame(ts){
 
   if(__tclk[0]||__tclk[1]||__tclk[2]){
     // 触摸事件可能发生在本帧清零之后，队列保留到下一帧再交给各模块消费
-    S.clicked=[__tclk[0],__tclk[1],__tclk[2]];
-    __tclk=[false,false,false];
+    S.clicked[0]=__tclk[0]; S.clicked[1]=__tclk[1]; S.clicked[2]=__tclk[2];
+    __tclk[0]=__tclk[1]=__tclk[2]=false;
   } else {
-    S.clicked=[false,false,false];
+    S.clicked[0]=S.clicked[1]=S.clicked[2]=false;
   }
   S.wheel=0;
   if(!S.down[0]&&!S.down[2]) S.dragSetting=null;
   S.longClick=false;                 // 长按标记只活一帧，别污染下一帧判定
   try{ if(typeof window.__erosSyncSearch==='function') window.__erosSyncSearch(S.open); }catch(_){}
-  MODS.forEach(m=>{m.__clicked=false;});
+  for(let mi=0;mi<MODS.length;mi++) MODS[mi].__clicked=false;
 }
 
 // 现场自检：控制台执行 __erosclientDiag() 就能看到面板/画质/鼠标状态
@@ -487,6 +504,7 @@ window.__erosclientDiag = function(){
     qualityName:q?q.vals[q.v]:null,
     fxGlobal:window.EROSCLIENT_FX,
     fxAuto:window.EROSCLIENT_FX_AUTO,
+    lowEnd:(typeof window.__erosclientPerf==='function')?window.__erosclientPerf():null,
     renderErr:S.__renderErr||null,
     renderErrs:S.__renderErrs||null
   };

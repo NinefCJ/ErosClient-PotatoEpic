@@ -29,6 +29,30 @@
   }
 
   /* ======================================================================
+   * 0-B. 硬件画像（只读，不改变任何行为）
+   *
+   * 探测结果只用于诊断面板和性能报告。客户端的画质、模糊、分辨率、
+   * 空闲刷新率、轮询间隔一律保持用户设置和出厂默认，绝不因为检测到
+   * 弱硬件就自动关功能——性能问题要用实现去解决，不能用删功能去解决。
+   * ==================================================================== */
+  (() => {
+    let cores = 4, mem = 0, renderer = '', weakGpu = false;
+    try {
+      cores = W.navigator && W.navigator.hardwareConcurrency ? W.navigator.hardwareConcurrency : 4;
+      mem = W.navigator && W.navigator.deviceMemory ? W.navigator.deviceMemory : 0;
+      const cv = document.createElement('canvas');
+      const gl = cv.getContext('webgl') || cv.getContext('experimental-webgl');
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        renderer = String((ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+      }
+      weakGpu = /HD Graphics\s*(2|3|4)000|GMA|SwiftShader|llvmpipe|Software|Basic Render/i.test(renderer);
+    } catch (e) { /* 隐私模式 / 禁用 WebGL 时按普通机器走 */ }
+    const score = (cores <= 4 ? 1 : 0) + (mem && mem <= 4 ? 1 : 0) + (weakGpu ? 2 : 0);
+    W.__erosclientLowEndHardware = { weak: score >= 2, cores, mem, renderer, weakGpu, score };
+  })();
+
+  /* ======================================================================
    * 0. 全局名预占
    *
    * 关键点：检测器拍的是 getOwnPropertyNames，enumerable 无关紧要，
@@ -63,10 +87,11 @@
     '__erosclientACF', '__erosclientAccount', '__erosclientActionBridge', '__erosclientActiveCat', '__erosclientAura',
     '__erosclientAuraNet', '__erosclientAuraStatus', '__erosclientBacktrackAt',
     '__erosclientBacktrackRestore', '__erosclientBootAt', '__erosclientBridge',
-    '__erosclientCatCount', '__erosclientCatNames', '__erosclientClient',
+    '__erosclientCatCount', '__erosclientCatNames', '__erosclientCatCN', '__erosclientClient',
     '__erosclientConsoleHint', '__erosclientCore', '__erosclientDetect',
     '__erosclientDeep', '__erosclientDiag', '__erosclientEnemy', '__erosclientExtra',
-    '__erosclientExtraRuntime', '__erosclientFpsHist', '__erosclientFt',
+    '__erosclientExtraRuntime', '__erosclientFab', '__erosclientFullscreenHost',
+    '__erosclientFpsHist', '__erosclientFt',
     '__erosclientGame', '__erosclientGod', '__erosclientIsMobile',
     '__erosclientLogin', '__erosclientLoop', '__erosclientMore2',
     '__erosclientMoreInfo', '__erosclientNetGuard', '__erosclientPingHist',
@@ -75,6 +100,7 @@
     '__erosclientRelay', '__erosclientRelayProbe', '__erosclientRelayRescan',
     '__erosclientRelayout', '__erosclientSetCat', '__erosclientTeams',
     '__erosclientToggleAudio', '__erosclientUiFont', '__erosclientUiTeams',
+    '__erosclientLowEnd', '__erosclientLowEndHardware', '__erosclientLowEndReport', '__erosclientModCN', '__erosclientPerf', '__erosclientProfile',
 
     // ---- 面板 / 主题 ----
     '__zpOpen', '__zpToggle', '__erosGuardSeal',

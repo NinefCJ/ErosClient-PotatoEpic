@@ -140,7 +140,7 @@ function drawMoonClickGui(a,dt){
     mT(x0+6+bW/2-mW(ic,15,false)/2,by+9,ic,on?pal.acc:pal.textDim,1,false,15);
   }
   // 标题（独占一行，内容从 CONTENT_TOP 开始）
-  mT(cx,HEAD_Y,(CATS[MST.cat]||'Combat').toUpperCase(),pal.text,1,true,12);
+  mT(cx,HEAD_Y,(typeof window.__erosclientCatCN==='function'?window.__erosclientCatCN(CATS[MST.cat]||'Combat'):null)||(CATS[MST.cat]||'Combat').toUpperCase(),pal.text,1,true,12);
   // 滚动内容
   ctx.save();ctx.beginPath();ctx.rect(cx,cy,cw,chh);ctx.clip();
   let ry=cy-MST.sE;

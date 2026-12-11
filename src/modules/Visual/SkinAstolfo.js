@@ -230,7 +230,8 @@ function drawAstolfoClickGui(a, dt) {
 
     // 列容器：底 #181A17 + 底部 2px 彩条 + 2px 彩框（整块）
     astFill(cx, cy, AST.COL_W, AST.HEAD_H, 0, AST.BG, 1);
-    astT(cx + 4, cy + (AST.HEAD_H - 10) / 2, col.cat.toLowerCase(), AST.TEXT, 0.96, false, 10, AST.COL_W - 8);
+    const _catLabel=(typeof window.__erosclientCatCN==='function'?window.__erosclientCatCN(col.cat):null)||col.cat.toLowerCase();
+    astT(cx + 4, cy + (AST.HEAD_H - 10) / 2, _catLabel, AST.TEXT, 0.96, false, 10, AST.COL_W - 8);
     if (openAnim > 0.02) {
       ctx.save();
       ctx.globalAlpha = clamp(openAnim, 0, 1);
@@ -246,8 +247,9 @@ function drawAstolfoClickGui(a, dt) {
         } else {
           astFill(cx + 2, rowY, AST.COL_W - 2, AST.MOD_H, 0, AST.BG, 1);
         }
-        astT(cx + AST.COL_W - astW(String(mod.name).toLowerCase(), 9, false) - 4,
-          rowY + (AST.MOD_H - 9) / 2, String(mod.name).toLowerCase(), AST.TEXT, 0.98, false, 9);
+        const modLabel = (typeof modName === 'function' ? modName(mod) : String(mod.name).toLowerCase());
+        astT(cx + AST.COL_W - astW(modLabel, 9, false) - 4,
+          rowY + (AST.MOD_H - 9) / 2, modLabel, AST.TEXT, 0.98, false, 9);
 
         // 模块点击：左键 toggle，右键/长按展开设置
         if (astHit(gmx, gmy, cx, rowY, AST.COL_W, AST.MOD_H)) {
