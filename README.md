@@ -230,6 +230,7 @@ EROSCLIENT_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 | [1.0.0-Astolfo接入与Fatality完善](erosclient-docs/1.0.0-Astolfo接入与Fatality完善.md) | Astolfo 彩色列移植；Fatality 对照参考工程补齐搜索/索引/拖动/toast |
 | [1.0.0-低配电脑优化](erosclient-docs/1.0.0-低配电脑优化.md) | 零降级优化：无损改动、只读性能探针、逐模块耗时剖析与本机实测 |
 | [1.0.0-手机端支持与全中文](erosclient-docs/1.0.0-手机端支持与全中文.md) | 悬浮球 'E'、全中文模块/分类、水印 Eros、全屏下 UI 消失修复 |
+| [1.0.0-移动端增强与桌面隔离](erosclient-docs/1.0.0-移动端增强与桌面隔离.md) | 悬浮球位置记忆/长按快选、移动端 UI 桌面端零副作用、页签条零空转 |
 
 ---
 

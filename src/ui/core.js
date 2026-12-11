@@ -1290,6 +1290,18 @@ window.__erosSyncSearch = function (show) {
     return;
   }
 
+  /* 桌面端零副作用：不建节点、不注册 resize/orientationchange、不起 paint 轮询。
+     顶部页签条只是触屏机的分类切换入口，桌面上原有 GUI 已自带分类导航。 */
+  const _barMobile = (typeof window.__erosclientIsMobile === 'function')
+    ? window.__erosclientIsMobile()
+    : (typeof EROSCLIENT_MOBILE !== 'undefined' && EROSCLIENT_MOBILE);
+  if (!_barMobile) {
+    window.__erosclientMobileShell = {
+      el: () => null, rebuild() {}, paint() {}, mobile: false
+    };
+    return;
+  }
+
   const BAR_ID = 'erosclient-mobile-shell';
   const BAR_H = 46;
 
@@ -1463,8 +1475,19 @@ window.__erosSyncSearch = function (show) {
     }
   }, 50);
 
-  /* 面板开关、分类切换、视口旋转都要跟着重画 */
-  setInterval(paint, 400);
+  /* 面板开关改属性观察（即时且零空转），功能不减反增：
+     以前 400ms 轮询才响应，现在属性一变立刻重画。分类切换走 tab click，
+     视口旋转/尺寸变化走下面两个监听，均不依赖轮询。 */
+  try {
+    const obs = new MutationObserver(() => { paint(); });
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-erosclient-open']
+    });
+  } catch (_) {
+    /* 极老 WebView 无 MutationObserver 时退回原轮询，保证功能不缺失 */
+    setInterval(paint, 400);
+  }
   window.addEventListener('resize', () => { lastActive = -1; paint(); });
   window.addEventListener('orientationchange', () => {
     setTimeout(() => {
@@ -1512,6 +1535,18 @@ window.__erosSyncSearch = function (show) {
   'use strict';
 
   if (window.__erosclientFullscreenHost) {
+    return;
+  }
+
+  /* 移动端专属：桌面端不 hook 全局 requestFullscreen、不注册全屏事件、不起 400ms 轮询。
+     桌面浏览器全屏时画布仍在 body 正常合成，无需 reparent；避免给桌面引入全局原型改写。 */
+  const _fsMobile = (typeof window.__erosclientIsMobile === 'function')
+    ? window.__erosclientIsMobile()
+    : (typeof EROSCLIENT_MOBILE !== 'undefined' && EROSCLIENT_MOBILE);
+  if (!_fsMobile) {
+    window.__erosclientFullscreenHost = {
+      sync() {}, get element() { return null; }, get placed() { return null; }, mobile: false
+    };
     return;
   }
 
@@ -1668,12 +1703,15 @@ window.__erosSyncSearch = function (show) {
     : (typeof EROSCLIENT_MOBILE !== 'undefined' && EROSCLIENT_MOBILE);
 
   if (!isMobile) {
-    window.__erosclientFab = { el: () => null };
+    window.__erosclientFab = { el: () => null, show() {}, mobile: false };
     return;
   }
 
   if (document.getElementById(FAB_ID)) {
-    window.__erosclientFab = { el: () => document.getElementById(FAB_ID) };
+    window.__erosclientFab = { el: () => document.getElementById(FAB_ID), show(v) {
+      const n = document.getElementById(FAB_ID);
+      if (n) n.style.display = v ? '' : 'none';
+    }, mobile: true };
     return;
   }
 
@@ -1708,8 +1746,115 @@ window.__erosSyncSearch = function (show) {
 
   (document.body || document.documentElement).appendChild(fab);
 
-  /* 拖动 + 点击消抖：位移超阈值算拖动，不算点击 */
+  /* 拖动 + 点击消抖：位移超阈值算拖动，不算点击；长按触发快捷菜单 */
   let startX = 0, startY = 0, baseX = 0, baseY = 0, moved = false, dragging = false;
+  let longTimer = null, longFired = false;
+  const LONG_MS = 480;
+  const POS_KEY = 'erosclient.fab.pos';
+
+  /* 长按快捷菜单：分类快速切换 + 面板开关，移动端专属 DOM，桌面端不创建 */
+  let quick = null;
+  function buildQuick() {
+    if (quick || !isMobile) return quick;
+    quick = document.createElement('div');
+    quick.id = 'erosclient-fab-quick';
+    quick.setAttribute('data-pot', '1');
+    quick.style.cssText = [
+      'position:fixed', 'display:none', 'z-index:2147482799',
+      'padding:6px', 'border-radius:12px', 'gap:4px',
+      'background:rgba(12,16,26,.94)', 'border:1px solid rgba(120,170,255,.35)',
+      'box-shadow:0 6px 24px rgba(0,0,0,.5)',
+      'flex-wrap:wrap', 'max-width:220px', 'touch-action:manipulation',
+      'user-select:none', '-webkit-user-select:none'
+    ].join(';');
+    (document.body || document.documentElement).appendChild(quick);
+    return quick;
+  }
+  function quickButtons() {
+    const q = buildQuick();
+    if (!q) return;
+    q.textContent = '';
+    const names = (typeof window.__erosclientCatNames === 'function')
+      ? window.__erosclientCatNames() : [];
+    const mk = (label, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('data-pot', '1');
+      b.style.cssText = [
+        'flex:0 0 auto', 'min-width:44px', 'height:34px', 'padding:0 8px',
+        'border-radius:8px', 'border:1px solid rgba(120,170,255,.25)',
+        'background:rgba(30,38,56,.95)', 'color:#dce6ff',
+        'font:600 12px/34px system-ui,sans-serif', 'touch-action:manipulation'
+      ].join(';');
+      b.addEventListener('click', (ev) => {
+        ev.preventDefault(); ev.stopPropagation();
+        try { fn(); } catch (_) {}
+        hideQuick();
+      }, { passive: false });
+      q.appendChild(b);
+    };
+    mk('面板', () => {
+      const core = window.__erosclientCore;
+      if (core && typeof core.toggle === 'function') core.toggle();
+    });
+    for (let i = 0; i < names.length; i += 1) {
+      const idx = i;
+      mk(String(names[i]), () => {
+        /* setOpen 走 uiSetOpen 唯一入口，会同步 data-erosclient-open，
+           避免直接裸写 S.open 导致页签条/画布可见性不一致 */
+        const core = window.__erosclientCore;
+        if (core && typeof core.setOpen === 'function') core.setOpen(true);
+        const set = window.__erosclientSetCat;
+        if (typeof set === 'function') set(idx);
+      });
+    }
+  }
+  function showQuick() {
+    const q = buildQuick();
+    if (!q) return;
+    quickButtons();
+    const r = fab.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const qw = q.offsetWidth || 200, qh = q.offsetHeight || 60;
+    let x = Math.min(r.left, Math.max(4, vw - qw - 4));
+    let y = r.top - qh - 8;
+    if (y < 4) y = Math.min(vh - qh - 4, r.bottom + 8);
+    q.style.left = Math.max(4, x) + 'px';
+    q.style.top = Math.max(4, y) + 'px';
+    q.style.display = 'flex';
+  }
+  function hideQuick() {
+    if (quick) quick.style.display = 'none';
+  }
+  function savePos(x, y) {
+    try { localStorage.setItem(POS_KEY, JSON.stringify({ x, y })); } catch (_) {}
+  }
+  function restorePos() {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem(POS_KEY) || 'null'); } catch (_) {}
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const size = 52;
+    const x = Math.max(2, Math.min(Math.max(2, vw - size - 2), p.x));
+    const y = Math.max(2, Math.min(Math.max(2, vh - size - 2), p.y));
+    fab.style.left = x + 'px';
+    fab.style.top = y + 'px';
+    fab.style.right = 'auto';
+    fab.style.bottom = 'auto';
+  }
+  restorePos();
+  window.addEventListener('resize', () => {
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const size = 52;
+    const x = parseFloat(fab.style.left), y = parseFloat(fab.style.top);
+    if (Number.isFinite(x)) fab.style.left = Math.max(2, Math.min(Math.max(2, vw - size - 2), x)) + 'px';
+    if (Number.isFinite(y)) fab.style.top = Math.max(2, Math.min(Math.max(2, vh - size - 2), y)) + 'px';
+    hideQuick();
+  });
 
   function pointOf(e) {
     if (e.touches && e.touches.length) {
@@ -1731,7 +1876,16 @@ window.__erosSyncSearch = function (show) {
     baseY = fab.offsetTop;
     moved = false;
     dragging = true;
+    longFired = false;
+    hideQuick();
     fab.style.transform = 'scale(.94)';
+    clearTimeout(longTimer);
+    longTimer = setTimeout(() => {
+      if (dragging && !moved) {
+        longFired = true;
+        showQuick();
+      }
+    }, LONG_MS);
   }
 
   function onMove(e) {
@@ -1745,6 +1899,7 @@ window.__erosSyncSearch = function (show) {
 
     if (Math.abs(dx) + Math.abs(dy) > 6) {
       moved = true;
+      clearTimeout(longTimer);
     }
 
     if (!moved) {
@@ -1774,18 +1929,37 @@ window.__erosSyncSearch = function (show) {
     }
 
     dragging = false;
+    clearTimeout(longTimer);
     fab.style.transform = '';
 
-    if (!moved) {
-      try {
-        const core = window.__erosclientCore;
-        if (core && typeof core.toggle === 'function') {
-          core.toggle();
-        } else if (typeof window.__zpToggle === 'function') {
-          window.__zpToggle();
-        }
-      } catch (_) { }
+    if (moved) {
+      /* 拖动结束落盘，下次进入恢复到用户放的位置；scaled by resize 时再夹取 */
+      const x = parseFloat(fab.style.left);
+      const y = parseFloat(fab.style.top);
+      if (Number.isFinite(x) && Number.isFinite(y)) savePos(x, y);
+      return;
     }
+
+    /* 长按已弹出菜单时不重复触发面板开关 */
+    if (longFired) {
+      longFired = false;
+      return;
+    }
+
+    /* 菜单已展开时，单击球体先收起菜单，避免误触 */
+    if (quick && quick.style.display === 'flex') {
+      hideQuick();
+      return;
+    }
+
+    try {
+      const core = window.__erosclientCore;
+      if (core && typeof core.toggle === 'function') {
+        core.toggle();
+      } else if (typeof window.__zpToggle === 'function') {
+        window.__zpToggle();
+      }
+    } catch (_) { }
   }
 
   fab.addEventListener('touchstart', onStart, { passive: true });

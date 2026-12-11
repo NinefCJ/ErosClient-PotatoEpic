@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const core = fs.readFileSync(path.join(ROOT, 'erosclient-unified', 'src', 'ui', 'core.js'), 'utf8');
-const a = core.indexOf('/* ===== js/fullscreen-host.js =====');
+const a = core.indexOf('/* ===== js/mobile-shell.js =====');
 const b = core.indexOf(';try{window.__SX_SEGS.push');
 const block = core.slice(a, b);
 
@@ -42,6 +42,7 @@ window.__erosclientIsMobile = () => true;
 let toggleCount = 0;
 window.__erosclientCore = { toggle(){ toggleCount++; window.__toggled = toggleCount; } };
 window.__erosclientRelayout = () => {};
+window.__erosclientCatNames = () => ['战斗','移动','玩家','视觉','杂项','沙盒'];
 window.__erosclientMobileShell = { paint(){} };
 window.__erosclientCatCN = (e)=>({Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒'}[e]||e);
 /* 模拟 gun/plus hud 宿主 */

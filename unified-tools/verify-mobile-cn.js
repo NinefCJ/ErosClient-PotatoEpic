@@ -87,6 +87,33 @@ ok('fallback interval', /setInterval\(sync, 400\)/.test(core));
 ok('restores to home on exit', /back\.appendChild\(el\)/.test(core));
 ok('fullscreen singleton guard', core.indexOf('if (window.__erosclientFullscreenHost)') >= 0);
 
+/* ---------- 4b. 桌面端零副作用隔离 ---------- */
+const shellBlock = core.slice(core.indexOf('/* ===== js/mobile-shell.js ====='), core.indexOf('/* ===== js/fullscreen-host.js ====='));
+const fsBlock = core.slice(core.indexOf('/* ===== js/fullscreen-host.js ====='), core.indexOf('/* ===== js/mobile-fab.js ====='));
+const fabBlock = core.slice(core.indexOf('/* ===== js/mobile-fab.js ====='));
+ok('shell gated off on desktop', /if \(!_barMobile\)/.test(shellBlock) && /__erosclientIsMobile/.test(shellBlock));
+ok('shell no DOM/timer on desktop', /window\.__erosclientMobileShell = \{\s*el: \(\) => null/.test(shellBlock) && shellBlock.indexOf('setInterval') >= shellBlock.indexOf('if (!_barMobile)'));
+ok('fullscreen gated off on desktop', /if \(!_fsMobile\)/.test(fsBlock));
+ok('fullscreen no global hook on desktop', fsBlock.indexOf('if (!_fsMobile)') < fsBlock.indexOf('function hookFs'));
+ok('fab desktop stub has mobile=false', /if \(!isMobile\) \{[\s\S]{0,120}mobile: false/.test(fabBlock));
+ok('shell desktop stub has mobile=false', /if \(!_barMobile\) \{[\s\S]{0,160}mobile: false/.test(shellBlock));
+ok('fullscreen desktop stub has mobile=false', /if \(!_fsMobile\) \{[\s\S]{0,200}mobile: false/.test(fsBlock));
+
+/* ---------- 4c. 悬浮球增强：位置记忆 + 长按快选 ---------- */
+ok('fab position persisted', /const POS_KEY = 'erosclient\.fab\.pos'/.test(core) && /localStorage\.setItem\(POS_KEY/.test(core));
+ok('fab position restored', /function restorePos\(\)/.test(core) && /restorePos\(\);/.test(core));
+ok('fab position clamped after resize', /window\.addEventListener\('resize'[\s\S]{0,400}fab\.style\.left/.test(fabBlock));
+ok('fab long-press menu', /const LONG_MS = 480/.test(core) && /function showQuick\(\)/.test(core) && /buildQuick\(\)/.test(core));
+ok('fab long-press fires menu not toggle', /if \(longFired\)[\s\S]{0,120}return;/.test(core));
+ok('fab quick uses setOpen unique entry', /core\.setOpen\(true\)/.test(core));
+ok('fab menu mobile-only DOM', /if \(quick \|\| !isMobile\) return quick;/.test(core));
+ok('fab drag saves position', /if \(moved\) \{[\s\S]{0,220}savePos\(x, y\)/.test(core));
+
+/* ---------- 4d. shell 轮询改属性观察（功能不减反增） ---------- */
+ok('shell uses MutationObserver', /new MutationObserver\(\(\) => \{ paint\(\); \}\)/.test(shellBlock));
+ok('shell observes open attr', /attributeFilter: \['data-erosclient-open'\]/.test(shellBlock));
+ok('shell keeps polling fallback', /catch \(_\) \{[\s\S]{0,80}setInterval\(paint, 400\)/.test(shellBlock));
+
 /* ---------- 5. 白名单 ---------- */
 ['_preamble.js', 'extension/erosclient-guard.js'].forEach((f) => {
   const s = read(f);

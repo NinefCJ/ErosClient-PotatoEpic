@@ -28,12 +28,19 @@
 - **全屏 UI 修复**：游戏进入全屏后只合成 fullscreenElement 子树，挂在 body 的画布随之消失。
   现监听 fullscreenchange（含 webkit/moz/ms）+ 包装 requestFullscreen + 400ms 兜底，
   把 5 个宿主节点 reparent 进全屏元素、退出归位。Via 等移动注入场景适用。
-  诊断 `window.__erosclientFullscreenHost`。
+  诊断 `window.__erosclientFullscreenHost`。**仅移动端启用**，桌面端不改写全局原型。
+- **移动端桌面隔离**：悬浮球 / 顶部页签条 / 全屏重挂载三个模块全部移动端门控，
+  桌面浏览器上零 DOM、零全局事件、零原型 hook、零常驻轮询；诊断桩带 `mobile:false`。
+- **悬浮球增强**：拖动位置写入 `localStorage['erosclient.fab.pos']` 并在旋转后夹取回视口；
+  短按切面板、拖动不误触、长按（≥480ms）弹出含「面板 + 6 分类」的快捷菜单，
+  选分类走 `setOpen(true)` 唯一入口同步可见性。菜单同样仅移动端创建。
 
 ### 变更
 
 - **水印文字 → Eros**：主水印与 Vesper 副标题的 `erosclient` 改为 `Eros`，Fatality 头部 logo 同步；
   `Style` 枚举值 `ErosClient` 保留（样式联动按该字符串索引，改值会破坏切换）。
+- **页签条零空转**：面板可见性由 400ms 轮询改为 `MutationObserver` 监听 `data-erosclient-open`，
+  即时响应且无轮询开销；无 MutationObserver 的极老 WebView 自动退回原轮询，功能不减。
 
 - **GodMode → Creative Mode**：直接调用游戏原生 `Game.prototype.setMode('creative')`，
   不掉血/不耗物品/5 格距离；对 POTATO 枪战页每帧把创造打回生存的行为自动重断言。
