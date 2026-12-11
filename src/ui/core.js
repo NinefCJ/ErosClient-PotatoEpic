@@ -853,7 +853,7 @@ function catContentH(i) {
   let h = CAT_H;
   const _raw = (typeof BY_CAT !== 'undefined' && BY_CAT[i]) || [];
   /* 高度必须跟绘制用同一份数组，否则搜索结果一出来滚动上限就错 */
-  const mods = (typeof window.__solFilter === 'function') ? window.__solFilter(_raw) : _raw;
+  const mods = (typeof window.__erosFilter === 'function') ? window.__erosFilter(_raw) : _raw;
   for (const m of mods) h += T + m.cAnim * settingsHeight(m);
   return h;
 }
@@ -997,14 +997,14 @@ function fxFlushCaches(){
  *     关掉搜索立刻回到原样。
  * 过滤结果是缓存的：查询词变了才重建，其余帧零分配。
  */
-let __solSQ = '';
-let __solSCacheQ = null;
-let __solSCacheMap = null;
-let __solSInited = false;
-let __solSBar = null, __solSInput = null, __solSBtn = null, __solSCnt = null;
+let __erosSQ = '';
+let __erosSCacheQ = null;
+let __erosSCacheMap = null;
+let __erosSInited = false;
+let __erosSBar = null, __erosSInput = null, __erosSBtn = null, __erosSCnt = null;
 
-function __solHay(m) {
-  if (m.__solHay !== undefined) return m.__solHay;
+function __erosHay(m) {
+  if (m.__erosHay !== undefined) return m.__erosHay;
   let h = '' + (m.name || '');
   if (m.desc) h += ' ' + m.desc;
   if (m.description) h += ' ' + m.description;
@@ -1017,33 +1017,33 @@ function __solHay(m) {
     }
   }
   h = h.toLowerCase();
-  try { m.__solHay = h; } catch (_) { }
+  try { m.__erosHay = h; } catch (_) { }
   return h;
 }
-function __solHit(m) {
-  return !__solSQ || __solHay(m).indexOf(__solSQ) >= 0;
+function __erosHit(m) {
+  return !__erosSQ || __erosHay(m).indexOf(__erosSQ) >= 0;
 }
 
-window.__solSearchQuery = function () { return __solSQ; };
-window.__solSearchActive = function () { return !!__solSQ; };
-window.__solFilter = function (arr) {
+window.__erosSearchQuery = function () { return __erosSQ; };
+window.__erosSearchActive = function () { return !!__erosSQ; };
+window.__erosFilter = function (arr) {
   if (!arr || !arr.length) return arr || [];
-  if (!__solSQ) return arr;
-  if (__solSCacheQ !== __solSQ) { __solSCacheQ = __solSQ; __solSCacheMap = new Map(); }
-  let r = __solSCacheMap.get(arr);
-  if (r === undefined) { r = arr.filter(__solHit); __solSCacheMap.set(arr, r); }
+  if (!__erosSQ) return arr;
+  if (__erosSCacheQ !== __erosSQ) { __erosSCacheQ = __erosSQ; __erosSCacheMap = new Map(); }
+  let r = __erosSCacheMap.get(arr);
+  if (r === undefined) { r = arr.filter(__erosHit); __erosSCacheMap.set(arr, r); }
   return r;
 };
-window.__solSearchCount = function () {
-  if (!__solSQ) return 0;
+window.__erosSearchCount = function () {
+  if (!__erosSQ) return 0;
   try {
     const all = (typeof MODS !== 'undefined') ? MODS : [];
-    return window.__solFilter(all).length;
+    return window.__erosFilter(all).length;
   } catch (_) { return 0; }
 };
 /* 手机端滚动上限：可视高度从卡片顶一直算到屏幕底部，和绘制侧的裁剪保持一致，
  * 否则「能滚但滚不到底 / 明明有内容却顶住不动」两种情况必出其一。 */
-window.__solMaxScroll = function (i) {
+window.__erosMaxScroll = function (i) {
   const contentH = (typeof catContentH === 'function') ? catContentH(i) : CAT_H;
   if (!EROSCLIENT_MOBILE) return Math.max(0, contentH - T * 2);
   const top = mobileCardTop();
@@ -1051,21 +1051,21 @@ window.__solMaxScroll = function (i) {
   return Math.max(0, contentH - vh);
 };
 
-function __solSetQuery(q) {
+function __erosSetQuery(q) {
   q = String(q == null ? '' : q).trim().toLowerCase();
-  if (q === __solSQ) return;
-  __solSQ = q;
-  if (__solSCnt) __solSCnt.textContent = q ? String(window.__solSearchCount()) : '';
+  if (q === __erosSQ) return;
+  __erosSQ = q;
+  if (__erosSCnt) __erosSCnt.textContent = q ? String(window.__erosSearchCount()) : '';
   // 当前分类没有命中就跳到第一个有命中的分类，避免「搜了什么都看不到」
   if (q) {
     try {
       const cats = (typeof CATS !== 'undefined') ? CATS : [];
       const cur = (typeof EROSCLIENT_ACTIVE_CAT === 'number') ? EROSCLIENT_ACTIVE_CAT : 0;
       const curArr = (typeof BY_CAT !== 'undefined' && BY_CAT[cur]) ? BY_CAT[cur] : [];
-      if (!window.__solFilter(curArr).length) {
+      if (!window.__erosFilter(curArr).length) {
         for (let i = 0; i < cats.length; i++) {
           const a = (typeof BY_CAT !== 'undefined' && BY_CAT[i]) ? BY_CAT[i] : [];
-          if (window.__solFilter(a).length) {
+          if (window.__erosFilter(a).length) {
             if (typeof window.__erosclientSetCat === 'function') window.__erosclientSetCat(i);
             break;
           }
@@ -1075,16 +1075,16 @@ function __solSetQuery(q) {
   }
   // 列表长度变了，滚动位置必须归零，不然会停在越界处看着像空列表
   try { (S.cats || []).forEach(function (c) { if (c) { c.scrollEase = 0; c.yOffset = 0; } }); } catch (_) { }
-  try { if (typeof window.__solVsResetScroll === 'function') window.__solVsResetScroll(); } catch (_) { }
+  try { if (typeof window.__erosVsResetScroll === 'function') window.__erosVsResetScroll(); } catch (_) { }
 }
-window.__solSetQuery = __solSetQuery;
+window.__erosSetQuery = __erosSetQuery;
 
-function __solSvg() {
+function __erosSvg() {
   return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="rgba(255,255,255,.92)" ' +
     'stroke-width="2.1" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.3"></circle>' +
     '<line x1="15.4" y1="15.4" x2="20.2" y2="20.2"></line></svg>';
 }
-function __solMkBtn() {
+function __erosMkBtn() {
   const b = document.createElement('div');
   b.id = 'erosclient-search-btn';
   b.setAttribute('data-erosclient-ui', '1');
@@ -1094,10 +1094,10 @@ function __solMkBtn() {
     'box-shadow:0 3px 12px rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;' +
     'cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;' +
     'user-select:none;-webkit-user-select:none;padding:0;margin:0;';
-  b.innerHTML = __solSvg();
+  b.innerHTML = __erosSvg();
   return b;
 }
-function __solMkBar() {
+function __erosMkBar() {
   const wrap = document.createElement('div');
   wrap.id = 'erosclient-search-bar';
   wrap.setAttribute('data-erosclient-ui', '1');
@@ -1110,7 +1110,7 @@ function __solMkBar() {
 
   const ic = document.createElement('div');
   ic.style.cssText = 'flex:0 0 auto;display:flex;align-items:center;';
-  ic.innerHTML = __solSvg();
+  ic.innerHTML = __erosSvg();
 
   const inp = document.createElement('input');
   inp.type = 'text';
@@ -1143,78 +1143,78 @@ function __solMkBar() {
   ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'click', 'keydown', 'keyup'].forEach(function (t) {
     wrap.addEventListener(t, swallow, false);
   });
-  inp.addEventListener('input', function () { __solSetQuery(inp.value); }, false);
+  inp.addEventListener('input', function () { __erosSetQuery(inp.value); }, false);
   inp.addEventListener('keyup', function (ev) {
     if (ev.key === 'Enter' || ev.keyCode === 13) { try { inp.blur(); } catch (_) { } }
   }, false);
   cls.addEventListener('click', function (ev) {
     ev.preventDefault(); ev.stopPropagation();
-    inp.value = ''; __solSetQuery('');
+    inp.value = ''; __erosSetQuery('');
     try { inp.focus(); } catch (_) { }
   }, false);
 
   return wrap;
 }
-function __solSEnsure() {
-  if (__solSInited) return true;
+function __erosSEnsure() {
+  if (__erosSInited) return true;
   if (typeof document === 'undefined' || !document.body) return false;
-  __solSInited = true;
+  __erosSInited = true;
   try {
-    __solSBtn = __solMkBtn();
-    __solSBar = __solMkBar();
-    __solSInput = __solSBar.querySelector('#erosclient-search-input');
-    __solSCnt = __solSBar.children[2];
-    __solSBtn.addEventListener('click', function (ev) {
+    __erosSBtn = __erosMkBtn();
+    __erosSBar = __erosMkBar();
+    __erosSInput = __erosSBar.querySelector('#erosclient-search-input');
+    __erosSCnt = __erosSBar.children[2];
+    __erosSBtn.addEventListener('click', function (ev) {
       ev.preventDefault(); ev.stopPropagation();
-      window.__solToggleSearch();
+      window.__erosToggleSearch();
     }, false);
-    __solSBtn.addEventListener('touchend', function (ev) {
+    __erosSBtn.addEventListener('touchend', function (ev) {
       // Via 合成事件下 click 偶尔不派发，补一条 touchend 兜底（带自身去抖）
       ev.preventDefault(); ev.stopPropagation();
       const now = Date.now();
-      if (now - (__solSBtn.__last || 0) < 240) return;
-      __solSBtn.__last = now;
-      window.__solToggleSearch();
+      if (now - (__erosSBtn.__last || 0) < 240) return;
+      __erosSBtn.__last = now;
+      window.__erosToggleSearch();
     }, false);
-    document.body.appendChild(__solSBtn);
-    document.body.appendChild(__solSBar);
+    document.body.appendChild(__erosSBtn);
+    document.body.appendChild(__erosSBar);
   } catch (_) {
-    __solSInited = false;
+    __erosSInited = false;
     return false;
   }
   return true;
 }
-window.__solSearchOpen = function () {
-  return !!(__solSBar && __solSBar.style.display === 'flex');
+window.__erosSearchOpen = function () {
+  return !!(__erosSBar && __erosSBar.style.display === 'flex');
 };
-window.__solToggleSearch = function (force) {
-  if (!__solSEnsure()) return false;
-  const want = (typeof force === 'boolean') ? force : !window.__solSearchOpen();
+window.__erosToggleSearch = function (force) {
+  if (!__erosSEnsure()) return false;
+  const want = (typeof force === 'boolean') ? force : !window.__erosSearchOpen();
   if (want) {
-    __solSBar.style.display = 'flex';
-    __solSBtn.innerHTML = '<span style="font-size:20px;line-height:1;color:rgba(255,255,255,.92)">×</span>';
-    if (__solSInput) {
-      try { __solSInput.focus(); __solSInput.setSelectionRange(0, 999); } catch (_) { }
+    __erosSBar.style.display = 'flex';
+    __erosSBtn.innerHTML = '<span style="font-size:20px;line-height:1;color:rgba(255,255,255,.92)">×</span>';
+    if (__erosSInput) {
+      try { __erosSInput.focus(); __erosSInput.setSelectionRange(0, 999); } catch (_) { }
     }
   } else {
-    __solSBar.style.display = 'none';
-    if (__solSInput) __solSInput.value = '';
-    __solSetQuery('');
-    __solSBtn.innerHTML = __solSvg();
-    if (__solSInput) { try { __solSInput.blur(); } catch (_) { } }
+    __erosSBar.style.display = 'none';
+    if (__erosSInput) __erosSInput.value = '';
+    __erosSetQuery('');
+    __erosSBtn.innerHTML = __erosSvg();
+    if (__erosSInput) { try { __erosSInput.blur(); } catch (_) { } }
   }
   return want;
 };
 /* 每帧同步：面板不可见时入口按钮也一起收起来，面板一关搜索词清掉，
  * 免得下次打开还是上次的过滤结果、用户以为模块丢了。 */
-window.__solSyncSearch = function (show) {
-  if (!__solSEnsure()) return;
-  if (!__solSBtn) return;
+window.__erosSyncSearch = function (show) {
+  if (!__erosSEnsure()) return;
+  if (!__erosSBtn) return;
   const vis = !!show;
-  const cur = __solSBtn.style.display;
+  const cur = __erosSBtn.style.display;
   const want = vis ? 'flex' : 'none';
-  if (cur !== want) __solSBtn.style.display = want;
-  if (!vis && window.__solSearchOpen()) window.__solToggleSearch(false);
+  if (cur !== want) __erosSBtn.style.display = want;
+  if (!vis && window.__erosSearchOpen()) window.__erosToggleSearch(false);
 };
 
 /* ===== js/mobile-shell.js ===== */

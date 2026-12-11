@@ -12,8 +12,9 @@
 
 > **全量更名 Solstice → ErosClient**：本项目自 1.0.0 起正式更名为 **ErosClient**。
 > 对外品牌、产物前缀（`ErosClient-v1.0.0-*`）、目录（`erosclient-unified` / `erosclient-docs`）、
-> 以及 123 个内部全局标识符（`__solstice*` → `__erosclient*`）、消息 channel、DOM id、
-> localStorage 键全部同步更名。GitHub 仓库地址保持 `NinefCJ/ErosClient-PotatoEpic` 不变。
+> 以及 123 个内部全局标识符（`__solstice*` → `__erosclient*`）与 80 个缩写标识符
+> （`__solXxx` → `__erosXxx`）、消息 channel、DOM id、localStorage 键全部同步更名。
+> GitHub 仓库地址保持 `NinefCJ/ErosClient-PotatoEpic` 不变。
 > 上游出处（如 `LoHJG/solstice-goldenhour`）与悼念段落按历史事实保留原名。
 
 ### 新增

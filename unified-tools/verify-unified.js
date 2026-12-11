@@ -170,7 +170,7 @@ ok('setting filter keeps bare nums', u.includes('const OK_T={b:1,n:1,s:1,e:1,c:1
 ok('arraylist truthy visible', u.includes('function modVisible(m){ return !!(m && m.settings && m.settings[0] && m.settings[0].v); }'));
 ok('arraylist bound fallback', u.includes('boundLive.length?boundLive:allLive'));
 ok('arraylist sort align count', u.includes('"Sort By",d:"Width') && u.includes('"Align",d:"列表贴左') && u.includes('"Show Count"'));
-ok('arraylist snapshot api', u.includes('window.__solArrayList=') && u.includes('window.__solALRows=rows.slice()'));
+ok('arraylist snapshot api', u.includes('window.__erosArrayList=') && u.includes('window.__erosALRows=rows.slice()'));
 ok('island toggle passes module object', u.includes('setModuleOn(tm,!tm.on)') && u.includes('setModuleOn(cm,!cm.on)')
   && !u.includes('setModuleOn(t.id,!t.on)'));
 ok('island snap and click action', u.includes("'Snap to Anchor'") && u.includes("'Click Action'") && u.includes("'Island Reset'"));
@@ -287,7 +287,7 @@ ok('clickgui style has four skins',
 ok('astolfo ui skin present', u.includes("window.__SXSEG='modules/Visual/SkinAstolfo.js'")
   && u.includes('drawAstolfoClickGui') && u.includes('AST_COLORS') && u.includes('__erosclientAst'));
 ok('clickgui dispatches astolfo', u.includes("stName==='Astolfo'&&typeof drawAstolfoClickGui==='function'"));
-ok('fatality search wired', u.includes("(typeof window.__solFilter === 'function') ? window.__solFilter(rawMods) : rawMods"));
+ok('fatality search wired', u.includes("(typeof window.__erosFilter === 'function') ? window.__erosFilter(rawMods) : rawMods"));
 ok('fatality side index + smooth locate', u.includes('ftCardTargetY') && u.includes('FT_STATE.sideActive')
   && u.includes('FT_STATE.sideScroll'));
 ok('fatality window move + persist', u.includes("localStorage.getItem('erosclient-ft-layout')")
@@ -298,15 +298,15 @@ ok('clickgui dispatches three skins',
   && u.includes("stName==='Moon'&&typeof drawMoonClickGui==='function'")
   && u.includes("stName==='Krs'&&typeof drawKrsClickGui==='function'"));
 ok('samsara opai palette dual', u.includes('SAMSARA_PAL') && u.includes("'Light Pink'") && u.includes('Lavender:'));
-ok('samsara island bus', u.includes('window.__solSamsaraIsland = {') && u.includes('toggle(label, on)'));
+ok('samsara island bus', u.includes('window.__erosSamsaraIsland = {') && u.includes('toggle(label, on)'));
 ok('samsara hud support', u.includes('samDrawHud') && u.includes('hudMod = getMod(\'Hud\')') && u.includes('act.sort'));
-ok('samsara mobile touch', u.includes('__solSamHudScale') && u.includes('__solSamTargetReset')
+ok('samsara mobile touch', u.includes('__erosSamHudScale') && u.includes('__erosSamTargetReset')
   && u.includes('samHit(gmx, gmy, col.x, col.y, SAM.COL_W, SAM.HEADER_H)'));
-ok('moon material seeds', u.includes('MOON_SEEDS') && u.includes('moonPal()') && u.includes('__solMoonScrollBy'));
-ok('krs nanovg palette', u.includes('krsPal()') && u.includes('[26,30,36]') && u.includes('__solKrsScrollBy'));
+ok('moon material seeds', u.includes('MOON_SEEDS') && u.includes('moonPal()') && u.includes('__erosMoonScrollBy'));
+ok('krs nanovg palette', u.includes('krsPal()') && u.includes('[26,30,36]') && u.includes('__erosKrsScrollBy'));
 ok('touch dispatch four skins', u.includes('style === 3') && u.includes('style === 4')
   && u.includes('style === 5') && u.includes('style === 6'));
-ok('pinch hud scale wired', u.includes('__solSamHudScale') && u.includes('Math.hypot(a.clientX - b.clientX'));
+ok('pinch hud scale wired', u.includes('__erosSamHudScale') && u.includes('Math.hypot(a.clientX - b.clientX'));
 ok('ui skins docs', fs.existsSync(path.join(ROOT, 'erosclient-docs', '1.0.0-三套UI接入-Samsara默认.md')));
 
 ok('nospread step', u.includes("['nospread', stepNoSpread]") && u.includes('cheatOf(g)'));
@@ -497,7 +497,7 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   ok(v + ' serverscope wire envelope', gSrc.includes('function scopeSplitEnvelope(')
     && gSrc.includes('function scopeRewriteWire('));
   ok(v + ' serverscope ws instance hook', gSrc.includes('function scopeWatchWs(')
-    && gSrc.includes('Object.defineProperty(ws, \'__solScopeWs\''));
+    && gSrc.includes('Object.defineProperty(ws, \'__erosScopeWs\''));
   ok(v + ' serverscope ws ctor proxy', gSrc.includes('function scopeHookWsCtor(')
     && gSrc.includes('new Proxy(Native') && gSrc.includes('Reflect.construct(Target, args'));
   ok(v + ' serverscope never patches prototype', !gSrc.includes('WebSocket.prototype.send =')

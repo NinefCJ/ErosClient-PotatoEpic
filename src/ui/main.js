@@ -118,11 +118,11 @@ function __cgStyleIdx() {
 /* 正在调值（滑条 / 取色器 / Vesper 抽屉滑条）时不能抢滚动，否则拖滑条会把列表一起带走 */
 function __dragBusy() {
   if (S.dragSetting || S.pickerDrag) return true;
-  if (typeof window.__solVsDragBusy === 'function') {
-    try { if (window.__solVsDragBusy()) return true; } catch (_) { }
+  if (typeof window.__erosVsDragBusy === 'function') {
+    try { if (window.__erosVsDragBusy()) return true; } catch (_) { }
   }
   // 四套移植 UI 的滑条/取色器/列拖动：调值或拖列时不能抢滚动
-  ['__solSamDragBusy','__solMoonDragBusy','__solKrsDragBusy','__solAstDragBusy'].forEach(function (k) {
+  ['__erosSamDragBusy','__erosMoonDragBusy','__erosKrsDragBusy','__erosAstDragBusy'].forEach(function (k) {
     if (typeof window[k] === 'function') { try { if (window[k]()) S.__skinDragBusy = true; } catch (_) {} }
   });
   if (S.__skinDragBusy) { S.__skinDragBusy = false; return true; }
@@ -130,18 +130,18 @@ function __dragBusy() {
 }
 function __scrollDispatch(dy, s) {
   /* 1.9.18：Config 面板开着时滚动先给它，别让分类卡片跟着滚 */
-  if (typeof window.__solCfgScrollBy === 'function' && window.__solCfgScrollBy(-dy / (s || 1))) return;
+  if (typeof window.__erosCfgScrollBy === 'function' && window.__erosCfgScrollBy(-dy / (s || 1))) return;
   const style = __cgStyleIdx();
   if (style === 3) {
-    if (typeof window.__solSamScrollBy === 'function') { window.__solSamScrollBy(dy / s); return; }
+    if (typeof window.__erosSamScrollBy === 'function') { window.__erosSamScrollBy(dy / s); return; }
   } else if (style === 4) {
-    if (typeof window.__solMoonScrollBy === 'function') { window.__solMoonScrollBy(dy / s); return; }
+    if (typeof window.__erosMoonScrollBy === 'function') { window.__erosMoonScrollBy(dy / s); return; }
   } else if (style === 5) {
-    if (typeof window.__solKrsScrollBy === 'function') { window.__solKrsScrollBy(dy / s); return; }
+    if (typeof window.__erosKrsScrollBy === 'function') { window.__erosKrsScrollBy(dy / s); return; }
   } else if (style === 6) {
-    if (typeof window.__solAstScrollBy === 'function') { window.__solAstScrollBy(dy / s); return; }
+    if (typeof window.__erosAstScrollBy === 'function') { window.__erosAstScrollBy(dy / s); return; }
   } else if (style === 2) {
-    if (typeof window.__solVsScrollBy === 'function') { window.__solVsScrollBy(-dy / s); return; }
+    if (typeof window.__erosVsScrollBy === 'function') { window.__erosVsScrollBy(-dy / s); return; }
   } else if (style === 1) {
     const g = __ftGeom();
     if (g) { S.__ftScroll = (S.__ftScroll || 0) - dy / (g.win.s || 1); return; }
@@ -173,8 +173,8 @@ function __scrollDispatch(dy, s) {
     __tap.sol = {
       i: hit,
       base: cp.scrollEase || 0,
-      max: (typeof window.__solMaxScroll === 'function')
-        ? window.__solMaxScroll(hit)
+      max: (typeof window.__erosMaxScroll === 'function')
+        ? window.__erosMaxScroll(hit)
         : Math.max(0, (typeof catContentH === 'function' ? catContentH(hit) : CAT_H) - T * 2)
     };
   }
@@ -193,7 +193,7 @@ canvas.addEventListener('touchstart', e => {
     if (S.__lastTapAt && now - S.__lastTapAt < 300 &&
         Math.abs(t.clientX - (S.__lastTapX || 0)) < 30 &&
         Math.abs(t.clientY - (S.__lastTapY || 0)) < 30) {
-      try { if (typeof window.__solSamTargetReset === 'function') window.__solSamTargetReset(); } catch (_) {}
+      try { if (typeof window.__erosSamTargetReset === 'function') window.__erosSamTargetReset(); } catch (_) {}
       S.__lastTapAt = 0;
     } else {
       S.__lastTapAt = now; S.__lastTapX = t.clientX; S.__lastTapY = t.clientY;
@@ -241,7 +241,7 @@ window.addEventListener('touchmove', e => {
     const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
     const mul = d / S.__pinch.d;
     if (Math.abs(mul - 1) > 0.02) {
-      try { if (typeof window.__solSamHudScale === 'function') window.__solSamHudScale(mul); } catch (_) {}
+      try { if (typeof window.__erosSamHudScale === 'function') window.__erosSamHudScale(mul); } catch (_) {}
       S.__pinch.d = d;
     }
     e.preventDefault();
@@ -466,7 +466,7 @@ function frame(ts){
   S.wheel=0;
   if(!S.down[0]&&!S.down[2]) S.dragSetting=null;
   S.longClick=false;                 // 长按标记只活一帧，别污染下一帧判定
-  try{ if(typeof window.__solSyncSearch==='function') window.__solSyncSearch(S.open); }catch(_){}
+  try{ if(typeof window.__erosSyncSearch==='function') window.__erosSyncSearch(S.open); }catch(_){}
   MODS.forEach(m=>{m.__clicked=false;});
 }
 
@@ -498,7 +498,7 @@ window.addEventListener('keydown',e=>{
   if(!(e.key==='f'||e.key==='F')) return;
   if(!S.open) return;
   e.preventDefault();
-  try{ if(typeof window.__solToggleSearch==='function') window.__solToggleSearch(); }catch(_){}
+  try{ if(typeof window.__erosToggleSearch==='function') window.__erosToggleSearch(); }catch(_){}
 },true);
 
 

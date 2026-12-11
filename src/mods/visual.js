@@ -169,7 +169,7 @@ let _lastBgFilter='';
  */
 function _solF(arr){
   const a=arr||[];
-  return (typeof window.__solFilter==='function')?window.__solFilter(a):a;
+  return (typeof window.__erosFilter==='function')?window.__erosFilter(a):a;
 }
 function _solLong(){ return !!(S.longClick&&(Date.now()-(S.longClickAt||0))<520); }
 /* ── Config 面板（1.9.18）──────────────────────────────────────────────────
@@ -717,12 +717,12 @@ function cfgArmed(name, fn) {
 }
 
 /* 供 main.js 的分派钩子：返回 true 表示本帧滚动已由 Config 面板接管 */
-window.__solCfgScrollBy = function (dy) {
+window.__erosCfgScrollBy = function (dy) {
   if (!(CFG_UI.open || cfgPageActive())) return false;
   CFG_UI.scroll = clamp(CFG_UI.scroll + Number(dy || 0), 0, CFG_UI.maxScroll || 0);
   return true;
 };
-window.__solCfgOpen = function () { return !!CFG_UI.open; };
+window.__erosCfgOpen = function () { return !!CFG_UI.open; };
 
 /* ── 兼容 Fatality 顶栏旧引用：window.ErosClientConfig ── */
 try {
@@ -740,16 +740,16 @@ try {
 
 /* 1.9.18 对外暴露：面板状态与列表页绘制入口（main.js 滚动钩子 / 主题段 / 调试共用） */
 try {
-  window.__solCfgUI = CFG_UI;
-  window.__solCfgList = cfgList;
-  window.__solCfgPageActive = cfgPageActive;
-  window.__solCfgSave = cfgSaveNow;
-  window.__solCfgLoad = cfgLoadNow;
-  window.__solCfgImport = cfgImport;
-  window.__solCfgExport = cfgExport;
-  window.__solCfgDrawBody = cfgDrawBody;
-  window.__solCfgDoAction = cfgDoAction;
-  window.__solCfgArmed = cfgArmed;
+  window.__erosCfgUI = CFG_UI;
+  window.__erosCfgList = cfgList;
+  window.__erosCfgPageActive = cfgPageActive;
+  window.__erosCfgSave = cfgSaveNow;
+  window.__erosCfgLoad = cfgLoadNow;
+  window.__erosCfgImport = cfgImport;
+  window.__erosCfgExport = cfgExport;
+  window.__erosCfgDrawBody = cfgDrawBody;
+  window.__erosCfgDoAction = cfgDoAction;
+  window.__erosCfgArmed = cfgArmed;
 } catch (_) { }
 
 function drawClickGui(dt){
@@ -888,7 +888,7 @@ function drawClickGui(dt){
     ctx.rect(catRect.x,catRect.h+1.5,CAT_W,Math.max(0,_clipBottom-(catRect.h+1.5)));
     ctx.clip();
 
-    if(!mods.length&&typeof window.__solSearchActive==='function'&&window.__solSearchActive()){
+    if(!mods.length&&typeof window.__erosSearchActive==='function'&&window.__erosSearchActive()){
       text(cp.x+CAT_W/2,CAT_H+24,'无匹配模块',[168,168,172],a*0.9,true,false,16);
     }
 
@@ -1623,10 +1623,10 @@ function drawFatalityClickGui(a, dt) {
   const contentTop = sideY + FTL.PAD;
   const contentH = sideH - FTL.PAD * 2;
 
-  /* 全局搜索（Ctrl+F / 右上角搜索栏）：与其余 style 共用同一套 __solFilter，
+  /* 全局搜索（Ctrl+F / 右上角搜索栏）：与其余 style 共用同一套 __erosFilter，
      让 BanCN-Re 参考项目里的「按名称与配置实时过滤」在 Fatality 里也生效。 */
   const rawMods = BY_CAT[FT_STATE.cat] || [];
-  const mods = (typeof window.__solFilter === 'function') ? window.__solFilter(rawMods) : rawMods;
+  const mods = (typeof window.__erosFilter === 'function') ? window.__erosFilter(rawMods) : rawMods;
   const cols = Math.max(1, Math.floor((contentW + FTL.COL_GAP) / (FTL.MIN_COL + FTL.COL_GAP)));
   const colW = (contentW - (cols - 1) * FTL.COL_GAP) / cols;
   const colHeights = new Array(cols).fill(0);
@@ -2209,14 +2209,14 @@ function vsSetOn(mod, v) {
 }
 /* 触屏滚动入口：main.js 的 touchmove 直接驱这里，不靠 S.down 的按住状态——
  * Vesper 自己的拖动逻辑要求「按在卡片空白处起手」，卡片铺满内容区时等于滚不动。 */
-window.__solVsScrollBy = function (d) {
+window.__erosVsScrollBy = function (d) {
   VST.scroll = clamp(VST.scroll + d, 0, VST.maxScroll || 0);
   VST.sEase = VST.scroll;
 };
-window.__solVsDragBusy = function () {
+window.__erosVsDragBusy = function () {
   return !!(VST.drag && VST.drag.kind && VST.drag.kind !== 'scroll');
 };
-window.__solVsResetScroll = function () {
+window.__erosVsResetScroll = function () {
   VST.scroll = 0; VST.sEase = 0; VST.drag = null; VST.dScroll = 0;
 };
 
@@ -5858,8 +5858,8 @@ function drawArrayList(dt){
   }
   ctx.restore();
   /* 对外快照：面板外/验证脚本也能确认"到底筛出了哪些模块"，不用靠肉眼看 */
-  window.__solALRows=rows.slice();
-  window.__solALLive=live.slice();
+  window.__erosALRows=rows.slice();
+  window.__erosALLive=live.slice();
 }
 
 register({
@@ -5889,9 +5889,9 @@ register({
   defaultOn:true,
   onEnable(){}
 });
-window.__solArrayList={
-  rows:()=> (window.__solALRows||[]).map(r=>({name:r.name,mode:r.suff,anim:r.anim})),
-  live:()=> (window.__solALLive||[]).map(m=>m.name)
+window.__erosArrayList={
+  rows:()=> (window.__erosALRows||[]).map(r=>({name:r.name,mode:r.suff,anim:r.anim})),
+  live:()=> (window.__erosALLive||[]).map(m=>m.name)
 };
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/Arraylist.js')}catch(_){};__SX_ERRS.push('SEG@modules/Visual/Arraylist.js: '+(_e&&_e.message));}
 

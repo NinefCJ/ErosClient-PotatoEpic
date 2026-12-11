@@ -62,11 +62,11 @@
     // 加固层把 XZ 八个引用锁成只读访问器（写会被静默丢弃）。
     // 这时再往 XZ.cheat 上挂包装，只会让开关看起来生效、实际无效，
     // 直接判定失败，让调用方改投物理层补偿通道。
-    if (self.__solGuard && self.__solGuard.state && self.__solGuard.state.xzLocked > 0) {
+    if (self.__erosGuard && self.__erosGuard.state && self.__erosGuard.state.xzLocked > 0) {
       return false;
     }
 
-    if (XZ.__solRCheat) {
+    if (XZ.__erosRCheat) {
       return true;
     }
 
@@ -86,7 +86,7 @@
       return raw.apply(this, arguments);
     };
 
-    XZ.__solRCheat = true;
+    XZ.__erosRCheat = true;
 
     return true;
   }
@@ -96,13 +96,13 @@
 
     // XZ 引用被加固层锁死时走物理层：lookDir 扣回后坐力冲量。
     // 这条路不产生 cheat:* 判据，也不会让 n: 判据看到非 native 的 XZ 方法。
-    if (self.__solGuard && self.__solGuard.state && self.__solGuard.state.xzLocked > 0) {
-      if (self.__solGuard.armNoRecoil) {
-        self.__solGuard.armNoRecoil();
+    if (self.__erosGuard && self.__erosGuard.state && self.__erosGuard.state.xzLocked > 0) {
+      if (self.__erosGuard.armNoRecoil) {
+        self.__erosGuard.armNoRecoil();
       }
 
-      if (self.__solGuard.setNoRecoil) {
-        self.__solGuard.setNoRecoil(want);
+      if (self.__erosGuard.setNoRecoil) {
+        self.__erosGuard.setNoRecoil(want);
       }
 
       return;
@@ -123,9 +123,9 @@
     }
 
     // 兜底：有的构建把 kick 直接挂在玩家对象上
-    if (p.kick && !p.__solRKick) {
+    if (p.kick && !p.__erosRKick) {
       p.kick = function () {};
-      p.__solRKick = true;
+      p.__erosRKick = true;
     }
 
     if (p.recoilYaw) {
@@ -211,9 +211,9 @@
     }
 
     if (!on('slide')) {
-      if (p.__solRStep) {
-        p.stepHeight = p.__solRStep;
-        p.__solRStep = 0;
+      if (p.__erosRStep) {
+        p.stepHeight = p.__erosRStep;
+        p.__erosRStep = 0;
         p.crawling = false;
       }
 
@@ -225,9 +225,9 @@
     const fwd = !!(k.KeyW || k.ArrowUp);
 
     if (!held || !fwd || !p.onGround) {
-      if (p.__solRStep) {
-        p.stepHeight = p.__solRStep;
-        p.__solRStep = 0;
+      if (p.__erosRStep) {
+        p.stepHeight = p.__erosRStep;
+        p.__erosRStep = 0;
         p.crawling = false;
       }
 
@@ -239,7 +239,7 @@
 
     if (!st.at) {
       st.at = now;
-      p.__solRStep = Number(p.stepHeight) || 0.6;
+      p.__erosRStep = Number(p.stepHeight) || 0.6;
     }
 
     if (now - st.at > Math.max(60, num('slide', 'dur', 400))) {
@@ -266,7 +266,7 @@
   // ---------------------------------------------------------------------------
 
   function patchTimer() {
-    if (window.__solRTimer) {
+    if (window.__erosRTimer) {
       return;
     }
 
@@ -278,7 +278,7 @@
 
     const proto = Object.getPrototypeOf(g);
 
-    if (!proto || typeof proto.tick !== 'function' || proto.__solRTick) {
+    if (!proto || typeof proto.tick !== 'function' || proto.__erosRTick) {
       return;
     }
 
@@ -288,7 +288,7 @@
     proto.tick = function () {
       const scale = on('timer') ? Math.max(1, Math.min(2, num('timer', 'speed', 1.2))) : 1;
 
-      if (scale === 1 || this.__solRInTick) {
+      if (scale === 1 || this.__erosRInTick) {
         acc = 0;
 
         return raw.apply(this, arguments);
@@ -302,7 +302,7 @@
         acc -= extra;
       }
 
-      this.__solRInTick = true;
+      this.__erosRInTick = true;
 
       let out;
 
@@ -313,14 +313,14 @@
           raw.apply(this, arguments);
         }
       } finally {
-        this.__solRInTick = false;
+        this.__erosRInTick = false;
       }
 
       return out;
     };
 
-    proto.__solRTick = true;
-    window.__solRTimer = true;
+    proto.__erosRTick = true;
+    window.__erosRTimer = true;
   }
 
   window.__erosclientRegisterStep('r_timer', () => {

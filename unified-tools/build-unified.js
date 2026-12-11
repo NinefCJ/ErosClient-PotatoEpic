@@ -119,8 +119,8 @@ function patchManifest(text, variant) {
 const COOKIE_BRIDGE = `
 // ErosClient cookie bridge —— AccountSuite 的 Cookie 写入通道
 (function () {
-  if (self.__solCookieBridge) return;
-  self.__solCookieBridge = true;
+  if (self.__erosCookieBridge) return;
+  self.__erosCookieBridge = true;
   var api = (typeof chrome !== 'undefined' && chrome.cookies)
     ? chrome.cookies
     : ((typeof browser !== 'undefined' && browser.cookies) ? browser.cookies : null);

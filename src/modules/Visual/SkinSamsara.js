@@ -154,7 +154,7 @@ function samSettingH(s) {
 function samSetOn(m, v) { try { setModuleOn(m, v); } catch (_) { m.on = v; } }
 
 /* ── 灵动岛通知总线（供其它模块 post） ─────────────────────────────────── */
-window.__solSamsaraIsland = {
+window.__erosSamsaraIsland = {
   toggle(label, on) {
     SST.notices.push({ kind:'toggle', title:label, detail:on?'已开启':'已关闭', on:!!on, t:Date.now(), dur:1600 });
     if (SST.notices.length > 3) SST.notices.shift();
@@ -277,7 +277,7 @@ function drawSamsaraClickGui(a, dt) {
               col.rows[r.m.name].open = !col.rows[r.m.name].open;
             } else {
               samSetOn(r.m, !r.m.on);
-              try { window.__solSamsaraIsland.toggle(modName(r.m), !r.m.on); } catch (_) {}
+              try { window.__erosSamsaraIsland.toggle(modName(r.m), !r.m.on); } catch (_) {}
             }
           } else if (rclk) {
             // 右键枚举反向切；其余类型仍走左键
@@ -376,10 +376,10 @@ function drawSamsaraClickGui(a, dt) {
   ctx.restore();
 
   // 暴露几何给 main.js 的滚动/拖拽分发
-  window.__solSamDragBusy = function () {
+  window.__erosSamDragBusy = function () {
     return !!(SST.dragSetting || SST.cols.some(c => c.drag));
   };
-  window.__solSamScrollBy = function (d) {
+  window.__erosSamScrollBy = function (d) {
     const c = SST.cols.find(x => x.expanded) || SST.cols[0];
     if (c) c.scroll = clamp(c.scroll + d, 0, c.scroll + 100000);
   };
@@ -520,15 +520,15 @@ function samDrawHud(dt, pal, viewW, viewH, gmx, gmy, clk, dn, long) {
 }
 
 /* 双击复位 / 多指缩放入口（main.js 在 touchend 检测后调用） */
-window.__solSamTargetReset = function () {
+window.__erosSamTargetReset = function () {
   const th = SST.TargetHUD; th.scale = 1;
   th.x = (typeof W !== 'undefined' ? W : 800) / 2 + 8;
   th.y = (typeof H !== 'undefined' ? H : 600) / 2 + 4;
 };
-window.__solSamHudScale = function (mul) {
+window.__erosSamHudScale = function (mul) {
   const th = SST.TargetHUD; th.scale = clamp(th.scale * mul, 0.5, 3);
 };
-window.__solSamStyle = 'Samsara';
+window.__erosSamStyle = 'Samsara';
 
 } catch (_e) {
   try { window.__SX_FAIL.push('modules/Visual/SkinSamsara.js'); } catch (_) {}

@@ -161,8 +161,8 @@ function drawAstolfoClickGui(a, dt) {
   if (!AST_STATE.inited) astInit();
   astSyncCols();
 
-  // 搜索：走全局 __solFilter（与 Fatality 共用一套 Ctrl+F 搜索栏）
-  const filter = (typeof window.__solFilter === 'function') ? window.__solFilter : null;
+  // 搜索：走全局 __erosFilter（与 Fatality 共用一套 Ctrl+F 搜索栏）
+  const filter = (typeof window.__erosFilter === 'function') ? window.__erosFilter : null;
 
   // 设计坐标 -> 屏幕：桌面等比缩放；手机按屏宽 fit，整块面板可拖列
   let designW = AST.DESIGN_W;
@@ -294,8 +294,8 @@ function drawAstolfoClickGui(a, dt) {
 
   // 暴露给输入层：拖列/调值时不能抢滚动；列几何供诊断
   try {
-    window.__solAstDragBusy = function () { return !!(AST_STATE.drag || AST_STATE.setDrag); };
-    window.__solAstScrollBy = function (d) { for (const c of AST_STATE.cols) c.offY = clamp(c.offY + d, -AST.DESIGN_H, AST.DESIGN_H); };
+    window.__erosAstDragBusy = function () { return !!(AST_STATE.drag || AST_STATE.setDrag); };
+    window.__erosAstScrollBy = function (d) { for (const c of AST_STATE.cols) c.offY = clamp(c.offY + d, -AST.DESIGN_H, AST.DESIGN_H); };
     window.__erosclientAst = {
       report: function () {
         return {
@@ -306,7 +306,7 @@ function drawAstolfoClickGui(a, dt) {
     };
   } catch (_) {}
 }
-window.__solAstStyle = 'Astolfo';
+window.__erosAstStyle = 'Astolfo';
 } catch (_e) {
   try { window.__SX_FAIL.push('modules/Visual/SkinAstolfo.js'); } catch (_) {}
   try { __SX_ERRS.push('SEG@modules/Visual/SkinAstolfo.js: ' + (_e && _e.message)); } catch (_) {}

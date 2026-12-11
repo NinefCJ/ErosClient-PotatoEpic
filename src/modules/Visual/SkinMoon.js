@@ -161,8 +161,8 @@ function drawMoonClickGui(a,dt){
   ctx.restore();
   if(maxScroll>1){const th=Math.max(20,chh*chh/(chh+maxScroll));mFill(cx+cw-3,cy+(chh-th)*(MST.sE/maxScroll),3,th,1.5,pal.acc,0.5);}
   ctx.restore();
-  window.__solMoonDragBusy=function(){return !!MST.drag;};
-  window.__solMoonScrollBy=function(d){MST.scroll=clamp(MST.scroll+d,0,maxScroll||0);};
+  window.__erosMoonDragBusy=function(){return !!MST.drag;};
+  window.__erosMoonScrollBy=function(d){MST.scroll=clamp(MST.scroll+d,0,maxScroll||0);};
 }
 function mSwitch(x,y,on,t,pal){
   const w=MOON.SW_W,h=MOON.SW_H,r=h/2;
@@ -197,5 +197,5 @@ function moonApply(s,mx,x,w,y){
   } else if(s.t==='e'&&s.vals)s.v=(Number(s.v)+1)%s.vals.length;
   else if(s.t==='c'&&Array.isArray(s.v)){try{S.picker=s;}catch(_){}}
 }
-window.__solMoonStyle='Moon';
+window.__erosMoonStyle='Moon';
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/SkinMoon.js');}catch(_){}try{__SX_ERRS.push('SEG@modules/Visual/SkinMoon.js: '+(_e&&_e.message));}catch(_){}}

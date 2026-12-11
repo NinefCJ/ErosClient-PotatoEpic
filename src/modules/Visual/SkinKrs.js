@@ -130,8 +130,8 @@ function drawKrsClickGui(a,dt){
   }
   ctx.restore();
   ctx.restore();
-  window.__solKrsDragBusy=function(){return !!KRST.drag;};
-  window.__solKrsScrollBy=function(d){KRST.scroll=clamp(KRST.scroll+d,0,maxScroll||0);};
+  window.__erosKrsDragBusy=function(){return !!KRST.drag;};
+  window.__erosKrsScrollBy=function(d){KRST.scroll=clamp(KRST.scroll+d,0,maxScroll||0);};
 }
 function kSwitch(x,y,on,t,pal){const w=22,h=11,r=h/2;kFill(x,y,w,h,r,on?pal.acc:[190,196,204],0.9);ctx.beginPath();ctx.arc(x+r+(w-h)*t,y+r,r-2,0,Math.PI*2);ctx.fillStyle=rgb([255,255,255],1);ctx.fill();}
 function kVal(s){if(!s)return'';if(s.t==='b')return s.v?'true':'false';if(s.t==='n')return Number(s.v).toFixed(1);if(s.t==='e'&&s.vals)return s.vals[s.v]||'';if(s.t==='c'&&Array.isArray(s.v))return '#'+s.v.slice(0,3).map(x=>('0'+Math.round(x).toString(16)).slice(-2)).join('');return String(s.v===undefined?'…':s.v);}
@@ -157,5 +157,5 @@ function kApply(s,mx,x,w){
   }else if(s.t==='e'&&s.vals)s.v=(Number(s.v)+1)%s.vals.length;
   else if(s.t==='c'&&Array.isArray(s.v)){try{S.picker=s;}catch(_){}}
 }
-window.__solKrsStyle='Krs';
+window.__erosKrsStyle='Krs';
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/SkinKrs.js');}catch(_){}try{__SX_ERRS.push('SEG@modules/Visual/SkinKrs.js: '+(_e&&_e.message));}catch(_){}}

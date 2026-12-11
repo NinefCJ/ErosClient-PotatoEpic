@@ -24,7 +24,7 @@
   const W = window;
 
   // 重复注入直接退出（多 frame / 重复 manifest 场景）
-  if (W.__solGuard) {
+  if (W.__erosGuard) {
     return;
   }
 
@@ -37,8 +37,8 @@
 
   const RESERVE = [
     // ---- 自检出口与周期诊断 ----
-    '__solGuard', '__solGuardReport', '__solGuardScan', '__solGuardBaseline',
-    '__solGuardHooks', '__solGuardCanvas', '__solGuardName',
+    '__erosGuard', '__erosGuardReport', '__erosGuardScan', '__erosGuardBaseline',
+    '__erosGuardHooks', '__erosGuardCanvas', '__erosGuardName',
 
     // ---- 构建期内联数据 ----
     '__EROSCLIENT_INLINE_FONTS', '__EROSCLIENT_MODULES_EXTRA',
@@ -48,16 +48,16 @@
     '__SX_FAIL', '__SX_SEGS', '__fpsAt', '__ftErr', '__ftProbe', '__pingAt',
     '__vsErr', '__vsLinked',
 
-    // ---- 配置页（__solCfg*） ----
-    '__solCfgArmed', '__solCfgDoAction', '__solCfgDrawBody', '__solCfgExport',
-    '__solCfgImport', '__solCfgList', '__solCfgLoad', '__solCfgOpen',
-    '__solCfgPageActive', '__solCfgSave', '__solCfgScrollBy', '__solCfgUI',
+    // ---- 配置页（__erosCfg*） ----
+    '__erosCfgArmed', '__erosCfgDoAction', '__erosCfgDrawBody', '__erosCfgExport',
+    '__erosCfgImport', '__erosCfgList', '__erosCfgLoad', '__erosCfgOpen',
+    '__erosCfgPageActive', '__erosCfgSave', '__erosCfgScrollBy', '__erosCfgUI',
 
     // ---- 搜索 / 滚动（__sol*） ----
-    '__solFilter', '__solMaxScroll', '__solRTimer', '__solSearchActive',
-    '__solSearchCount', '__solSearchOpen', '__solSearchQuery', '__solSetQuery',
-    '__solSyncSearch', '__solToggleSearch', '__solVsDragBusy',
-    '__solVsResetScroll', '__solVsScrollBy',
+    '__erosFilter', '__erosMaxScroll', '__erosRTimer', '__erosSearchActive',
+    '__erosSearchCount', '__erosSearchOpen', '__erosSearchQuery', '__erosSetQuery',
+    '__erosSyncSearch', '__erosToggleSearch', '__erosVsDragBusy',
+    '__erosVsResetScroll', '__erosVsScrollBy',
 
     // ---- 游戏侧主体（__erosclient*） ----
     '__erosclientACF', '__erosclientAccount', '__erosclientActionBridge', '__erosclientActiveCat', '__erosclientAura',
@@ -77,7 +77,7 @@
     '__erosclientToggleAudio', '__erosclientUiFont', '__erosclientUiTeams',
 
     // ---- 面板 / 主题 ----
-    '__zpOpen', '__zpToggle', '__solGuardSeal',
+    '__zpOpen', '__zpToggle', '__erosGuardSeal',
     'ErosClient', 'ErosClientAuraTarget', 'ErosClientConfig', 'ErosClientCustomServer', 'ErosClientGame', 'ErosClientKit', '__erosclientBiliReg', '__erosclientIcSink', '__erosclientOnFiredBase',
     'ErosClientStatus', 'ErosClientThemeColor', 'ErosClientUI',
     'THEMES', 'THEME_NAMES', 'GHProgress',
@@ -224,7 +224,7 @@
 
     const raw = proto[method];
 
-    if (raw.__solGuardHooked) {
+    if (raw.__erosGuardHooked) {
       return;
     }
 
@@ -246,7 +246,7 @@
       return out;
     };
 
-    patched.__solGuardHooked = true;
+    patched.__erosGuardHooked = true;
     patched.toString = raw.toString.bind(raw);
 
     try {
@@ -356,7 +356,7 @@
         const desc = Object.getOwnPropertyDescriptor(xz, key);
 
         // 已经是本层的锁
-        if (desc && desc.get && desc.get.__solGuardLock) {
+        if (desc && desc.get && desc.get.__erosGuardLock) {
           continue;
         }
 
@@ -364,7 +364,7 @@
           return value;
         };
 
-        getter.__solGuardLock = true;
+        getter.__erosGuardLock = true;
 
         Object.defineProperty(xz, key, {
           get: getter,
@@ -610,7 +610,7 @@
   }
 
   /**
-   * 一次性给出可读结论。控制台执行 __solGuardReport()。
+   * 一次性给出可读结论。控制台执行 __erosGuardReport()。
    */
   function report() {
     const r = scan();
@@ -654,7 +654,7 @@
   };
 
   /**
-   * 开关：__solGuardNoRecoil(true / false)
+   * 开关：__erosGuardNoRecoil(true / false)
    * @param {boolean} on
    */
   function setNoRecoil(on) {
@@ -687,7 +687,7 @@
   }
 
   /**
-   * 挂 lookDir 补偿。等 game 就绪后由 __solGuardArmNoRecoil() 触发一次。
+   * 挂 lookDir 补偿。等 game 就绪后由 __erosGuardArmNoRecoil() 触发一次。
    */
   function armNoRecoil() {
     if (recoil.armed) {
@@ -701,7 +701,7 @@
       return false;
     }
 
-    if (G.prototype.lookDir.__solGuardNR) {
+    if (G.prototype.lookDir.__erosGuardNR) {
       recoil.armed = true;
       return true;
     }
@@ -737,7 +737,7 @@
       return raw.apply(this, arguments);
     };
 
-    patched.__solGuardNR = true;
+    patched.__erosGuardNR = true;
     patched.toString = raw.toString.bind(raw);
 
     try {
@@ -758,7 +758,7 @@
    * 出口
    * ==================================================================== */
 
-  Object.defineProperty(W, '__solGuard', {
+  Object.defineProperty(W, '__erosGuard', {
     value: {
       version: '1.0',
       scan,
@@ -775,11 +775,11 @@
     enumerable: false
   });
 
-  W.__solGuardReport = report;
-  W.__solGuardScan = scan;
-  W.__solGuardName = reserveName;
-  W.__solGuardBaseline = snapshotBaseline;
-  W.__solGuardSeal = true;
+  W.__erosGuardReport = report;
+  W.__erosGuardScan = scan;
+  W.__erosGuardName = reserveName;
+  W.__erosGuardBaseline = snapshotBaseline;
+  W.__erosGuardSeal = true;
 
   // 先拍一份启动基线，覆盖早期全局名
   snapshotBaseline();

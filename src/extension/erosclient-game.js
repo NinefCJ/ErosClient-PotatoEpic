@@ -2766,14 +2766,14 @@
     }
 
     const target = num('speed', 'speed', 7);
-    const f = (g && g.__solF) || 0;
+    const f = (g && g.__erosF) || 0;
     const vx = Number(p.vel[0]) || 0;
     const vz = Number(p.vel[2]) || 0;
     const dir = inputDir(g);
 
     // 引擎 tick 之后再补一次：本帧 STEP 已经按基准放过一次，这里按基准重放，不连乘
-    if (late && flag('speed', 'multiply', false) && p.__solMF === f) {
-      const base = p.__solMBase || [vx, vz];
+    if (late && flag('speed', 'multiply', false) && p.__erosMF === f) {
+      const base = p.__erosMBase || [vx, vz];
 
       p.vel[0] = base[0] * target;
       p.vel[2] = base[2] * target;
@@ -2802,8 +2802,8 @@
     if (flag('speed', 'multiply', false)) {
       const m = Math.hypot(vx, vz);
 
-      p.__solMBase = [vx, vz];
-      p.__solMF = f;
+      p.__erosMBase = [vx, vz];
+      p.__erosMF = f;
 
       if (m > 0.001) {
         const cap = Math.min(m * target, 80);
@@ -2814,7 +2814,7 @@
       }
 
       if (late) {
-        p.__solMBase = [vx, vz];
+        p.__erosMBase = [vx, vz];
       }
 
       return;
@@ -2837,7 +2837,7 @@
 
     const proto = Object.getPrototypeOf(gp);
 
-    if (!proto || proto.__solLateTick) {
+    if (!proto || proto.__erosLateTick) {
       return;
     }
 
@@ -2881,7 +2881,7 @@
 
     try {
       proto.tick = wrapped;
-      proto.__solLateTick = true;
+      proto.__erosLateTick = true;
     } catch (e) {}
   }
 
@@ -3378,9 +3378,9 @@
       // 加固层已把这些名字提前预占，`k in window` 恒真、失去判别意义。
       // 换成检测器的真实判据：与 xzguns 基线快照做差集，
       // 只有「基线之后才新增」的名字才算真暴露。
-      if (window.__solGuard && typeof window.__solGuard.scan === 'function') {
+      if (window.__erosGuard && typeof window.__erosGuard.scan === 'function') {
         try {
-          const live = new Set(window.__solGuard.scan().newGlobals || []);
+          const live = new Set(window.__erosGuard.scan().newGlobals || []);
 
           out.globals = out.globals.filter((k) => live.has(k));
           out.guarded = true;
@@ -5029,14 +5029,14 @@
 
   /** 包住 hurt：开关打开时返回 false，引擎当没打到。 */
   function godWrapHurt(p) {
-    if (!p || typeof p.hurt !== 'function' || p.__solGod) {
+    if (!p || typeof p.hurt !== 'function' || p.__erosGod) {
       return;
     }
 
     const st = godState();
     const raw = p.hurt;
 
-    if (typeof raw !== 'function' || raw.__solGodRaw) {
+    if (typeof raw !== 'function' || raw.__erosGodRaw) {
       return;
     }
 
@@ -5070,7 +5070,7 @@
       return raw.apply(this, args);
     };
 
-    wrapped.__solGodRaw = true;
+    wrapped.__erosGodRaw = true;
 
     try {
       maskNative(wrapped, raw);
@@ -5079,7 +5079,7 @@
     }
 
     try {
-      Object.defineProperty(p, '__solGod', { value: true, configurable: true });
+      Object.defineProperty(p, '__erosGod', { value: true, configurable: true });
       p.hurt = wrapped;
     } catch {
       return;
@@ -5411,7 +5411,7 @@
       return null;
     }
 
-    return WsCtor.__native || WsCtor.__solNative || WsCtor;
+    return WsCtor.__native || WsCtor.__erosNative || WsCtor;
   }
 
   function forgeAutoProbe() {
@@ -5759,12 +5759,12 @@
 
   /** 给 socket 挂入站改写：addEventListener 与 onmessage 两条路都盖。 */
   function hookSocket(sock) {
-    if (!sock || sock.__solForge) {
+    if (!sock || sock.__erosForge) {
       return;
     }
 
     try {
-      Object.defineProperty(sock, '__solForge', { value: true });
+      Object.defineProperty(sock, '__erosForge', { value: true });
     } catch {
       return;
     }
@@ -5925,12 +5925,12 @@
       xz = null;
     }
 
-    if (!xz || xz.__solForgeGate) {
+    if (!xz || xz.__erosForgeGate) {
       return false;
     }
 
     try {
-      Object.defineProperty(xz, '__solForgeGate', { value: true });
+      Object.defineProperty(xz, '__erosForgeGate', { value: true });
     } catch {
       return false;
     }
@@ -5952,7 +5952,7 @@
           return value;
         };
 
-        wrapped.__solForge = true;
+        wrapped.__erosForge = true;
         maskNative(wrapped, raw);
         xz[key] = wrapped;
       } catch {
@@ -6463,7 +6463,7 @@
     for (const key of ['joinServer', 'joinRoom']) {
       const raw = proto[key];
 
-      if (typeof raw !== 'function' || raw.__solNetEntry) {
+      if (typeof raw !== 'function' || raw.__erosNetEntry) {
         continue;
       }
 
@@ -6482,7 +6482,7 @@
         return raw.apply(this, arguments);
       };
 
-      wrapped.__solNetEntry = true;
+      wrapped.__erosNetEntry = true;
       maskNative(wrapped, raw);
       proto[key] = wrapped;
     }
@@ -6568,7 +6568,7 @@
 
     const proto = g && Object.getPrototypeOf(g);
 
-    if (!proto || typeof proto.attack !== 'function' || proto.attack.__solAC) {
+    if (!proto || typeof proto.attack !== 'function' || proto.attack.__erosAC) {
       return;
     }
 
@@ -6588,7 +6588,7 @@
       return raw.apply(this, arguments);
     };
 
-    guarded.__solAC = true;
+    guarded.__erosAC = true;
     maskNative(guarded, raw);
     proto.attack = guarded;
   }
@@ -6630,7 +6630,7 @@
     const AC = pickGlobal('AntiCheat');
 
     if (AC) {
-      if (typeof AC.p2pHit === 'function' && !AC.p2pHit.__solAC) {
+      if (typeof AC.p2pHit === 'function' && !AC.p2pHit.__erosAC) {
         const rawHit = AC.p2pHit;
 
         const safeHit = function p2pHit(game, attacker, msg, target) {
@@ -6654,31 +6654,31 @@
           return out;
         };
 
-        safeHit.__solAC = true;
+        safeHit.__erosAC = true;
         maskNative(safeHit, rawHit);
         AC.p2pHit = safeHit;
       }
 
-      if (typeof AC.track === 'function' && !AC.track.__solAC) {
+      if (typeof AC.track === 'function' && !AC.track.__erosAC) {
         const rawTrack = AC.track;
 
         const noTrack = function track() {
           return undefined;
         };
 
-        noTrack.__solAC = true;
+        noTrack.__erosAC = true;
         maskNative(noTrack, rawTrack);
         AC.track = noTrack;
       }
 
-      if (typeof AC.p2pState === 'function' && !AC.p2pState.__solAC) {
+      if (typeof AC.p2pState === 'function' && !AC.p2pState.__erosAC) {
         const rawState = AC.p2pState;
 
         const noState = function p2pState() {
           return undefined;
         };
 
-        noState.__solAC = true;
+        noState.__erosAC = true;
         maskNative(noState, rawState);
         AC.p2pState = noState;
       }
@@ -7507,12 +7507,12 @@
 
   /** 对象级钩子：房间 SrvLink / P2P 链路都走这里，不触碰 WebSocket 原型。 */
   function scopeWrapLink(link, kind) {
-    if (!link || link.__solScope) {
+    if (!link || link.__erosScope) {
       return false;
     }
 
     try {
-      Object.defineProperty(link, '__solScope', { value: true, configurable: true });
+      Object.defineProperty(link, '__erosScope', { value: true, configurable: true });
     } catch {
       return false;
     }
@@ -7593,12 +7593,12 @@
   function scopeWrapMc(net) {
     const ws = net && net.ws;
 
-    if (!ws || ws.__solScopeMc) {
+    if (!ws || ws.__erosScopeMc) {
       return false;
     }
 
     try {
-      Object.defineProperty(ws, '__solScopeMc', { value: true, configurable: true });
+      Object.defineProperty(ws, '__erosScopeMc', { value: true, configurable: true });
     } catch {
       return false;
     }
@@ -7867,7 +7867,7 @@
 
   /** 只给房间 ws 实例加 own 的 send，原型一律不动。 */
   function scopeWatchWs(ws, url) {
-    if (!ws || ws.__solScopeWs || typeof ws.send !== 'function') {
+    if (!ws || ws.__erosScopeWs || typeof ws.send !== 'function') {
       return false;
     }
 
@@ -7876,7 +7876,7 @@
     }
 
     try {
-      Object.defineProperty(ws, '__solScopeWs', { value: true, configurable: true });
+      Object.defineProperty(ws, '__erosScopeWs', { value: true, configurable: true });
     } catch {
       return false;
     }
@@ -8070,7 +8070,7 @@
 
     const Native = self.WebSocket;
 
-    if (typeof Native !== 'function' || Native.__solScopeCtor) {
+    if (typeof Native !== 'function' || Native.__erosScopeCtor) {
       return false;
     }
 
@@ -8091,7 +8091,7 @@
         }
       });
 
-      Object.defineProperty(proxy, '__solScopeCtor', { value: true, configurable: true });
+      Object.defineProperty(proxy, '__erosScopeCtor', { value: true, configurable: true });
     } catch {
       return false;
     }
@@ -8214,8 +8214,8 @@
       if (g && g.p2pGuest && typeof g.p2pGuest.onMsg === 'function') {
         const guest = g.p2pGuest;
 
-        if (!guest.__solScopeGuest) {
-          Object.defineProperty(guest, '__solScopeGuest', { value: true, configurable: true });
+        if (!guest.__erosScopeGuest) {
+          Object.defineProperty(guest, '__erosScopeGuest', { value: true, configurable: true });
           scopeWrapLink(guest, 'p2p');
         }
       }
@@ -8225,8 +8225,8 @@
       if (g && g.p2pHost && typeof g.p2pHost.onMsg === 'function') {
         const host = g.p2pHost;
 
-        if (!host.__solScopeHost) {
-          Object.defineProperty(host, '__solScopeHost', { value: true, configurable: true });
+        if (!host.__erosScopeHost) {
+          Object.defineProperty(host, '__erosScopeHost', { value: true, configurable: true });
 
           const rawHostIn = host.onMsg;
 
@@ -11073,7 +11073,7 @@
           }
         }
 
-        g.__solF = ((g && g.__solF) || 0) + 1;
+        g.__erosF = ((g && g.__erosF) || 0) + 1;
 
         // 本帧错误表：step 恢复后错误立即消失，诊断接口反映"此刻仍在抛错"的 step
         const frameErrs = Object.create(null);
