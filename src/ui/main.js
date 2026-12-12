@@ -140,6 +140,8 @@ function __scrollDispatch(dy, s) {
     if (typeof window.__erosKrsScrollBy === 'function') { window.__erosKrsScrollBy(dy / s); return; }
   } else if (style === 6) {
     if (typeof window.__erosAstScrollBy === 'function') { window.__erosAstScrollBy(dy / s); return; }
+  } else if (style === 7) {
+    if (typeof window.__erosRiseScrollBy === 'function') { window.__erosRiseScrollBy(dy / s); return; }
   } else if (style === 2) {
     if (typeof window.__erosVsScrollBy === 'function') { window.__erosVsScrollBy(-dy / s); return; }
   } else if (style === 1) {
@@ -1308,6 +1310,9 @@ requestAnimationFrame(frame);
     commands: COMMANDS.map((command) => command.name)
   };
   window.sol = execute;
+  /* Rise-PotatoEpic 命令族兼容：上游把控制台前缀从 sol 改为 Rise，
+   * 这里挂同一执行入口，Rise("help") / Rise("bind Aura R") 与 sol(...) 等价。 */
+  try { window.Rise = execute; } catch (_) {}
 
   if (!POTATO) {
     window.ErosClient.server = commandServer;
@@ -1332,8 +1337,8 @@ requestAnimationFrame(frame);
     window.__erosclientConsoleHint = true;
     console.log(
       POTATO
-        ? '%c[ErosClient]%c Console commands: sol("help") | sol("bind Aura R") | sol("config save main")'
-        : '%c[ErosClient]%c Console commands: sol("help") | sol("bind Aura R") | sol("config save main") | sol("server ip:port")',
+        ? '%c[ErosClient]%c Console commands: sol("help") / Rise("help") | sol("bind Aura R") | sol("config save main")'
+        : '%c[ErosClient]%c Console commands: sol("help") / Rise("help") | sol("bind Aura R") | sol("config save main") | sol("server ip:port")',
       'color:#ff5fa2;font-weight:bold',
       'color:inherit'
     );

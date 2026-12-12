@@ -1,0 +1,152 @@
+{
+  "manifest_version": 3,
+  "name": "Rise",
+  "short_name": "Rise",
+  "version": "2.0.0",
+  "description": "Rise utilities for Potato Epic.",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Toggle Rise ClickGUI",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.bilibili.com/toy/potatoepic/index.html"
+      ],
+      "js": [
+        "extension/protocol.js",
+        "extension/controller.js",
+        "extension/token-login.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://www.bilibili.com/toy/potatoepic/index.html"
+      ],
+      "css": [
+        "extension/overlay.css"
+      ],
+      "js": [
+        "extension/boot.js",
+        "js/core.js",
+        "modules/Visual/ClickGui.js",
+        "modules/Visual/RiseThemes.js",
+        "modules/Visual/RiseDirect.js",
+        "modules/Visual/TargetHUD.js",
+        "modules/Visual/Esp2D.js",
+        "modules/Visual/NameTags.js",
+        "modules/Visual/FpsCounter.js",
+        "modules/Visual/BpsCounter.js",
+        "modules/Visual/Keystrokes.js",
+        "modules/Visual/HudEditor.js",
+        "modules/Misc/ToggleSounds.js",
+        "modules/Visual/ESP.js",
+        "modules/Combat/AimBot.js",
+        "modules/Combat/TriggerBot.js",
+        "modules/Combat/NoRecoil.js",
+        "modules/Misc/KillSound.js",
+        "modules/Combat/KillAura.js",
+        "modules/Combat/InfAmmo.js",
+        "modules/Combat/FastShot.js",
+        "modules/Misc/UIDSpoof.js",
+        "modules/Misc/DeviceSpoof.js",
+        "modules/Misc/UnLock.js",
+        "modules/Movement/Speed.js",
+        "modules/Movement/Flight.js",
+        "modules/Movement/FastStop.js",
+        "modules/Player/GodMode.js",
+        "modules/Player/CreativeInv.js",
+        "modules/Misc/TEST.js",
+        "modules/Misc/CookieLogin.js",
+        "js/main.js",
+        "js/commands.js",
+        "extension/page.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.bilibilitoy.com/toy/potatoepic/*"
+      ],
+      "js": [
+        "extension/potato-key-bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.bilibilitoy.com/toy/potatoepic/*"
+      ],
+      "js": [
+        "extension/native-guard.js",
+        "extension/potato-game-bridge.js",
+        "extension/creative-legacy.js",
+        "modules/Visual/ESP.js",
+        "modules/Visual/Esp2D.js",
+        "modules/Combat/AimBot.js",
+        "modules/Combat/TriggerBot.js",
+        "modules/Combat/NoRecoil.js",
+        "modules/Misc/KillSound.js",
+        "modules/Combat/KillAura.js",
+        "modules/Combat/InfAmmo.js",
+        "modules/Combat/FastShot.js",
+        "modules/Misc/UIDSpoof.js",
+        "modules/Misc/DeviceSpoof.js",
+        "modules/Misc/UnLock.js",
+        "modules/Movement/Speed.js",
+        "modules/Movement/Flight.js",
+        "modules/Movement/FastStop.js",
+        "modules/Player/GodMode.js",
+        "modules/Player/CreativeInv.js",
+        "modules/Misc/TEST.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/fonts/*",
+        "assets/audio/*",
+        "assets/img/notch.png",
+        "rise/*",
+        "extension/cookie-writer.html",
+        "extension/cookie-writer.js"
+      ],
+      "matches": [
+        "https://www.bilibili.com/*"
+      ]
+    }
+  ],
+  "permissions": [
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://*.bilibili.com/*",
+    "https://*.biligame.com/*",
+    "https://*.bilibili.cn/*",
+    "https://*.huasheng.cn/*"
+  ]
+}

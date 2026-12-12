@@ -1,0 +1,34 @@
+
+#rise-root,
+#rise-root * {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+#rise-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  overflow: hidden;
+  background: transparent;
+  color-scheme: dark;
+  
+
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+#rise-root:focus {
+  outline: none;
+}
+
+#rise-root #hud {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}

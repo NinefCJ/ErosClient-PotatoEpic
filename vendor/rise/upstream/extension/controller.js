@@ -1,0 +1,266 @@
+
+
+(() => {
+  'use strict';
+
+  const Protocol = globalThis.RiseProtocol;
+
+  if (!Protocol || !Protocol.isTargetLocation(window.location)) {
+    return;
+  }
+
+  if (window.__riseControllerV1) {
+    return;
+  }
+
+  Object.defineProperty(window, '__riseControllerV1', {
+    value: true,
+    configurable: false,
+    enumerable: false,
+    writable: false
+  });
+
+  const FONT_FACES = [
+    ['Product Sans', 400, 'Product-Sans.ttf'],
+    ['Product Sans', 700, 'Product-Sans-Bold.ttf'],
+    ['Mojangles', 400, 'Mojangles.ttf'],
+    ['Mojangles', 700, 'Mojangles-Bold.ttf'],
+    ['Tenacity Icons', 400, 'Tenacity-Icons.ttf']
+  ];
+  const KEY_CHANNEL = 'rise-key';
+
+  function injectFonts() {
+    const host = document.head || document.documentElement;
+
+    if (!host || document.getElementById('rise-fonts')) {
+      return;
+    }
+
+    const style = document.createElement('style');
+    style.id = 'rise-fonts';
+    style.textContent = FONT_FACES.map(([family, weight, file]) => (
+      `@font-face{font-family:"${family}";font-weight:${weight};font-display:block;` +
+      `src:url("${chrome.runtime.getURL(`assets/fonts/${file}`)}") format("truetype")}`
+    )).join('\n');
+
+    host.append(style);
+  }
+
+  function scheduleFontInjection() {
+    if (document.documentElement) {
+      try {
+        injectFonts();
+      } catch {
+
+      }
+    }
+
+    if (!document.getElementById('rise-fonts')) {
+      document.addEventListener('DOMContentLoaded', injectFonts, { once: true });
+    }
+  }
+
+  function exposeAudioBase() {
+    const root = document.documentElement;
+
+    if (root && !root.hasAttribute('data-rise-audio-base')) {
+      root.setAttribute('data-rise-audio-base', chrome.runtime.getURL('assets/audio/'));
+    }
+  }
+
+
+  function exposeNotch() {
+    const root = document.documentElement;
+
+    if (root && !root.hasAttribute('data-rise-notch')) {
+      root.setAttribute('data-rise-notch', chrome.runtime.getURL('assets/img/notch.png'));
+    }
+  }
+
+  function exposeGameName() {
+    const root = document.documentElement;
+
+    if (root && !root.hasAttribute('data-rise-game')) {
+      root.setAttribute('data-rise-game', 'potatoepic');
+    }
+  }
+
+  function emitUiEvent(type) {
+    document.dispatchEvent(new CustomEvent(type));
+  }
+
+  function isUiOpen() {
+    return Boolean(document.documentElement?.hasAttribute('data-rise-open'));
+  }
+
+  function gameFrames() {
+    const frames = [];
+
+    for (const frame of document.querySelectorAll('iframe')) {
+      try {
+        const url = new URL(frame.src, location.href);
+
+        if (url.origin === Protocol.GAME.origin && url.pathname.startsWith(Protocol.GAME.pathPrefix)) {
+          frames.push(frame);
+        }
+      } catch {
+
+      }
+    }
+
+    return frames;
+  }
+
+  function isGameFrameSource(source) {
+    if (!source) {
+      return false;
+    }
+
+    return gameFrames().some((frame) => frame.contentWindow === source);
+  }
+
+  function broadcastUiState() {
+    const open = isUiOpen();
+    const message = {
+      channel: Protocol.GAME.channel,
+      type: 'state',
+      open
+    };
+
+    for (const frame of gameFrames()) {
+      try {
+        frame.contentWindow?.postMessage(message, Protocol.GAME.origin);
+      } catch {
+
+      }
+    }
+  }
+
+  function setupUiStateBroadcast() {
+    const root = document.documentElement;
+
+    if (!root) {
+      document.addEventListener('DOMContentLoaded', setupUiStateBroadcast, { once: true });
+      return;
+    }
+
+    new MutationObserver(broadcastUiState).observe(root, {
+      attributes: true,
+      attributeFilter: ['data-rise-open']
+    });
+  }
+
+  function handleGameMessage(event) {
+    if (event.origin !== Protocol.GAME.origin) {
+      return;
+    }
+
+    if (!isGameFrameSource(event.source)) {
+      return;
+    }
+
+    const data = event.data;
+
+    if (!data || typeof data !== 'object') {
+      return;
+    }
+
+    if (data.channel === KEY_CHANNEL) {
+      if (data.type !== 'key' || data.key !== 'Escape') {
+        return;
+      }
+
+      const request = new CustomEvent('rise:key', {
+        detail: {
+          key: data.key,
+          keyCode: Number(data.keyCode) || 0,
+          handled: false
+        }
+      });
+
+      window.dispatchEvent(request);
+      return;
+    }
+
+    if (data.channel !== Protocol.GAME.channel || typeof data.type !== 'string') {
+      return;
+    }
+
+    if (data.type === 'hello') {
+      event.source.postMessage(
+        {
+          channel: Protocol.GAME.channel,
+          type: 'ack',
+          open: isUiOpen()
+        },
+        Protocol.GAME.origin
+      );
+      return;
+    }
+
+    if (data.type === 'toggle') {
+      emitUiEvent(Protocol.UI_EVENTS.TOGGLE);
+      return;
+    }
+
+    if (data.type === 'close') {
+      emitUiEvent(Protocol.UI_EVENTS.CLOSE);
+    }
+  }
+
+  function getState() {
+    const host = document.getElementById('rise-root');
+    const root = document.documentElement;
+
+    return {
+      open: Boolean(root?.hasAttribute('data-rise-open')),
+      mounted: Boolean(host),
+      target: Protocol.TARGET.href
+    };
+  }
+
+  function handleRuntimeMessage(message, sender, sendResponse) {
+    if (sender.id !== chrome.runtime.id) {
+      return false;
+    }
+
+    if (!Protocol.isExtensionMessage(message)) {
+      return false;
+    }
+
+    switch (message.type) {
+      case Protocol.MESSAGES.GET_STATE:
+        sendResponse({ ok: true, state: getState() });
+        return false;
+
+      case Protocol.MESSAGES.OPEN:
+        emitUiEvent(Protocol.UI_EVENTS.OPEN);
+        sendResponse({ ok: true, state: getState() });
+        return false;
+
+      case Protocol.MESSAGES.CLOSE:
+        emitUiEvent(Protocol.UI_EVENTS.CLOSE);
+        sendResponse({ ok: true, state: getState() });
+        return false;
+
+      case Protocol.MESSAGES.TOGGLE:
+        emitUiEvent(Protocol.UI_EVENTS.TOGGLE);
+        sendResponse({ ok: true, state: getState() });
+        return false;
+
+      default:
+        return false;
+    }
+  }
+
+  chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+  window.addEventListener('message', handleGameMessage);
+  setupUiStateBroadcast();
+  scheduleFontInjection();
+  exposeAudioBase();
+  exposeNotch();
+  exposeGameName();
+  document.addEventListener('DOMContentLoaded', exposeAudioBase, { once: true });
+  document.addEventListener('DOMContentLoaded', exposeNotch, { once: true });
+  document.addEventListener('DOMContentLoaded', exposeGameName, { once: true });
+})();

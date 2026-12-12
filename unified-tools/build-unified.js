@@ -257,6 +257,24 @@ function main() {
       for (const rel of STANDALONE) {
         write(path.join(r, rel), src(rel));
       }
+
+      /* Rise UI 引擎资源（vendor/rise）：用 LoHJG/rise-potatoepic v2.0.0 的完整
+       * 引擎覆盖 1.9.27 骨架里那份旧版。包含 app.js / interface.js / imgui.js /
+       * wasm loader / 5 个字体 / 39 套主题 / flags、keycolors 数据。
+       * 只覆盖资源，不改动 manifest（骨架已声明 web_accessible_resources: rise/*）。 */
+      const riseVendor = path.join(UNIFIED, 'vendor', 'rise');
+      const riseDest = path.join(r, 'rise');
+      if (fs.existsSync(riseVendor)) {
+        mkdir(riseDest);
+        (function walkRise(dir) {
+          for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+            const from = path.join(dir, ent.name);
+            const to = path.join(riseDest, path.relative(riseVendor, from));
+            if (ent.isDirectory()) { mkdir(to); walkRise(from); }
+            else if (fs.statSync(from).size) fs.copyFileSync(from, to);
+          }
+        })(riseVendor);
+      }
     }
 
     zip(dest, path.join(OUT, 'ErosClient-v' + VERSION + '-' + v + '.zip'));

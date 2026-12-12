@@ -58,6 +58,8 @@ const CN_MODS={
   HudEditor:'界面编辑器',InfAmmo:'无限弹药',InfiniteAura:'无限光环',InfoHud:'信息面板',
   Interface:'界面',InventoryMove:'背包移动',ItemESP:'物品透视',ItemInfo:'物品信息',
   KeyStats:'按键统计',Keystrokes:'按键显示',KillFeed:'击杀提示',KillSound:'击杀音效',
+  KillAura:'自动攻击',CookieLogin:'Cookie 登录',TEST:'测试模块',TargetHUD:'目标信息','Rise TargetHUD':'Rise 目标信息',
+  '2D ESP':'二维透视','BPS Counter':'每秒点击',
   KillSuit:'击杀套装',LevelInfo:'等级信息',LoginSpoof:'登录伪装',LongJump:'长跳',
   LowAmmoAlert:'低弹药提醒',LowEndBoost:'性能探针',Memory:'内存显示','MidClick Action':'中键动作',
   MobAlert:'生物提醒',MobAura:'生物光环',ModBridge:'模块桥',Moonwalk:'月球漫步',
@@ -77,7 +79,7 @@ const CN_MODS={
   Slide:'滑铲',Smooth:'平滑',SpawnerESP:'刷怪笼透视',Spectate:'旁观',Speed:'速度',
   'Speed Meter':'速度计',SpreadGate:'散布闸门',Sprint:'疾跑',SprintJump:'疾跑跳',
   StaffAlert:'管理提醒',StepUp:'自动上台阶',StopOnShoot:'射击急停',Strafe:'侧移',
-  Surround:'环绕',TargetHUD:'目标信息',TargetStrafe:'目标绕圈',TargetSwitch:'目标切换',
+  Surround:'环绕',TargetHUD:'目标信息','Rise TargetHUD':'Rise 目标信息',TargetStrafe:'目标绕圈',TargetSwitch:'目标切换',
   TeamPanel:'队伍面板',Teams:'队伍',ThirdPersonView:'第三人称',Timer:'计时器',
   ToggleSounds:'切换音效',Tracers:'追踪线',TriggerBot:'自动扳机',UIDSpoof:'UID 伪装',
   UnLock:'解锁',Velocity:'速度控制',ViewCone:'视野锥',ViewLock:'视角锁定',
@@ -883,6 +885,12 @@ function drawClickGui(dt){
       try{ drawAstolfoClickGui(a,dt||0.016); }catch(_ae){ try{ window.__astolfoErr=String((_ae&&_ae.stack)||_ae); }catch(__){} }
       return;
     }
+    // Rise：移植自 LoHJG/rise-potatoepic v2.0.0 的 ImGui 风格皮肤（canvas 复刻）
+    if(stName==='Rise'&&typeof drawRiseClickGui==='function'){
+      if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_rd){} }
+      try{ drawRiseClickGui(a,dt||0.016); }catch(_re){ try{ window.__riseErr=String((_re&&_re.stack)||_re); }catch(__){} }
+      return;
+    }
   }
   if(bgImg){
     // 整页 img 挂 backdrop blur 很贵，而且逐帧写 style 会让合成器不停重建图层，
@@ -1311,7 +1319,7 @@ register({
   nm:{l:"clickgui",ls:"click gui",n:"ClickGui",ns:"Click Gui"},
   disp:"Style",
   settings:[
-    {t:"e",n:"Style",d:"The style of the ClickGui.",v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]},
+    {t:"e",n:"Style",d:"The style of the ClickGui.",v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]},
     {t:"e",n:"Opai Color",d:"Samsara 配色（Lavender / Light Pink）。",v:0,vals:["Lavender","Light Pink"]},
     {t:"e",n:"Moon Color",d:"Moon 配色种子（Material 3 / HCT）。",v:0,vals:["Seed1","Seed2","Seed3","Seed4","Seed5","Seed6"]},
     {t:"e",n:"Animation",d:"The animation of the ClickGui.",v:1,vals:["Zoom","Bounce"]},
