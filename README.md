@@ -72,7 +72,7 @@
 
 ### 视觉与 UI
 
-**ClickGui 七套风格**（`Style` 设置切换）：
+**ClickGui 八套风格**（`Style` 设置切换）：
 
 | 索引 | 风格 | 说明 |
 | --- | --- | --- |
@@ -81,6 +81,7 @@
 | 4 | Moon | 移植自 MoonUI：Material 3 / HCT 白底、6 组配色种子 |
 | 5 | Krs | 移植自 KrsUI：NanoVG 浅色卡片、7 分类 |
 | 6 | Astolfo | 移植自 `perzeroo/Astolfo-Like-Clickgui`：彩色分类列、左键拖列/右键展开、模块彩色高亮、布尔/模式/数值三种设置行 |
+| 7 | **Rise** | 逐值复刻 `LoHJG/rise-potatoepic`：416×338 面板 + 100px 同心圆侧栏、10 分类、39 主题卡片 + 10 色筛选、7 语言页、脚本页、EXPO/flash 转场、5×5 方块控件 |
 
 Samsara/Moon/Krs 支持 `Opai Color` / `Moon Color` 配色切换，手机端页签分类 + 长按展开设置。
 移植规格与来源见 [`erosclient-docs/1.0.0-三套UI接入-Samsara默认.md`](erosclient-docs/1.0.0-三套UI接入-Samsara默认.md)

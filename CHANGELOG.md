@@ -20,11 +20,14 @@
 ### 新增
 
 - **Rise-PotatoEpic 全量移植**（`LoHJG/rise-potatoepic` v2.0.0）：ClickGui 新增第 8 套皮肤
-  `Rise`，39 套主题 + 4 模式（Modern/Wurst/Classic/Creida）+ 中文分类与模块名；
-  Rise 独有模块 `CookieLogin` / `TEST` / `Rise TargetHUD` / `2D ESP` / `BPS Counter` 落地，
-  `KillAura` 作为 alias 指向已有 `Aura`；`Rise("help")` 命令别名与 `sol(...)` 等价。
-  ImGui/wasm 引擎与 39 主题数据完整 vendor 到 `erosclient-unified/vendor/rise/`，
-  随 4 个扩展包分发。详见 `erosclient-docs/1.0.0-Rise移植.md`。
+  `Rise`，**逐值对照上游 `app.js`/`interface.js` 复刻**：416×338 面板 + 100px 同心圆侧栏、
+  10 分类、38px 模块行 + 5×5 方块控件、39 主题卡片 + 10 色筛选、7 语言页、脚本页、
+  EXPO/flash 转场、标题栏拖动；39 主题 + 4 模式（Modern/Wurst/Classic/Creida）+ 中文分类与模块名；
+  Rise 独有模块 `CookieLogin` / `TEST` / `Rise TargetHUD` / `2D ESP` / `BPS Counter` /
+  `UnLock` / `ToggleSounds` 落地，`KillAura` 作为 alias 指向已有 `Aura`；
+  `Rise("help")` 命令别名与 `sol(...)` 等价。ImGui/wasm 引擎与 39 主题数据完整 vendor
+  到 `erosclient-unified/vendor/rise/`，随 4 个扩展包分发。
+  详见 `erosclient-docs/1.0.0-Rise移植.md`。
 - **删除悼念段落**：README/CHANGELOG 中 Solstice-GoldenHour 悼念词已移除，仅保留上游事实引用。
 - **手机悬浮球**：右下角蓝色圆形 'E' 按钮，点击开关 ClickGui、可拖动、面板打开时半透明；
   仅移动端创建，touch/mouse 双通道。`window.__erosclientFab` 可诊断/隐藏。

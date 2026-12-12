@@ -43,22 +43,29 @@ ok('modules segment marker', rise.includes("window.__SXSEG='mods/rise.js'"));
 
 /* 3. 皮肤规格 */
 ok('skin 39 themes', (skin.match(/\{id:'/g) || []).length === 39);
-ok('skin 4 modes', skin.includes("const RISE_MODES = ['Modern','Wurst','Classic','Creida']"));
-ok('skin design PW/PH', skin.includes('DW=mob?560:760') && skin.includes('DH=mob?760:520'));
+ok('skin 4 modes', skin.includes("const RISE_MODES=['Modern','Wurst','Classic','Creida']"));
+ok('skin design PW/PH (upstream 416x338)', skin.includes('PW:416,PH:338') && skin.includes('SB:100'));
+ok('skin sidebar concentric circles', skin.includes('l*50/2') && skin.includes('1<<3|1'));
+ok('skin 10 categories', skin.includes("{key:'SEARCH',label:'搜索'") && skin.includes("{key:'LANGUAGE',label:'语言'"));
+ok('skin theme cards + color chips', skin.includes('themePlace') && skin.includes('RISE_KC'));
+ok('skin lang + script pages', skin.includes('function langScreen') && skin.includes('function scriptScreen'));
+ok('skin EXPO + flash transitions', skin.includes('const EXPO=') && skin.includes('RST.flash'));
 ok('skin category labels CN', skin.includes("key:'SEARCH',label:'搜索'") && skin.includes("label:'战斗'"));
+ok('skin upstream design constants', skin.includes('RISE={PW:416,PH:338,PR:12,SB:100'));
 ok('skin draw fn', skin.includes('function drawRiseClickGui'));
 ok('skin diagnostics', skin.includes('window.__erosclientRise=') && skin.includes('themes:RISE_THEMES.map'));
 ok('skin uses modName (CN)', skin.includes('modName(m)'));
-ok('skin theme switch', skin.includes('RST.theme=i') && skin.includes('RST.mode=i'));
+ok('skin theme switch', skin.includes('RST.theme=RISE_THEMES.indexOf(t)') && skin.includes('RST.mode=i'));
 ok('skin scroll hook', skin.includes('window.__erosRiseScrollBy'));
 ok('clickgui style includes Rise', u.includes('"Astolfo","Rise"]'));
 ok('clickgui dispatches Rise', u.includes("stName==='Rise'&&typeof drawRiseClickGui==='function'"));
 ok('touch dispatch Rise', main.includes('style === 7') && main.includes('window.__erosRiseScrollBy'));
 
 /* 4. 独有模块 */
-for (const n of ['CookieLogin', 'TEST', 'Rise TargetHUD', '2D ESP', 'BPS Counter']) {
+for (const n of ['CookieLogin', 'TEST', 'Rise TargetHUD', '2D ESP', 'BPS Counter', 'UnLock', 'ToggleSounds']) {
   ok('module ' + n + ' registered', rise.includes("name:'" + n + "'"));
 }
+ok('UnLock syncs rise-misc channel', rise.includes("channel:'rise-misc'") && rise.includes("module:'unlock'"));
 ok('KillAura alias to Aura', rise.includes("const _names=['KillAura'") && rise.includes("getMod('Aura')"));
 ok('no duplicate KillAura register', !rise.includes("name:'KillAura'"));
 ok('Rise command alias', main.includes('window.Rise = execute'));

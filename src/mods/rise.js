@@ -227,10 +227,51 @@ try{
   }
 }catch(_){}
 
+/* ---------- UnLock：解锁受限武器与外观（Rise 移植） ----------
+ * 上游 modules/Misc/UnLock.js 通过 rise-misc 通道把 enabled 同步到游戏帧，
+ * 游戏内 hook ToyWeaponAccess.canUse / GHProgress 档案。ErosClient 的账号解锁
+ * 与 LoginSpoof/AccountSuite 已覆盖同一权威面，这里只做通道同步与总开关，
+ * 避免在游戏帧里重复钩住同一批私有 API。 */
+function riseSyncUnlock(){
+  const m=getMod('UnLock'); if(!m)return;
+  const mode=m.settings.find(x=>x.n==='Mode');
+  const cfg={channel:'rise-misc',type:'config',module:'unlock',enabled:!!m.on,
+    mode:mode&&mode.vals?mode.vals[mode.v||0]:'全部'};
+  const f=riseFindFrame(); if(!f||!f.contentWindow)return;
+  try{f.contentWindow.postMessage(cfg,RISE_GAME_ORIGIN);}catch(_){}
+}
+register({
+  name:'UnLock',
+  desc:'解锁受限武器与外观（Rise 移植）',
+  cat:'Misc',
+  nm:{l:'unlock',ls:'un lock',n:'UnLock',ns:'Un Lock'},
+  alias:['解锁','Rise 解锁'],
+  settings:[
+    {t:'e',n:'Mode',d:'解锁范围',k:'riseUnlockMode',v:0,vals:['全部','仅武器','仅外观']}
+  ],
+  onRender:riseSyncUnlock,
+  onEnable(){riseSyncUnlock();}
+});
+
+/* ---------- ToggleSounds：切换模块时播放音效（Rise 移植） ---------- */
+register({
+  name:'ToggleSounds',
+  desc:'切换模块时播放 Rise 音效（Rise 移植）',
+  cat:'Misc',
+  nm:{l:'togglesounds',ls:'toggle sounds',n:'ToggleSounds',ns:'Toggle Sounds'},
+  alias:['切换音效','Rise 音效'],
+  defaultOn:false,
+  settings:[
+    {t:'e',n:'Sound',d:'音效包',k:'riseToggleSound',v:1,vals:['Smooth','Celestial','Nursultan']},
+    {t:'n',n:'Volume',d:'音量',k:'riseToggleVol',v:1,min:0,max:1,step:0.1}
+  ],
+  onEnable(){}
+});
+
 /* ---------- 诊断出口 ---------- */
 try{
   window.__erosclientRiseModules={
-    ported:['CookieLogin','TEST','Rise TargetHUD','2D ESP','BPS Counter'],
+    ported:['CookieLogin','TEST','Rise TargetHUD','2D ESP','BPS Counter','UnLock','ToggleSounds'],
 aliases:['KillAura -> Aura'],
     upstream:'github.com/LoHJG/rise-potatoepic@main',
     version:'2.0.0',

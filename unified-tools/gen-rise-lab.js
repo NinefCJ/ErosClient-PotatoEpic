@@ -9,7 +9,7 @@ const skin = fs.readFileSync(path.join(ROOT, 'erosclient-unified', 'src', 'modul
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>Rise Skin Lab</title>
 <style>body{margin:0;background:#0c0d12;color:#eee;font-family:system-ui}canvas{display:block}</style></head><body>
 <canvas id="c" width="900" height="620"></canvas>
-<pre id="log" style="position:absolute;left:8px;top:8px;font:12px monospace;color:#0f0;background:#000a;padding:6px"></pre>
+<pre id="log" style="position:absolute;right:8px;bottom:8px;font:11px monospace;color:#0f0;background:#000a;padding:6px"></pre>
 <script>
 window.__RESULT={errors:[]};
 const cv=document.getElementById('c');
@@ -19,15 +19,15 @@ const S={mx:0,my:0,clicked:[false,false,false],inScale:1,anim:1};
 const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
 const rgb=(c,a=1)=>'rgba('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+','+clamp(a,0,1)+')';
 const MODS=[
-  {name:'ClickGui',on:true,settings:[{n:'Style',t:'e',v:7,vals:['Modern','Fatality','Vesper','Samsara','Moon','Krs','Astolfo','Rise']}]},
-  {name:'Aura',on:true,settings:[{n:'Mode',t:'e',v:0,vals:['Single','Multi']},{n:'Range',t:'n',v:20,min:1,max:100,step:1}]},
-  {name:'AimBot',on:false,settings:[{n:'Smooth',t:'n',v:4,min:1,max:20,step:0.1}]},
-  {name:'ESP',on:true,settings:[{n:'Box',t:'b',v:1}]},
-  {name:'Speed',on:false,settings:[]},
-  {name:' creativity ',on:false,settings:[]}
+  {name:'ClickGui',desc:'The style of the ClickGui.',on:true,cat:'Visual',settings:[{n:'Style',t:'e',v:7,vals:['Modern','Fatality','Vesper','Samsara','Moon','Krs','Astolfo','Rise']}]},
+  {name:'Aura',desc:'Automatically attacks nearby targets',on:true,cat:'Combat',settings:[{n:'Mode',t:'e',v:0,vals:['Single','Multi']},{n:'Range',t:'n',v:20,min:1,max:100,step:1},{n:'Auto Block',t:'b',v:1}]},
+  {name:'AimBot',desc:'Aims at the closest target',on:false,cat:'Combat',settings:[{n:'Smooth',t:'n',v:4,min:1,max:20,step:0.1},{n:'FOV',t:'n',v:30,min:1,max:180,step:1}]},
+  {name:'ESP',desc:'Highlights entities through walls',on:true,cat:'Visual',settings:[{n:'Box',t:'b',v:1}]},
+  {name:'Speed',desc:'Increases movement speed',on:false,cat:'Movement',settings:[{n:'Multiplier',t:'n',v:2,min:1,max:10,step:0.1}]},
+  {name:' creativity ',desc:'Test module',on:false,cat:'Misc',settings:[]}
 ];
 const CATS=['Combat','Movement','Player','Visual','Misc','Sandbox'];
-const BY_CAT=CATS.map((c,i)=>MODS.filter(m=>i===0||i===3));
+const BY_CAT=CATS.map((c,i)=>MODS.filter(m=>m.cat===c));
 function modName(m){const CN={Aura:'光环',AimBot:'自动瞄准',ESP:'透视',Speed:'速度'};return CN[m.name]||m.name;}
 function getMod(n){return MODS.find(m=>m.name===n)||null;}
 function setModuleOn(m,v){m.on=!!v;}
@@ -41,6 +41,10 @@ ${skin}
 function log(s){document.getElementById('log').textContent+=s+'\\n';}
 window.__RESULT.skinLoaded = typeof drawRiseClickGui==='function';
 try{
+  // 先画一帧让诊断出口注入，再切到“战斗”分类展示模块行/开关/设置
+  drawRiseClickGui(1,0.016);
+  if(window.__erosclientRise&&typeof window.__erosclientRise.setCat==='function')window.__erosclientRise.setCat(1);
+  if(window.__erosclientRise&&typeof window.__erosclientRise.expand==='function')window.__erosclientRise.expand('Aura',true);
   for(let i=0;i<6;i++){
     S.mx=250+i*30;S.my=200;
     drawRiseClickGui(1,0.016);
