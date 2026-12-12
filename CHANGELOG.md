@@ -28,6 +28,12 @@
   `Rise("help")` 命令别名与 `sol(...)` 等价。ImGui/wasm 引擎与 39 主题数据完整 vendor
   到 `erosclient-unified/vendor/rise/`，随 4 个扩展包分发。
   详见 `erosclient-docs/1.0.0-Rise移植.md`。
+- **Rise Interface HUD + frost 毛玻璃 + NameTags 3D 投影**（补移植上游 `RiseDirect.js`/`interface.js`）：
+  新增独立 `Rise Interface` 模块，逐值复刻 4 模式（Modern/Wurst/Classic/Creida）与 30 项设置，
+  含主题色 ArrayList、`Eros` 水印、XYZ/Seed/时间/FPS/Ping、自定义客户端名，中文模块名；
+  DOM `backdrop-filter` 毛玻璃层按 HUD 矩形动态定位、随 Shaders 开关；
+  `erosclient-nametags` 通道把游戏帧 8 角点 3D 包围盒投影成屏幕名牌（血量/队友/增幅）。
+  三块均默认关闭、零降级，不替换现有 HUD 模块；诊断 `__erosclientRiseHud.*`。
 - **删除悼念段落**：README/CHANGELOG 中 Solstice-GoldenHour 悼念词已移除，仅保留上游事实引用。
 - **手机悬浮球**：右下角蓝色圆形 'E' 按钮，点击开关 ClickGui、可拖动、面板打开时半透明；
   仅移动端创建，touch/mouse 双通道。`window.__erosclientFab` 可诊断/隐藏。

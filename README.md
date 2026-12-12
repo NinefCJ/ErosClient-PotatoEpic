@@ -87,6 +87,12 @@ Samsara/Moon/Krs 支持 `Opai Color` / `Moon Color` 配色切换，手机端页�
 移植规格与来源见 [`erosclient-docs/1.0.0-三套UI接入-Samsara默认.md`](erosclient-docs/1.0.0-三套UI接入-Samsara默认.md)
 与 [`erosclient-docs/1.0.0-Astolfo接入与Fatality完善.md`](erosclient-docs/1.0.0-Astolfo接入与Fatality完善.md)。
 
+**Rise Interface HUD**（独立模块，默认关闭，零降级）：4 模式（Modern/Wurst/Classic/Creida）+
+30 项设置，复刻 `LoHJG/rise-potatoepic` 的 HUD 语言——主题色 ArrayList、`Eros` 水印、
+XYZ/Seed/时间/FPS/Ping、DOM `backdrop-filter` 毛玻璃；配套 `Rise NameTags` 走
+`erosclient-nametags` 通道做 3D 包围盒投影名牌（血量/队友/增幅）。中文模块名，
+与现有 ArrayList/LevelInfo/Watermark 互不干扰。详见 [`1.0.0-Rise移植.md`](erosclient-docs/1.0.0-Rise移植.md)。
+
 灵动岛（轮廓 clip、弹簧动画、FPS Sparkline、Quick Actions）、HUD、
 水印、音乐播放器、Offscreen、RangeRing、HitRate 等。
 

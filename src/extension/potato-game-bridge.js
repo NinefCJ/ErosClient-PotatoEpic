@@ -696,6 +696,114 @@ try{
     }, PARENT_ORIGIN);
   }
 
+  /* ── Rise 3D NameTags 投影通道 ──────────────────────────────────────────
+   * 上游 LoHJG/rise-potatoepic 的 NameTags 走 rise-nametags 通道：游戏帧把
+   * 每个实体的 3D 包围盒 8 角点用相机 VP 矩阵投影成屏幕矩形，外框 canvas 再画
+   * 名字/血条。这里按 ErosClient 契约复刻，通道前缀改为 erosclient-nametags。
+   * 只在启用时投影，默认关闭 -> 零降级。 */
+  const NAME_TAG_ANIMALS = /^(pig|cow|sheep|chicken|rabbit|horse|donkey|mule|llama|cat|ocelot|wolf|fox|bee|turtle|frog|tadpole|axolotl|panda|polar_bear|mooshroom|parrot|bat|squid|glow_squid|dolphin|cod|salmon|pufferfish|tropical_fish|goat|camel|sniffer|allay)$/;
+  let nameTagConfig = { enabled: false, player: true, invisibles: false, animals: false, mobs: false, teammates: true };
+  let lastNameTagsAt = 0;
+  const nameTagCorners = Array.from({ length: 8 }, () => [0, 0, 0]);
+
+  function projectNameTag(point, camera, vw, vh) {
+    const dx = point.x - camera.position.x;
+    const dy = point.y - camera.position.y;
+    const dz = point.z - camera.position.z;
+    const forward = camera.forward || camera.direction || { x: 0, y: 0, z: 1 };
+    if (dx * forward.x + dy * forward.y + dz * forward.z <= 0.06) return null;
+    const p = point.clone ? point.clone() : makeVector(point.x, point.y, point.z);
+    if (typeof p.project === 'function') p.project(camera);
+    else camera.project(p, p);
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+    return [(p.x * 0.5 + 0.5) * vw, (-p.y * 0.5 + 0.5) * vh];
+  }
+
+  function postNameTags(now) {
+    if (window.parent === window || !nameTagConfig.enabled) return;
+    if (now - lastNameTagsAt < 100) return;
+    lastNameTagsAt = now;
+
+    try {
+      const vw = Number(window.innerWidth) || 1;
+      const vh = Number(window.innerHeight) || 1;
+      const list = [];
+      const gh = game?.state === 'play' ? getGH() : null;
+      const camera = gh?.debug?.gfx?.camera;
+      const player = gh?.debug?.player;
+
+      if (camera && player?.pos && Array.isArray(gh?.debug?.match?.actors)) {
+        for (const actor of gh.debug.match.actors) {
+          if (!actor?.pos || actor === player) continue;
+          const type = String(actor.type || 'player');
+          const isPlayer = type === 'player' || actor._entity?.xzDummy === true;
+          const isAnimal = !isPlayer && NAME_TAG_ANIMALS.test(type);
+          if (isPlayer && !nameTagConfig.player) continue;
+          if (isAnimal && !nameTagConfig.animals) continue;
+          if (!isPlayer && !isAnimal && !(nameTagConfig.mobs)) continue;
+          if (actor._entity?.invisible === true && !nameTagConfig.invisibles) continue;
+          if (isPlayer && Number(actor.team) === Number(player.team) && !nameTagConfig.teammates) continue;
+
+          const bounds = Array.isArray(actor.box) && actor.box.length >= 6
+            ? actor.box
+            : null;
+          const ax = Number(actor.pos.x) || 0;
+          const ay = Number(actor.pos.y) || 0;
+          const az = Number(actor.pos.z) || 0;
+          const ah = Number(actor.e?.h) > 0.2 ? Number(actor.e.h) : 1.8;
+          const minX = bounds ? bounds[0] : ax - 0.35;
+          const minY = bounds ? bounds[1] : ay + 0.01;
+          const minZ = bounds ? bounds[2] : az - 0.35;
+          const maxX = bounds ? bounds[3] : ax + 0.35;
+          const maxY = bounds ? bounds[4] : ay + ah + 0.02;
+          const maxZ = bounds ? bounds[5] : az + 0.35;
+          nameTagCorners[0][0]=minX;nameTagCorners[0][1]=minY;nameTagCorners[0][2]=minZ;
+          nameTagCorners[1][0]=minX;nameTagCorners[1][1]=minY;nameTagCorners[1][2]=maxZ;
+          nameTagCorners[2][0]=minX;nameTagCorners[2][1]=maxY;nameTagCorners[2][2]=minZ;
+          nameTagCorners[3][0]=minX;nameTagCorners[3][1]=maxY;nameTagCorners[3][2]=maxZ;
+          nameTagCorners[4][0]=maxX;nameTagCorners[4][1]=minY;nameTagCorners[4][2]=minZ;
+          nameTagCorners[5][0]=maxX;nameTagCorners[5][1]=minY;nameTagCorners[5][2]=maxZ;
+          nameTagCorners[6][0]=maxX;nameTagCorners[6][1]=maxY;nameTagCorners[6][2]=minZ;
+          nameTagCorners[7][0]=maxX;nameTagCorners[7][1]=maxY;nameTagCorners[7][2]=maxZ;
+
+          let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity, behind=false;
+          for (let i = 0; i < 8; i++) {
+            const c = nameTagCorners[i];
+            const sp = projectNameTag(makeVector(c[0], c[1], c[2]), camera, vw, vh);
+            if (!sp) { behind = true; break; }
+            if (sp[0] < left) left = sp[0];
+            if (sp[0] > right) right = sp[0];
+            if (sp[1] < top) top = sp[1];
+            if (sp[1] > bottom) bottom = sp[1];
+          }
+          if (behind || !Number.isFinite(left) || right-left < 1 || bottom-top < 2) continue;
+
+          list.push({
+            name: String(actor.name || ''),
+            hp: Number(actor.health) || 0,
+            maxHp: Math.max(1, Number(actor.maxHealth) || 20),
+            alive: actor.alive !== false,
+            invis: actor._entity?.invisible === true,
+            kind: isPlayer ? 'player' : isAnimal ? 'animal' : 'mob',
+            mate: Number(actor.team) === Number(player.team),
+            boost: Boolean(actor._entity?.effects?.damageBoost || actor._entity?.boost === true),
+            x: left, y: top, w: right-left, h: bottom-top
+          });
+        }
+      }
+
+      window.parent.postMessage({
+        channel: 'erosclient-nametags',
+        type: 'state',
+        list,
+        w: vw,
+        h: vh
+      }, PARENT_ORIGIN);
+    } catch {
+      /* 投影失败不能影响游戏帧 */
+    }
+  }
+
   let lastInputAt = 0;
 
   function postInputState(now) {
@@ -730,6 +838,7 @@ try{
     postLevelInfo(now);
     postTargetHud(now);
     postInputState(now);
+    postNameTags(now);
 
     if (game?.state === 'play' && !game.ui?.screen) {
       for (const callback of frameCallbacks) {
@@ -1033,6 +1142,19 @@ try{
 
     if (data.channel === 'erosclient-levelinfo' && data.type === 'request') {
       postLevelInfo(performance.now());
+      return;
+    }
+
+    /* 外框页打开 Rise 风格 NameTags 后下发投影配置 */
+    if (data.channel === 'erosclient-nametags' && data.type === 'config') {
+      nameTagConfig = {
+        enabled: Boolean(data.enabled),
+        player: data.player !== false,
+        invisibles: Boolean(data.invisibles),
+        animals: Boolean(data.animals),
+        mobs: Boolean(data.mobs),
+        teammates: data.teammates !== false
+      };
       return;
     }
 
