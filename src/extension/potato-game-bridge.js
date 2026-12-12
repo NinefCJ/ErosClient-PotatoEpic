@@ -705,18 +705,25 @@ try{
   let nameTagConfig = { enabled: false, player: true, invisibles: false, animals: false, mobs: false, teammates: true };
   let lastNameTagsAt = 0;
   const nameTagCorners = Array.from({ length: 8 }, () => [0, 0, 0]);
+  /* 零降级优化：8 个向量与投影输出复用。原实现每个实体的每个角点都要
+     makeVector + clone 两次对象分配（8×2=16 次/实体/100ms），低配机 GC 抖动明显。
+     向量每次 set() 覆盖为世界坐标，投影写回同一对象，输出逐字段不变。 */
+  const nameTagVectors = Array.from({ length: 8 }, () => makeVector());
+  const nameTagProj = [0, 0];
+  const nameKindCache = new Map();
 
-  function projectNameTag(point, camera, vw, vh) {
-    const dx = point.x - camera.position.x;
-    const dy = point.y - camera.position.y;
-    const dz = point.z - camera.position.z;
+  function projectNameTag(vec, camera, vw, vh, out) {
+    const dx = vec.x - camera.position.x;
+    const dy = vec.y - camera.position.y;
+    const dz = vec.z - camera.position.z;
     const forward = camera.forward || camera.direction || { x: 0, y: 0, z: 1 };
-    if (dx * forward.x + dy * forward.y + dz * forward.z <= 0.06) return null;
-    const p = point.clone ? point.clone() : makeVector(point.x, point.y, point.z);
-    if (typeof p.project === 'function') p.project(camera);
-    else camera.project(p, p);
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
-    return [(p.x * 0.5 + 0.5) * vw, (-p.y * 0.5 + 0.5) * vh];
+    if (dx * forward.x + dy * forward.y + dz * forward.z <= 0.06) return false;
+    if (typeof vec.project === 'function') vec.project(camera);
+    else camera.project(vec, vec);
+    if (!Number.isFinite(vec.x) || !Number.isFinite(vec.y)) return false;
+    out[0] = (vec.x * 0.5 + 0.5) * vw;
+    out[1] = (-vec.y * 0.5 + 0.5) * vh;
+    return true;
   }
 
   function postNameTags(now) {
@@ -737,7 +744,12 @@ try{
           if (!actor?.pos || actor === player) continue;
           const type = String(actor.type || 'player');
           const isPlayer = type === 'player' || actor._entity?.xzDummy === true;
-          const isAnimal = !isPlayer && NAME_TAG_ANIMALS.test(type);
+          let isAnimal = nameKindCache.get(type);
+          if (isAnimal === undefined){
+            isAnimal = NAME_TAG_ANIMALS.test(type);
+            nameKindCache.set(type, isAnimal);
+          }
+          if (isPlayer) isAnimal = false;
           if (isPlayer && !nameTagConfig.player) continue;
           if (isAnimal && !nameTagConfig.animals) continue;
           if (!isPlayer && !isAnimal && !(nameTagConfig.mobs)) continue;
@@ -769,12 +781,13 @@ try{
           let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity, behind=false;
           for (let i = 0; i < 8; i++) {
             const c = nameTagCorners[i];
-            const sp = projectNameTag(makeVector(c[0], c[1], c[2]), camera, vw, vh);
-            if (!sp) { behind = true; break; }
-            if (sp[0] < left) left = sp[0];
-            if (sp[0] > right) right = sp[0];
-            if (sp[1] < top) top = sp[1];
-            if (sp[1] > bottom) bottom = sp[1];
+            nameTagVectors[i].set(c[0], c[1], c[2]);
+            if (!projectNameTag(nameTagVectors[i], camera, vw, vh, nameTagProj)) { behind = true; break; }
+            const px = nameTagProj[0], py = nameTagProj[1];
+            if (px < left) left = px;
+            if (px > right) right = px;
+            if (py < top) top = py;
+            if (py > bottom) bottom = py;
           }
           if (behind || !Number.isFinite(left) || right-left < 1 || bottom-top < 2) continue;
 

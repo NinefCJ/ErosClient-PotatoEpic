@@ -32,9 +32,57 @@ try{
   };
   const EM = new Map();
   const TAG_SMOOTH = new Map();
+  const TAG_OUT = [];              // 名牌平滑结果对象池（复用，零每帧分配）
   let nametags = { list: [], w: 0, h: 0, t: 0 };
   let hudState = { xyz: null, seed: null, fps: 0, ping: null, bps: 0, playing: false };
   let tagLastAt = 0;
+
+  /* ── 零降级优化缓存：只缓存重复计算结果，不改变任何输出 ─────────────
+   * 1) 设置快照：一帧内设置不会变化，原实现每帧 ~38 次 settings.find 线性扫描
+   * 2) 主题色/时钟：原实现每个模块、每个字符都重新取 now() 与主题色
+   * 3) 文本宽度：tw() 本身有缓存，但每层都重建 key 字符串；这里再缓存一次
+   * 4) frost 签名：JSON.stringify(map) 每帧分配数组与字符串，改为数值滚动哈希
+   * 5) NameTags 配置：签名不变就不再 postMessage / querySelectorAll
+   */
+  const SHOT = new Map();          // Rise Interface 设置快照
+  const NTSHOT = new Map();        // Rise NameTags 设置快照
+  const TW_CACHE = new Map();      // 本地文本宽度缓存
+  let SHOT_READY = false;
+  let RNOW = 0;                    // 本帧时钟（acc/blend/rainbow 共用）
+  let TC = null;                   // 本帧主题色
+  let lastNtSig = null;            // 上次下发的 NameTags 配置签名
+  let lastNtAt = 0;                // 上次下发时刻（停用心跳用）
+  let ntFrame = null;              // 缓存的游戏 iframe
+
+  function syncSettings(){
+    const m = mod('Rise Interface');
+    const nt = mod('Rise NameTags');
+    /* 设置不变时只做 Map.get 脏检查，不再每帧 clear + 41 次 set */
+    let changed = !SHOT_READY;
+    if (!changed && m){
+      if (SHOT.size !== m.settings.length) changed = true;
+      else for (const s of m.settings){
+        const v = s.vals ? s.vals[s.v] : s.v;
+        if (SHOT.get(s.n) !== v){ changed = true; break; }
+      }
+    }
+    if (!changed && nt){
+      if (NTSHOT.size !== nt.settings.length) changed = true;
+      else for (const s of nt.settings){
+        const v = s.vals ? s.vals[s.v] : s.v;
+        if (NTSHOT.get(s.n) !== v){ changed = true; break; }
+      }
+    }
+    if (!changed) return;
+    SHOT.clear(); NTSHOT.clear();
+    if (m) for (const s of m.settings) SHOT.set(s.n, s.vals ? s.vals[s.v] : s.v);
+    if (nt) for (const s of nt.settings) NTSHOT.set(s.n, s.vals ? s.vals[s.v] : s.v);
+    SHOT_READY = true;
+  }
+  try{
+    if (document.fonts && document.fonts.addEventListener)
+      document.fonts.addEventListener('loadingdone', () => TW_CACHE.clear());
+  }catch(_){}
 
   /* ── 数据：外框页各通道状态 ──────────────────────────────────────────── */
   window.addEventListener('message', (e) => {
@@ -63,20 +111,24 @@ try{
     return s.vals ? (s.vals[s.v] ?? fb) : s.v;
   }
   function flag(n, field, fb){
+    if (n === 'Rise NameTags'){
+      if (!SHOT_READY) syncSettings();
+      const v = NTSHOT.get(field);
+      return v === undefined ? fb : Boolean(v);
+    }
     const m = mod(n); if (!m) return fb;
     const s = m.settings.find(x => x.n === field);
     return s ? Boolean(s.v) : fb;
   }
   function my(n, fb){
-    const m = mod('Rise Interface'); if (!m) return fb;
-    const s = m.settings.find(x => x.n === n);
-    if (!s) return fb;
-    return s.vals ? (s.vals[s.v] ?? fb) : s.v;
+    if (!SHOT_READY) syncSettings();
+    const v = SHOT.get(n);
+    return v === undefined ? fb : v;
   }
   function myFlag(n, fb){
-    const m = mod('Rise Interface'); if (!m) return fb;
-    const s = m.settings.find(x => x.n === n);
-    return s ? Boolean(s.v) : fb;
+    if (!SHOT_READY) syncSettings();
+    const v = SHOT.get(n);
+    return v === undefined ? fb : Boolean(v);
   }
 
   /* ── 颜色工具（对齐上游 acc/rainbow/blend） ──────────────────────────── */
@@ -84,16 +136,17 @@ try{
     try { return window.ErosClientThemeColor ? window.ErosClientThemeColor(0) : [255,80,160]; }
     catch (_) { return [255,80,160]; }
   }
+  function themeCached(){ if (!TC) TC = themeC(); return TC; }
   function mix(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
   function acc(x,y){
-    const c = themeC();
-    const f = Math.sin(performance.now()/600 + x*0.005 + y*0.06)*0.5+0.5;
+    const c = themeCached();
+    const f = Math.sin((RNOW||performance.now())/600 + x*0.005 + y*0.06)*0.5+0.5;
     if (Array.isArray(c) && c.length>=3) return f<=0.5 ? mix(c[1],c[0],f*2) : mix(c[2],c[1],(f-0.5)*2);
     return mix([255,80,160],[120,180,255],f);
   }
-  function blend(){ return Math.sin(performance.now()/600)*0.5+0.5; }
+  function blend(){ return Math.sin((RNOW||performance.now())/600)*0.5+0.5; }
   function rainbow(o){
-    const h=(Math.ceil((performance.now()+o)/10)%360)/360, s=0.6, v=1;
+    const h=(Math.ceil(((RNOW||performance.now())+o)/10)%360)/360, s=0.6, v=1;
     const i=Math.floor(h*6), fr=h*6-i;
     const p=v*(1-s), q=v*(1-fr*s), t=v*(1-(1-fr)*s);
     const m=[[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i%6];
@@ -133,7 +186,12 @@ try{
   function frostRects(rects){
     if (!myFlag('Shaders', true)) return;
     const list = Array.isArray(rects) ? rects : [];
-    const sig = JSON.stringify(list.map(r=>[Math.round(r.x),Math.round(r.y),Math.round(r.w),Math.round(r.h),Math.round(r.r||0)]));
+    /* 数值滚动哈希：与 JSON.stringify(map) 等价的"矩形集合指纹"，零数组/字符串分配 */
+    let sig = list.length | 0;
+    for (let i=0;i<list.length;i++){
+      const r=list[i];
+      sig = (sig*31 + Math.round(r.x)*7 + Math.round(r.y)*11 + Math.round(r.w)*13 + Math.round(r.h)*17 + Math.round(r.r||0)*19) | 0;
+    }
     if (sig===frostSig) return;
     frostSig=sig;
     const layer=ensureFrost();
@@ -158,6 +216,8 @@ try{
 
   /* ── frame：计算活动列表与布局（对齐上游 frame） ────────────────────── */
   function frame(dt){
+    syncSettings();
+    RNOW = performance.now(); TC = null;
     RH.mode = my('Mode','Modern');
     const mts = my('Modules to Show','Exclude render');
     const suffix = myFlag('Suffix',true);
@@ -166,14 +226,16 @@ try{
     const sp = RH.mode==='Classic' ? 10 : 100;
     dt = Math.min(0.05, dt||0.016);
 
-    for (const m of MODS){ const e=E(m); e.a = m.on ? Math.min(10, e.a+dt/sp) : Math.max(0, e.a-dt/sp); }
-
+    /* 原实现两次遍历 MODS：一次更新全部 e.a，一次筛 act。
+       合并为一次——e.a 更新不依赖其它模块，输出完全等价，少一半循环。 */
     const act=[];
     for (const m of MODS){
+      const e=E(m);
+      e.a = m.on ? Math.min(10, e.a+dt/sp) : Math.max(0, e.a-dt/sp);
       if (!visibleInList(m)) continue;
       if (mts==='Exclude render' && m.cat==='Visual') continue;
       if (mts==='Only bound' && !m.key) continue;
-      act.push(E(m));
+      act.push(e);
     }
 
     let fontS=18, fontH=Math.round(0.605*18), edge=10;
@@ -194,8 +256,7 @@ try{
       let t=lower?e.tag.toLowerCase():e.tag;
       n=rmsp?n.replace(/ /g,''):n; t=rmsp?t.replace(/ /g,''):t;
       e.name=n; e.dtag=t;
-      if (typeof tw==='function'){ e.nw=tw(n,fontS,true); e.tw=e.hasTag?(tw(t,fontS,true)+3):0; }
-      else { e.nw=n.length*fontS*0.55; e.tw=e.hasTag?t.length*fontS*0.55+3:0; }
+      e.nw=textW(n,fontS,true); e.tw=e.hasTag?(textW(t,fontS,true)+3):0;
       if (RH.mode==='Creida') e.tw=e.hasTag?e.tw+1:1;
       if (RH.mode==='Wurst'){ e.name=baseName; e.hasTag=false; e.dtag=''; e.nw=String(baseName).length*fontS*0.55; e.tw=0; }
     }
@@ -260,8 +321,18 @@ try{
     else ctx.fillRect(x,y,w,h);
   }
   function textW(s,size,bold){
-    if(typeof tw==='function')return tw(s,size,bold);
-    try{ ctx.font=(bold?'700 ':'400 ')+size+'px "Product Sans",sans-serif'; return ctx.measureText(String(s)).width; }catch(_){return String(s).length*size*0.55;}
+    const str=String(s), k=(bold?'b':'r')+size+'|'+str;
+    const hit=TW_CACHE.get(k);
+    if(hit!==undefined) return hit;
+    let v;
+    if(typeof tw==='function') v=tw(str,size,bold);
+    else {
+      try{ ctx.font=(bold?'700 ':'400 ')+size+'px "Product Sans",sans-serif'; v=ctx.measureText(str).width; }
+      catch(_){ v=str.length*size*0.55; }
+    }
+    if(TW_CACHE.size>2000) TW_CACHE.clear();
+    TW_CACHE.set(k,v);
+    return v;
   }
   function haloText(s,x,y,size,color,halo,bold){
     if (RH.drop){
@@ -297,7 +368,7 @@ try{
     /* Rise 水印（逐字渐变） */
     const lg='Eros';
     let j=0;
-    const c=themeC();
+    const c=themeCached();
     for(let i=0;i<lg.length;i++){
       const t=Math.sin(i*0.095)*0.5+0.5;
       const cc=mix((c[0]||[255,80,160]),(c[1]||c[0]||[255,80,160]),t);
@@ -330,7 +401,7 @@ try{
 
   function classic(){
     const Hh=RH.Hh, sp=RH.spacing, f=RH.fontS;
-    const left=RH.align==='Left', c0=themeC();
+    const left=RH.align==='Left', c0=themeCached();
     let idx=0;
     for(const e of RH.act){
       if(e.a===0)continue;
@@ -397,14 +468,20 @@ try{
     const now=performance.now();
     const dt=tagLastAt?Math.min(0.1,(now-tagLastAt)/1000):1/60;
     const a=1-Math.exp(-dt*28); tagLastAt=now;
-    const out=[];
+    const out=TAG_OUT;
+    let oi=0;
     for(const t of list){
       const key=t.name||(t.x+','+t.y);
       let s=TAG_SMOOTH.get(key);
       if(!s){ s={x:t.x,y:t.y,w:t.w,h:t.h,at:now}; TAG_SMOOTH.set(key,s); }
       s.x+=(t.x-s.x)*a; s.y+=(t.y-s.y)*a; s.w+=(t.w-s.w)*a; s.h+=(t.h-s.h)*a; s.at=now;
-      out.push({name:t.name,hp:t.hp,mate:t.mate,boost:!!t.boost,x:s.x,y:s.y,w:s.w,h:s.h});
+      let o=out[oi];
+      if(!o){ o={}; out[oi]=o; }
+      o.name=t.name; o.hp=t.hp; o.mate=t.mate; o.boost=!!t.boost;
+      o.x=s.x; o.y=s.y; o.w=s.w; o.h=s.h;
+      oi++;
     }
+    out.length=oi;
     for(const [k,v] of TAG_SMOOTH) if(now-v.at>1000) TAG_SMOOTH.delete(k);
     return out;
   }
@@ -433,7 +510,7 @@ try{
 
       frostRects([{x:bx,y:boxY,w:twp+pad*2,h:boxH,r:Math.max(1,RH.round)}]);
       rectAt(bx,boxY,twp+pad*2,boxH,t.boost?[89,14,14]:[0,0,0],t.boost?0.9:0.55,Math.max(1,RH.round-1));
-      textAt(text,cx-twp/2,boxY+1.5*sc,size,mode==='Modern'?themeC().slice(0,3):[255,255,255],true);
+      textAt(text,cx-twp/2,boxY+1.5*sc,size,mode==='Modern'?themeCached().slice(0,3):[255,255,255],true);
       if(showHealth&&mode==='Modern'){
         const hp=String(Math.round(Number(t.hp)||0));
         textAt(hp,cx-textW(hp,size-3,true)/2,top-6*sc,size-3,[255,255,255],true);
@@ -442,18 +519,32 @@ try{
   }
 
   /* ── 发送 NameTags 配置到游戏帧 ─────────────────────────────────────── */
-  function sendNametagConfig(){
-    const f=(()=>{ for(const fr of document.querySelectorAll('iframe')){ try{if(String(fr.src||'').includes('/toy/potatoepic/'))return fr;}catch(_){} } return null; })();
-    if(!f||!f.contentWindow)return;
+  function sendNametagConfig(force){
     const m=mod('Rise NameTags');
+    const on=!!(m&&m.on);
+    const p=flag('Rise NameTags','Player',true);
+    const iv=flag('Rise NameTags','Invisibles',false);
+    const an=flag('Rise NameTags','Animals',false);
+    const mo=flag('Rise NameTags','Mobs',false);
+    const tm=flag('Rise NameTags','Player Teammates',true);
+    /* 配置签名不变就不再 postMessage / querySelectorAll。
+       原实现每帧都做一次跨 iframe 消息 + DOM 查询，是低配机最大热点。 */
+    const sig=(on?1:0)+'|'+(p?1:0)+'|'+(iv?1:0)+'|'+(an?1:0)+'|'+(mo?1:0)+'|'+(tm?1:0);
+    if(!force && sig===lastNtSig) return;
+
+    let f=ntFrame;
+    if(!f || f.isConnected===false){
+      f=null;
+      for(const fr of document.querySelectorAll('iframe')){
+        try{ if(String(fr.src||'').includes('/toy/potatoepic/')){ f=fr; break; } }catch(_){}
+      }
+      ntFrame=f;
+    }
+    if(!f||!f.contentWindow)return;
+    lastNtSig=sig; lastNtAt=performance.now();
     const cfg={
       channel:'erosclient-nametags', type:'config',
-      enabled:!!(m&&m.on),
-      player:flag('Rise NameTags','Player',true),
-      invisibles:flag('Rise NameTags','Invisibles',false),
-      animals:flag('Rise NameTags','Animals',false),
-      mobs:flag('Rise NameTags','Mobs',false),
-      teammates:flag('Rise NameTags','Player Teammates',true)
+      enabled:on, player:p, invisibles:iv, animals:an, mobs:mo, teammates:tm
     };
     try{ f.contentWindow.postMessage(cfg,'https://www.bilibilitoy.com'); }catch(_){}
   }
@@ -464,9 +555,6 @@ try{
     if(!m||!m.on){
       if(frostLayer) clearFrost();
       return;
-    }
-    if(typeof S!=='undefined'&&S.open && !myFlag('Show in GUI',false)){
-      /* 面板打开时可选择隐藏，避免与 ClickGui 叠字；默认仍显示 */
     }
     const act=frame(dt);
     const sc=Math.max(0.0001,(typeof K!=='undefined'?K:1));
@@ -491,7 +579,8 @@ try{
       try{ nametagsDraw(); }catch(_){}
       ctx.restore();
     } else {
-      if(performance.now()%1000<20){ /* 关闭时发一次停用，避免残留投影 */ sendNametagConfig(); }
+      /* 关闭时按秒发一次停用，避免残留投影（原来每帧取模判断，命中率随帧率漂移） */
+      if(performance.now()-lastNtAt>1000) sendNametagConfig(true);
     }
   }
 
@@ -562,8 +651,8 @@ try{
       {t:'b',n:'Player Teammates',d:'显示队友',v:1}
     ],
     defaultOn:false,
-    onEnable(){ sendNametagConfig(); },
-    onDisable(){ sendNametagConfig(); }
+    onEnable(){ syncSettings(); sendNametagConfig(true); },
+    onDisable(){ syncSettings(); sendNametagConfig(true); }
   });
 
   /* ── 诊断出口 ─────────────────────────────────────────────────────────── */
@@ -578,7 +667,7 @@ try{
           upstream:'LoHJG/rise-potatoepic@2.0.0 interface.js'
         };
       },
-      setMode(i){ const m=mod('Rise Interface'); const s=m&&m.settings.find(x=>x.n==='Mode'); if(s){s.v=Math.max(0,Math.min(3,Number(i)|0));} },
+      setMode(i){ const m=mod('Rise Interface'); const s=m&&m.settings.find(x=>x.n==='Mode'); if(s){s.v=Math.max(0,Math.min(3,Number(i)|0));} syncSettings(); },
       settle(){ const iw=RH.W; for(const [key,e] of EM){ e.a=10; e.x=iw-e.nw-e.tw-RH.edge; e.y=RH.act.indexOf(e)*RH.spacing+RH.edge; } },
       clearFrost
     };

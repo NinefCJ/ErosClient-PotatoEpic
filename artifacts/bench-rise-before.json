@@ -1,0 +1,48 @@
+{
+  "mode": "Modern",
+  "active": [
+    {
+      "name": "Rise NameTags",
+      "a": 0.1
+    },
+    {
+      "name": "自动瞄准",
+      "a": 0.1
+    },
+    {
+      "name": "光环",
+      "a": 0.1
+    },
+    {
+      "name": "速度",
+      "a": 0.1
+    }
+  ],
+  "nametags": {
+    "count": 2,
+    "age": 83
+  },
+  "frost": {
+    "active": true,
+    "cells": 4
+  },
+  "errors": [],
+  "frames": 600,
+  "calls": {
+    "find": 22808,
+    "stringify": 1800,
+    "measure": 11400,
+    "post": 600,
+    "fillText": 19200,
+    "fillRect": 2400
+  },
+  "wallMs": 93,
+  "perFrame": {
+    "find": 38.01,
+    "stringify": 3,
+    "measure": 19,
+    "post": 1,
+    "fillText": 32,
+    "fillRect": 4
+  }
+}

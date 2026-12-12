@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><title>waiting</title></head><body>
+<script>
+const imgs = [new Image(), new Image()];
+let loaded = 0;
+function done() {
+  if (++loaded < 2) return;
+  const ca = document.createElement('canvas'), cb = document.createElement('canvas');
+  ca.width = cb.width = imgs[0].width; ca.height = cb.height = imgs[0].height;
+  const ga = ca.getContext('2d'), gb = cb.getContext('2d');
+  ga.drawImage(imgs[0], 0, 0); gb.drawImage(imgs[1], 0, 0);
+  let da, db;
+  try {
+    da = ga.getImageData(0, 0, ca.width, ca.height).data;
+    db = gb.getImageData(0, 0, ca.width, ca.height).data;
+  } catch (e) {
+    document.title = 'DIFF-ERROR ' + e.message;
+    document.body.innerHTML = '<pre>' + document.title + '</pre>';
+    return;
+  }
+  let pixels = 0, maxd = 0, total = 0;
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  const first = [];
+  for (let i = 0; i < da.length; i += 4) {
+    let d = 0;
+    for (let k = 0; k < 4; k++) {
+      const v = Math.abs(da[i + k] - db[i + k]);
+      if (v) { d = 1; if (v > maxd) maxd = v; }
+    }
+    if (d) {
+      pixels++;
+      const px = (i / 4) % ca.width, py = Math.floor((i / 4) / ca.width);
+      if (px < x0) x0 = px; if (px > x1) x1 = px;
+      if (py < y0) y0 = py; if (py > y1) y1 = py;
+      if (first.length < 8) first.push([px, py, da[i], db[i]]);
+    }
+    total++;
+  }
+  document.title = 'DIFF pixels=' + pixels + '/' + total + ' max=' + maxd + ' bbox=' + x0 + ',' + y0 + '-' + x1 + ',' + y1;
+  document.body.innerHTML = '<pre>' + document.title + '\nfirst=' + JSON.stringify(first) + '</pre>';
+}
+imgs[0].onload = done; imgs[1].onload = done;
+imgs[0].src = 'shots/rise-hud-before.png';
+imgs[1].src = 'shots/rise-hud-lowend.png';
+</script>
+</body></html>

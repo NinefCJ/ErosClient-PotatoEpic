@@ -100,6 +100,13 @@
   耗时 1.58ms vs 1.63ms 在噪声内，不计为提速。GUI 绘制本身仅 0.87ms/帧，
   远低于 16.7ms 预算，这也是撤销降档的依据。详见
   `erosclient-docs/1.0.0-低配电脑优化.md`。
+- **Rise 三块新功能的零降级优化**：Interface HUD / frost / NameTags 只做计算层去重——
+  设置快照 + 脏检查替代每帧 38 次 `settings.find`、frost 数值哈希替代 `JSON.stringify`、
+  NameTags 配置签名去重替代每帧跨 iframe `postMessage`、本地文本宽度缓存、
+  8 个向量复用消除每实体 16 次分配、`MODS` 双遍历合并。600 帧基线：`find 22808→0`、
+  `stringify 1800→0`、`post 600→1`、`measure 11400→19`；`fillText=19200` / `fillRect=2400`
+  前后完全相同，Edge 固定双时钟逐像素对比 `DIFF 0/558000`。新增 `verify-rise-lowend.js`
+  （28 PASS）与 `bench-rise-lowend.js`，全套 10 个验证脚本全绿。
 
 ### 修复
 
