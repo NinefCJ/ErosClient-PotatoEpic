@@ -71,7 +71,14 @@ function buildUserscript(mobile) {
   if (mobile) {
     s = s.replace(/^\/\/ @name\s+.*$/m, '// @name         ErosClient Mobile - PotatoEpic');
     s = s.replace(/^\/\/ @description.*$/m,
-      '// @description  手机版（Via / 触屏浏览器）· 账号双模式 · 深水包（商店/签到/矿脉/生物）· ACF v2 自检');
+      '// @description  手机版（Via / 触屏浏览器）· viewport 引导 · 触摸优化 · 账号双模式 · 深水包 · ACF v2 自检');
+    /* 移动端引导层：viewport / 平台强信号 / 触摸手势。
+     * 插在顶层 IIFE 去重标记之后、加固层之前，document-start 尽早生效。
+     * 桌面脚本不含此段——这是 Mobile 变体与桌面变体的实质差异。 */
+    const boot = src('_mobile-bootstrap.js');
+    const anchor = 'window.__EROSCLIENT_TOP = true;';
+    if (s.indexOf(anchor) < 0) throw new Error('preamble anchor not found for mobile bootstrap');
+    s = s.replace(anchor, anchor + '\n\n  /* ---- ErosClient 移动端引导层（仅 Mobile 变体）---- */\n  ' + boot);
   } else {
     s = s.replace(/^\/\/ @description.*$/m,
       '// @description  PotatoEpic 统一源码版 · 账号双模式 · 深水包 · 模块合并重写 · ACF v2 自检');

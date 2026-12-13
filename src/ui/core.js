@@ -826,16 +826,78 @@ function hudSave(){
  * 而整块画布又按 K=min(1,W/1680) 缩放（手机 W=390 时只剩 23%，面板小到点不动）。
  * 所以触屏环境改成：整块不缩放（K=1），分类变「顶部页签 + 单张满宽卡片」，
  * 非当前分类挪到 y=-20000 屏幕外，卡片内部靠单指拖动滚动（见 main.js 的触摸段）。
+ *
+ * 移动端检测（2026-12 重写）——多重信号，任一命中即为移动端：
+ *   1) 显式覆盖（最高优先级）：外层注入 window.EROSCLIENT_MOBILE = true/false；
+ *      URL 参数 ?erosmobile=1 / =0；localStorage['erosclient.mobile'] = '1'/'0'。
+ *      这样即便某些 WebView 的 UA / 媒体查询全部失效，用户也能一行代码强制。
+ *   2) UA 关键字（含 iPadOS 桌面 UA、鸿蒙、Via/微信内嵌的常见串）。
+ *   3) 触摸能力：maxTouchPoints > 0 或 'ontouchstart' in window，配合粗指针。
+ *   4) 视口启发式：窄屏（≤820 CSS px）且具备触摸能力。
+ * 任何一步异常都不会让检测整体失败——最坏退回桌面布局，而不是白屏。
  */
 const EROSCLIENT_MOBILE = (() => {
+  /* 1) 显式覆盖 —— 外层注入 / URL / 本地存储，优先级从高到低 */
   try {
-    const ua = String(navigator.userAgent || '');
-    if (/Android|iPhone|iPod|iPad|Mobile|HarmonyOS/i.test(ua)) return true;
-    if (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) return true;
-    return false;
-  } catch (_) { return false; }
+    const forced = window.EROSCLIENT_MOBILE;
+    if (forced === true || forced === '1' || forced === 1) {
+      if (window.__erosclientMobileForced == null) window.__erosclientMobileForced = true;
+      return true;
+    }
+    if (forced === false || forced === '0' || forced === 0) {
+      if (window.__erosclientMobileForced == null) window.__erosclientMobileForced = false;
+      return false;
+    }
+  } catch (_) {}
+  try {
+    const q = String((location && location.search) || '');
+    if (/[?&]erosmobile=1(?:&|$)/.test(q)) return true;
+    if (/[?&]erosmobile=0(?:&|$)/.test(q)) return false;
+  } catch (_) {}
+  try {
+    const saved = localStorage.getItem('erosclient.mobile');
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+  } catch (_) {}
+
+  /* 2) UA 关键字 */
+  let touch = false;
+  try {
+    const ua = String((navigator && navigator.userAgent) || '');
+    if (/Android|iPhone|iPod|iPad|Mobile|HarmonyOS|OpenHarmony|Windows Phone|IEMobile|BlackBerry|Opera Mini|Mobile Safari/i.test(ua)) return true;
+  } catch (_) {}
+
+  /* 3) 触摸能力 + 粗指针 */
+  try {
+    touch = (Number(navigator.maxTouchPoints) > 0) || ('ontouchstart' in window);
+    let coarse = false;
+    if (window.matchMedia) {
+      try {
+        coarse = window.matchMedia('(pointer:coarse)').matches ||
+          window.matchMedia('(any-pointer:coarse)').matches;
+      } catch (_) {}
+    }
+    if (touch && coarse) return true;
+  } catch (_) {}
+
+  /* 4) 视口启发式：具备触摸能力且窄屏 */
+  try {
+    const vw = Number(window.innerWidth) || 0;
+    if (touch && vw > 0 && vw <= 820) return true;
+  } catch (_) {}
+
+  return false;
 })();
+/* 对外暴露最终判定（覆盖外层注入的原值），并提供运行时诊断/强制入口 */
 window.EROSCLIENT_MOBILE = EROSCLIENT_MOBILE;
+window.__erosclientDetectMobile = () => ({
+  mobile: EROSCLIENT_MOBILE,
+  forced: window.__erosclientMobileForced || null,
+  ua: (typeof navigator !== 'undefined' && navigator.userAgent) || '',
+  maxTouchPoints: (typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0,
+  coarse: !!(window.matchMedia && (() => { try { return window.matchMedia('(pointer:coarse)').matches; } catch (_) { return false; } })()),
+  vw: window.innerWidth || 0
+});
 
 /* 手机默认压一档画质：Via 实测 dpr=2.75，1476x528 的画布每帧 clearRect + 全量重绘
    直接把帧率打穿，面板拖不动、看着像卡死。用户手动设过就不动。 */
@@ -1970,11 +2032,23 @@ window.__erosSyncSearch = function (show) {
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onEnd);
 
-  /* 面板打开时半透明，避免挡住右下角的设置行；关闭后恢复 */
-  setInterval(() => {
+  /* 面板打开时半透明，避免挡住右下角的设置行；关闭后恢复。
+   * 由 250ms 常驻轮询改为属性观察：属性一变立刻更新（比轮询快至多 250ms），
+   * 且面板静止时零定时器空转，移动端更省电。老 WebView 无 MO 时退回轮询。 */
+  function syncFabOpacity() {
     const open = document.documentElement.hasAttribute('data-erosclient-open');
     fab.style.opacity = open ? '0.28' : '1';
-  }, 250);
+  }
+  syncFabOpacity();
+  try {
+    const op = new MutationObserver(syncFabOpacity);
+    op.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-erosclient-open']
+    });
+  } catch (_) {
+    setInterval(syncFabOpacity, 250);
+  }
 
   window.__erosclientFab = {
     el: () => fab,

@@ -19,6 +19,11 @@
 
 ### 新增
 
+- **移动端友好重做**（`1.0.0-移动端友好重做.md`）：
+  - `-Mobile.user.js` 不再是全量拷贝——新增 `src/_mobile-bootstrap.js` 引导层，仅 Mobile 变体注入：强制 `viewport-fit=cover` 的 device-width viewport、仅在有触摸能力时给平台判定强信号、给客户端宿主注入触摸手势优化（禁双击缩放/长按选中/点击高亮），桌面脚本不含此层。
+  - 移动端检测改为多重信号（显式覆盖窗口注入 / URL `?erosmobile=1|0` / localStorage / UA 扩展 / 触摸能力 + 粗指针 / 窄屏启发式），覆盖 iPadOS 桌面 UA、Via、微信内嵌、老 WebView；新增诊断出口 `__erosclientDetectMobile()`。
+  - 修复线上外壳域名 bug：`IS_GAME` 现在同时接受 `bilibili.com` 与 `bilibilitoy.com`（www 可选）、路径带不带尾斜杠均可——此前从 `www.bilibili.com/toy/potatoepic` 进入时整条 UI 链不启动。
+  - 悬浮球透明度改 `MutationObserver` 事件驱动（零降级，响应更快且省电，老 WebView 保留轮询回退）。
 - **Rise-PotatoEpic 全量移植**（`LoHJG/rise-potatoepic` v2.0.0）：ClickGui 新增第 8 套皮肤
   `Rise`，**逐值对照上游 `app.js`/`interface.js` 复刻**：416×338 面板 + 100px 同心圆侧栏、
   10 分类、38px 模块行 + 5×5 方块控件、39 主题卡片 + 10 色筛选、7 语言页、脚本页、
