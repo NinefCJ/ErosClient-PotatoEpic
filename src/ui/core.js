@@ -915,8 +915,9 @@ function mobileSafeTop() {
   return Number.isFinite(v) && v >= 0 ? v : 8;
 }
 function mobileCardTop() {
-  /* 页签条由 mobile-shell.js 用 HTML 画在顶部，卡片让出它的高度 */
-  return mobileSafeTop() + (EROSCLIENT_MOBILE ? 48 : 0);
+  /* 页签条由 mobile-shell.js 用 HTML 画在顶部（条高 52px，见 BAR_H），
+     卡片让出它的高度+2px 呼吸位，避免顶部一行被遮住 */
+  return mobileSafeTop() + (EROSCLIENT_MOBILE ? 54 : 0);
 }
 function catContentH(i) {
   let h = CAT_H;
@@ -1365,7 +1366,8 @@ window.__erosSyncSearch = function (show) {
   }
 
   const BAR_ID = 'erosclient-mobile-shell';
-  const BAR_H = 46;
+  /* 页签触摸目标加大到 40px，条高随之 46→52；mobileCardTop() 让出的高度同步 +6px */
+  const BAR_H = 52;
 
   function api() {
     return {
@@ -1405,19 +1407,27 @@ window.__erosSyncSearch = function (show) {
   }
 
   function styleTab(el) {
-    el.style.cssText = [
+    /* 触摸目标 40px：34px 在手机上偏小、拇指容易点空。BAR_H 同步加到 52，
+       按钮仍完整落在页签条内（含上下 4px padding），命中面积提升 ~18% 且不挤压画布。
+       必须返回 cssText 字符串：build() 用 `styleTab(b)+';'+IDLE` 拼接，若只设置
+       el.style 而不返回，拼出来就是 "undefined;..." → 几何样式全被浏览器丢弃。 */
+    const css = [
       'flex:0 0 auto',
-      'height:34px',
+      'height:40px',
+      'min-width:44px',
       'padding:0 12px',
-      'border-radius:8px',
+      'border-radius:9px',
       'border:1px solid rgba(120,170,255,.22)',
       'background:rgba(24,28,40,.85)',
       'color:#c8d4ec',
-      'font:600 12px/34px system-ui,-apple-system,"Segoe UI",sans-serif',
+      'font:600 13px/40px system-ui,-apple-system,"Segoe UI",sans-serif',
       'letter-spacing:.03em',
+      'text-align:center',
       'pointer-events:auto',
       'touch-action:manipulation'
     ].join(';');
+    if (el) el.style.cssText = css;
+    return css;
   }
 
   const ACTIVE = [
@@ -1463,7 +1473,21 @@ window.__erosSyncSearch = function (show) {
 
       for (let i = 0; i < tabs.length; i += 1) {
         const on = i === idx;
-        tabs[i].style.cssText = styleTab(tabs[i]) + ';' + (on ? ACTIVE : IDLE);
+        /* 只改状态色，不能用 cssText 整体覆盖：ACTIVE/IDLE 只有边框/背景/颜色/阴影，
+           整体覆盖会把 height/min-width/font/padding 全抹掉 → 按钮高度塌陷成不可点。
+           用 setProperty 逐项设置，基础几何样式（styleTab）保持不动。 */
+        const st = tabs[i].style;
+        if (on) {
+          st.setProperty('border-color', 'rgba(120,190,255,.85)', 'important');
+          st.setProperty('background', 'linear-gradient(180deg, rgba(64,140,255,.55), rgba(40,90,200,.45))', 'important');
+          st.setProperty('color', '#fff', 'important');
+          st.setProperty('box-shadow', '0 0 10px rgba(80,150,255,.35)', 'important');
+        } else {
+          st.setProperty('border-color', 'rgba(120,170,255,.22)', 'important');
+          st.setProperty('background', 'rgba(24,28,40,.85)', 'important');
+          st.setProperty('color', '#c8d4ec', 'important');
+          st.setProperty('box-shadow', 'none', 'important');
+        }
 
         if (on && bar.scrollWidth > bar.clientWidth) {
           const t = tabs[i];
@@ -1499,19 +1523,23 @@ window.__erosSyncSearch = function (show) {
       b.type = 'button';
       b.textContent = String(name);
       b.setAttribute('data-cat', String(i));
-      b.style.cssText = styleTab(b) + ';' + IDLE;
-      b.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-
+      b.style.cssText = styleTab(b) + ';' + IDLE;  // styleTab 现返回 cssText 字符串
+      /* Via / 老 WebView 合成触摸下 click 常常不派发（侧边搜索按钮早已因此补过
+         touchend 兜底）。这里同样走「click + touchend 双通道 + 240ms 自身去抖」：
+         两条通道都到时第二次被去抖吃掉，只有一条到时也能正常切分类。 */
+      const pickTab = (ev) => {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
         const set = api().set;
-
-        if (typeof set === 'function') {
-          set(i);
-        }
-
+        if (typeof set === 'function') set(i);
         lastActive = -1;
         paint();
+      };
+      b.addEventListener('click', pickTab, { passive: false });
+      b.addEventListener('touchend', (ev) => {
+        const now = Date.now();
+        if (now - (b.__lastTouch || 0) < 240) return;
+        b.__lastTouch = now;
+        pickTab(ev);
       }, { passive: false });
       bar.appendChild(b);
       return b;
@@ -1827,6 +1855,10 @@ window.__erosSyncSearch = function (show) {
       'background:rgba(12,16,26,.94)', 'border:1px solid rgba(120,170,255,.35)',
       'box-shadow:0 6px 24px rgba(0,0,0,.5)',
       'flex-wrap:wrap', 'max-width:220px', 'touch-action:manipulation',
+      /* 横屏小窗（innerHeight 仅 264px）时 7 个按钮会溢出屏幕：限高 + 内部滚动，
+         保证任何按钮都能滚到、点到，不会因看不见而无法切换分类 */
+      'max-height:calc(100vh - 96px)', 'overflow-y:auto', 'overscroll-behavior:contain',
+      '-webkit-overflow-scrolling:touch', 'scrollbar-width:none',
       'user-select:none', '-webkit-user-select:none'
     ].join(';');
     (document.body || document.documentElement).appendChild(quick);
@@ -1844,15 +1876,23 @@ window.__erosSyncSearch = function (show) {
       b.textContent = label;
       b.setAttribute('data-pot', '1');
       b.style.cssText = [
-        'flex:0 0 auto', 'min-width:44px', 'height:34px', 'padding:0 8px',
-        'border-radius:8px', 'border:1px solid rgba(120,170,255,.25)',
+        'flex:0 0 auto', 'min-width:44px', 'height:40px', 'padding:0 10px',
+        'border-radius:9px', 'border:1px solid rgba(120,170,255,.25)',
         'background:rgba(30,38,56,.95)', 'color:#dce6ff',
-        'font:600 12px/34px system-ui,sans-serif', 'touch-action:manipulation'
+        'font:600 13px/40px system-ui,sans-serif', 'touch-action:manipulation'
       ].join(';');
-      b.addEventListener('click', (ev) => {
-        ev.preventDefault(); ev.stopPropagation();
+      /* 同页签：Via 合成触摸可能只来 touchend，补双通道 + 去抖，避免菜单点了没反应 */
+      const fire = (ev) => {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
         try { fn(); } catch (_) {}
         hideQuick();
+      };
+      b.addEventListener('click', fire, { passive: false });
+      b.addEventListener('touchend', (ev) => {
+        const now = Date.now();
+        if (now - (b.__lastTouch || 0) < 240) return;
+        b.__lastTouch = now;
+        fire(ev);
       }, { passive: false });
       q.appendChild(b);
     };

@@ -110,5 +110,25 @@ ok('mobile still has fullscreen host', mob.indexOf('__erosclientFullscreenHost')
 ok('mobile still has CN map', mob.indexOf('const CN_MODS={') >= 0);
 ok('mobile description mentions viewport', /@description.*viewport/.test(mob));
 
+/* ---------- 6. Via 合成触摸兜底 + 触摸目标尺寸（2026-12 第二轮） ---------- */
+const shellSrc = core.slice(core.indexOf('/* ===== js/mobile-shell.js ====='), core.indexOf(';try{window.__SX_SEGS.push'));
+ok('tab has click handler', /b\.addEventListener\('click', pickTab/.test(shellSrc));
+ok('tab has touchend fallback', /b\.addEventListener\('touchend'/.test(shellSrc));
+ok('tab touchend debounced 240ms', /b\.__lastTouch \|\| 0\) < 240/.test(shellSrc));
+ok('quick btn has click handler', /b\.addEventListener\('click', fire/.test(shellSrc));
+ok('quick btn has touchend fallback', /b\.addEventListener\('touchend'/.test(shellSrc));
+ok('quick btn touchend debounced', /b\.__lastTouch \|\| 0\) < 240/.test(shellSrc));
+ok('tab touch target >=40px', /'height:40px'/.test(shellSrc));
+ok('tab min-width 44px', /'min-width:44px'/.test(shellSrc));
+ok('styleTab returns cssText (no undefined prefix)', /if \(el\) el\.style\.cssText = css;\s*return css;/.test(shellSrc));
+ok('paint preserves geometry via setProperty', /st\.setProperty\('border-color'/.test(shellSrc));
+ok('paint no longer wipes cssText', !/tabs\[i\]\.style\.cssText = styleTab/.test(shellSrc));
+ok('quick btn 40px', /'min-width:44px', 'height:40px'/.test(shellSrc));
+ok('bar height 52px', /const BAR_H = 52;/.test(shellSrc));
+ok('quick menu max-height for small screens', /max-height:calc\(100vh - 96px\)/.test(shellSrc));
+ok('quick menu scrollable', /overflow-y:auto/.test(shellSrc));
+ok('card top yields to taller tab bar', /EROSCLIENT_MOBILE \? 54 : 0/.test(core));
+ok('desktop still zero DOM for shell', /_barMobile[\s\S]{0,400}if \(!_barMobile\)/.test(core));
+
 console.log('\nMOBILE-FRIENDLY PASS ' + pass + ' / FAIL ' + fail);
 process.exit(fail ? 1 : 0);

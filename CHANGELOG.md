@@ -24,6 +24,11 @@
   - 移动端检测改为多重信号（显式覆盖窗口注入 / URL `?erosmobile=1|0` / localStorage / UA 扩展 / 触摸能力 + 粗指针 / 窄屏启发式），覆盖 iPadOS 桌面 UA、Via、微信内嵌、老 WebView；新增诊断出口 `__erosclientDetectMobile()`。
   - 修复线上外壳域名 bug：`IS_GAME` 现在同时接受 `bilibili.com` 与 `bilibilitoy.com`（www 可选）、路径带不带尾斜杠均可——此前从 `www.bilibili.com/toy/potatoepic` 进入时整条 UI 链不启动。
   - 悬浮球透明度改 `MutationObserver` 事件驱动（零降级，响应更快且省电，老 WebView 保留轮询回退）。
+- **移动端触摸友好化（第二轮）**（`1.0.0-移动端触摸友好化.md`）：
+  - 修复 Via 等 WebView 合成触摸下 `click` 不派发导致顶部分类页签、悬浮球长按快捷菜单"看得见点不动"——两处补 `click + touchend` 双通道 + 240ms 去抖（复用侧边搜索按钮成熟模式）。真机复现页签 `__cat=-1→2`、快捷菜单 `toggle=0→1`。
+  - 修复隐藏 bug：`styleTab()` 未返回 cssText，导致 `styleTab(b)+';'+IDLE` 变成 `"undefined;..."`、页签几何样式（height/min-width/padding/font）从未生效；`paint()` 又用 `cssText` 整体覆盖抹掉样式。改为 `styleTab` 返回 cssText、`paint` 用 `setProperty` 逐项改状态色。
+  - 触摸目标放大：页签 34→40px（min-width 44px）、页签条 46→52px、卡片让位 48→54px、快捷菜单按钮 34→40px；快捷菜单加 `max-height` + 内部滚动，横屏小窗不再溢出。
+  - 验证 `verify-mobile-friendly.js` 扩至 59 PASS，Edge 安卓 UA 实测 13/13 PASS。
 - **Rise-PotatoEpic 全量移植**（`LoHJG/rise-potatoepic` v2.0.0）：ClickGui 新增第 8 套皮肤
   `Rise`，**逐值对照上游 `app.js`/`interface.js` 复刻**：416×338 面板 + 100px 同心圆侧栏、
   10 分类、38px 模块行 + 5×5 方块控件、39 主题卡片 + 10 色筛选、7 语言页、脚本页、

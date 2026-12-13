@@ -106,6 +106,15 @@ setTimeout(()=>{
     add('页签条存在', !!shellEl);
     const tabs=shellEl?shellEl.querySelectorAll('button'):[];
     add('页签数量=6', tabs.length===6, 'n='+tabs.length);
+    // Via 合成触摸：只发 touchend、不发 click，页签必须仍能切换
+    if(tabs[2]){
+      window.__cat=-1;
+      tabs[2].dispatchEvent(new TouchEvent('touchend',{bubbles:true,cancelable:true}));
+      add('页签纯touch可切换(Via)', window.__cat===2, 'cat='+window.__cat);
+    } else add('页签纯touch可切换(Via)', false, 'no tab');
+    // 触摸目标尺寸：页签 >=40px
+    add('页签触摸目标>=40px', !!(tabs[0]&&parseFloat(tabs[0].style.height)>=40),
+        tabs[0]?tabs[0].style.height:'n/a');
     finalize();
   }, 500);
   function finalize(){
