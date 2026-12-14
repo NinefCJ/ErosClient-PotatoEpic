@@ -292,6 +292,17 @@ canvas.addEventListener('touchcancel', __tapEnd, { passive: false });
 
 canvas.addEventListener('wheel',e=>{
   if(!uiShouldShow()) return;
+  /* 非 Modern 皮肤（Samsara/Moon/Krs/Astolfo/Rise/Vesper/Fatality）面板不在 S.cats 里，
+     uiPointerHit 永远为 false，旧版在这里直接 return —— 桌面滚轮对这些主题完全失效。
+     改为按当前 Style 走皮肤自己的 scrollBy（与触屏 __scrollDispatch 同一条路径）。
+     Modern 仍沿用 S.wheel + uiPointerHit 门，保持「面板外放行页面滚动」的行为。 */
+  const style=__cgStyleIdx();
+  if(style>0){
+    e.preventDefault();
+    const s=Math.max(0.0001,S.inScale*K);
+    __scrollDispatch(e.deltaY,s);
+    return;
+  }
   // 面板外滚动直接放行，让页面自己滚：以前无条件 preventDefault，整个网页被锁住滚不动
   if(!uiPointerHit(e.clientX,e.clientY)&&!S.down[0]) return;
   e.preventDefault();

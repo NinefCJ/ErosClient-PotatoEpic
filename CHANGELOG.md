@@ -25,6 +25,14 @@
   `buildModules()` 允许带钩子的后声明定义。诊断 `__erosclientImplFill.report()`，`verify-impl-fill` 23 PASS。
 - **219 模块中文名清单**：新增 `1.0.0-219模块中文名清单.md/.csv`（214 项已映射中文名、6 大分类、
   实现状态审计），由 `gen-module-catalog.js` 从真实配置快照生成。
+- **真实页面 ClickGui 命中/滚轮修复**：线上防作弊 guard 会把非 `gl/ui` 的 canvas 统一改名成
+  `id="ui"`，旧外壳 CSS 只认 `canvas#hud` 因而失配；HUD 画布掉回文档流后被 300×150 孤儿画布
+  顶到 `y=154`，点击和滚轮整体偏移。改用 `.erosclient-hud` class 作为稳定锚点，隐藏
+  `canvas[data-pot="1"]:not(.erosclient-hud)`，并把 HUD 固定回 `[0,0]`。桌面滚轮旧逻辑只认
+  Modern 的 `S.cats`，非 Modern 主题（Samsara/Astolfo/Moon/Krs/Rise/Vesper/Fatality）事件被
+  `uiPointerHit()` 丢弃；现在 `Style>0` 统一走 `__scrollDispatch`，与触摸滚动共用分发路径。
+  Edge 真实页面验证：`elementFromPoint` 命中 `canvas.erosclient-hud`，Samsara 右键展开设置、
+  滚轮滚动列表；新增产物级回归断言防止再次回归。
 - 模块段表 userscript 36 → 40，本版构建全绿（verify / smoke / impl-fill FAIL 0）。
 
 > **全量更名 Solstice → ErosClient**：本项目自 1.0.0 起正式更名为 **ErosClient**。

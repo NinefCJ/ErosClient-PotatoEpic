@@ -111,8 +111,25 @@ ok('aimbot predict', u.includes("num('aimbot', 'predict', 0)") && u.includes('pr
 ok('aura predict', u.includes("num(id, 'predict', 0)"));
 ok('triggerbot predict', u.includes("num('triggerbot', 'predict', 0)"));
 ok('esp weapon tag', u.includes("flag('esp', 'weapon', false)") && u.includes('ADS'));
-ok('overlay fixed css', u.includes("#erosclient-root{position:fixed!important") && u.includes('html[data-erosclient-open] #erosclient-root>canvas#hud{pointer-events:auto'));
-ok('hud pointer none by default', u.includes('#erosclient-root>canvas#hud{position:absolute!important') && u.includes('pointer-events:none!important'));
+/* 画布锚点从 #hud 升级为 .erosclient-hud：防作弊 guard 会把 canvas id 改成 ui，
+   旧的 canvas#hud 选择器失配导致画布掉出文档流、命中整体偏移。两种锚点都放行。 */
+const hudAnchor = u.includes('canvas.erosclient-hud{position:absolute!important') || u.includes('canvas#hud{position:absolute!important');
+ok('overlay fixed css', u.includes("#erosclient-root{position:fixed!important") && (u.includes('html[data-erosclient-open] #erosclient-root>canvas.erosclient-hud{pointer-events:auto') || u.includes('html[data-erosclient-open] #erosclient-root>canvas#hud{pointer-events:auto')));
+ok('hud pointer none by default', hudAnchor && u.includes('pointer-events:none!important'));
+/* 真实页面命中回归：guard 会把 canvas id 改成 ui，旧 #hud 锚点失配后画布下移 154px，
+   鼠标/滚轮全部偏移。稳定锚点、孤儿画布隐藏、非 Modern wheel 分发都必须留在产物里。 */
+ok('guard-safe hud class anchor',
+  u.includes("canvas.erosclient-hud")
+  && u.includes("classList.add('erosclient-hud')")
+  && u.includes("document.querySelector('#erosclient-root>canvas.erosclient-hud')")
+  && u.includes("document.getElementById('hud')"));
+ok('guard orphan canvas hidden',
+  u.includes('canvas[data-pot="1"]:not(.erosclient-hud){display:none!important')
+  && u.includes('#erosclient-root>canvas.erosclient-hud{position:absolute!important;left:0!important;top:0!important'));
+ok('non-modern wheel dispatch',
+  u.includes('const style=__cgStyleIdx();')
+  && (u.match(/__scrollDispatch\(e\.deltaY,s\)/g) || []).length >= 1
+  && u.includes('if(!uiPointerHit(e.clientX,e.clientY)&&!S.down[0]) return;'));
 ok('module row single click', (u.match(/setModuleOn\(mod,!mod\.on\)/g) || []).length >= 1 && !u.includes('cfgArmed(mod.name,function(){ setModuleOn'));
 ok('vesper single click', u.includes('vsSetOn(m, !m.on)'));
 ok('arraylist scale default', u.includes('v:0.85,min:0.2,max:2.0'));

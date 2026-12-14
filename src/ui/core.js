@@ -75,9 +75,16 @@
   host.style.display = 'block';
   host.style.pointerEvents = 'none';
 
-  if (!document.getElementById('hud')) {
+  /* 防作弊 guard 会把所有非 gl/ui 的 canvas 改名成 id="ui"——靠 id 认画布不可靠：
+     外壳 CSS 的 canvas#hud 会失配，画布掉进普通文档流、被前面的孤儿画布顶下去，
+     命中坐标整体偏移，右键/滚轮/开关全部点空。改用 guard 不会剥掉的 class 做锚点。 */
+  const _oldHud = host.querySelector('canvas.erosclient-hud') || host.querySelector('canvas#hud');
+  if (_oldHud) {
+    _oldHud.classList.add('erosclient-hud');
+  } else {
     const canvas = document.createElement('canvas');
     canvas.id = 'hud';
+    canvas.classList.add('erosclient-hud');
     host.append(canvas);
   }
 
@@ -553,8 +560,13 @@ function glowRect(x,y,w,h,r,color,alpha,blur){
  */
 function ensureHudCanvas(){
   let el=null;
-  try{ el=document.getElementById('hud'); }catch(_){ el=null; }
-  if(el) return el;
+  // 先按稳定 class 找，再退回 id（老页面/未改名场景）
+  try{ el=document.querySelector('#erosclient-root>canvas.erosclient-hud'); }catch(_){ el=null; }
+  if(!el){ try{ el=document.getElementById('hud'); }catch(_){ el=null; } }
+  if(el){
+    try{ el.classList.add('erosclient-hud'); }catch(_){ }
+    return el;
+  }
   try{
     let host=document.getElementById('erosclient-root');
     if(!host){
@@ -567,6 +579,7 @@ function ensureHudCanvas(){
     }
     el=document.createElement('canvas');
     el.id='hud';
+    el.classList.add('erosclient-hud');
     host.appendChild(el);
     return el;
   }catch(_){}
@@ -629,11 +642,14 @@ if(!ctx) ctx=stubCtx();
       'border:0!important;background:transparent!important;z-index:2147482000!important;',
       'overflow:hidden!important;transform:none!important;filter:none!important;',
       'transition:none!important;animation:none!important}',
-      '#erosclient-root>canvas#hud{position:absolute!important;left:0!important;top:0!important;',
+      /* 锚点用 class 而非 #hud：guard 会重命名 canvas id，选择器必须跟着稳。
+         同时盖住 data-pot 孤儿画布（默认 300x150、排在 hud 前面会顶偏 hud 并偷点击）。 */
+      '#erosclient-root>canvas[data-pot="1"]:not(.erosclient-hud){display:none!important}',
+      '#erosclient-root>canvas.erosclient-hud{position:absolute!important;left:0!important;top:0!important;',
       'display:block!important;pointer-events:none!important;touch-action:none!important;',
       'z-index:1!important}',
-      'html[data-erosclient-open] #erosclient-root>canvas#hud{pointer-events:auto!important;cursor:default}',
-      'html[data-erosclient-open] #erosclient-root>canvas#hud{cursor:default}',
+      'html[data-erosclient-open] #erosclient-root>canvas.erosclient-hud{pointer-events:auto!important;cursor:default}',
+      'html[data-erosclient-open] #erosclient-root>canvas.erosclient-hud{cursor:default}',
       // hint 的 pointer-events 留给 main.js 内联控制：桌面端必须 none，否则底部多一条吃鼠标的横条
 
       '@media (pointer:fine){#erosclient-root>#hint{display:none!important}}',
