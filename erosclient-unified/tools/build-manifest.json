@@ -13,6 +13,7 @@
     "extension/module-kit.js",
     "mods/gameplay.js",
     "mods/visual.js",
+    "mods/rise.js",
     "mods/misc.js",
     "mods/extension.js",
     "mods/plus.js",
@@ -21,6 +22,8 @@
     "modules/Visual/SkinMoon.js",
     "modules/Visual/SkinKrs.js",
     "modules/Visual/SkinAstolfo.js",
+    "modules/Visual/SkinRise.js",
+    "modules/Visual/RiseHud.js",
     "modules/Visual/LowEndBoost.js",
     "ui/settings.js",
     "modules/Misc/AccountSuite.js",
@@ -34,6 +37,7 @@
     "modules/Misc/ACEvasion.js",
     "modules/Misc/ModBridge.js",
     "modules/Misc/OpsgDiag.js",
+    "mods/impl-fill.js",
     "ui/main.js",
     "ext/ui-bridge.js",
     "_shell-end.js"
@@ -45,7 +49,8 @@
     "ext/plus-aura.js",
     "extension/erosclient-altkey.js",
     "extension/erosclient-deep.js",
-    "ext/combat.js"
+    "ext/combat.js",
+    "mods/impl-fill.js"
   ],
   "ui": [
     "extension/games-map.js",
@@ -53,6 +58,7 @@
     "extension/module-kit.js",
     "mods/gameplay.js",
     "mods/visual.js",
+    "mods/rise.js",
     "mods/misc.js",
     "mods/extension.js",
     "mods/plus.js",
@@ -61,9 +67,12 @@
     "modules/Visual/SkinMoon.js",
     "modules/Visual/SkinKrs.js",
     "modules/Visual/SkinAstolfo.js",
+    "modules/Visual/SkinRise.js",
+    "modules/Visual/RiseHud.js",
     "modules/Visual/LowEndBoost.js",
     "ui/settings.js",
     "modules/Misc/AccountSuite.js",
+    "mods/impl-fill.js",
     "ui/main.js",
     "ext/ui-bridge.js"
   ],

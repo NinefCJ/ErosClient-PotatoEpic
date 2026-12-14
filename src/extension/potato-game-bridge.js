@@ -888,6 +888,11 @@ try{
     if (!game || !isAlive(game.player)) return null;
     const player = playerProxy(game.player);
     return {
+      /* Kit 游戏侧模块统一约定 ctx.bridge 存在（31 处 ctx.bridge.* 调用，
+       * 见 mods/extension.js）。缺这个字段时 apply() 每 tick 抛 TypeError
+       * 被 module-kit 的 catch 吞掉，整批模块静默失效。bridge 常量在本文件
+       * 末尾定义，getContext 只在启动后的帧循环里被调用，闭包引用安全。 */
+      bridge,
       player,
       camera: cameraProxy(),
       input: {

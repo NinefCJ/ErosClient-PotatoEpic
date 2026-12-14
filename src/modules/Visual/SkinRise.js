@@ -282,7 +282,7 @@ function drawRiseClickGui(a,dt){
   }
   const clk=!!(S.clicked&&S.clicked[0]),rclk=!!(S.clicked&&S.clicked[2]);
   const dn=!!(S.down&&S.down[0]);
-  const long=(typeof _solLong==='function')&&_solLong();
+  const long=(typeof window._solLong==='function')&&window._solLong();
   const acc0=riseAcc(0);
   const k=riseKind();
 
@@ -617,6 +617,8 @@ function RISE_TAP(){return TAP_;}
 function RISE_TAP_DONE(){TAP_=false;}
 function G_HOVER(x,y,w,h){return riseHit(GX_,GY_,x,y,w,h)?20:0;}
 function gxIn(){return false;}
+/* 严格模式块级函数不跨段可见：显式导出到 window 供 drawClickGui 分派 */
+window.drawRiseClickGui = drawRiseClickGui;
 
 } catch (_e) {
   try{window.__SX_FAIL.push('modules/Visual/SkinRise.js');}catch(_){}

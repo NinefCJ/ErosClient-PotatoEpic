@@ -58,7 +58,8 @@ ok('skin uses modName (CN)', skin.includes('modName(m)'));
 ok('skin theme switch', skin.includes('RST.theme=RISE_THEMES.indexOf(t)') && skin.includes('RST.mode=i'));
 ok('skin scroll hook', skin.includes('window.__erosRiseScrollBy'));
 ok('clickgui style includes Rise', u.includes('"Astolfo","Rise"]'));
-ok('clickgui dispatches Rise', u.includes("stName==='Rise'&&typeof drawRiseClickGui==='function'"));
+ok('clickgui dispatches Rise', u.includes("stName==='Rise'&&typeof window.drawRiseClickGui==='function'")
+  && skin.includes('window.drawRiseClickGui = drawRiseClickGui;'));
 ok('touch dispatch Rise', main.includes('style === 7') && main.includes('window.__erosRiseScrollBy'));
 
 /* 4. 独有模块 */

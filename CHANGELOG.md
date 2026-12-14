@@ -10,6 +10,23 @@
 统一源码重构后的首个基线版本。旧版本目录（1.9.25–1.9.28）保留作逆向参考，
 产物从 1.0.0 起按 `segments.json` 统一生成。
 
+### 最近更新（本次交付）
+
+- **8 套 ClickGui 皮肤派发修复**：strict IIFE + `try{}` 块级函数声明不会自动导出，导致
+  Fatality/Vesper/Samsara/Moon/Krs/Astolfo/Rise 全部回落 Modern。改为显式导出
+  `window.draw*ClickGui` / `_solF` / `_solLong` / `visScaleOf` 并修正 `riseStyleEnabled()` 枚举索引，
+  8 套主题各自渲染。`smoke-skins` 全绿。
+- **27 个空壳模块补齐**（`src/mods/impl-fill.js`）：AutoTotem / AutoGapple / AutoPearl /
+  CritAura / NoAttackCooldown / AutoSword / BreakBoost / SafeWalk / FastFall / AutoJump /
+  SprintJump / AntiVoid / AutoEat / AutoRespawn / NoHunger / ArmorSwap / AutoTool / FastPlace /
+  AutoFish / AutoLight / PortalTracker / InfoHud / CrosshairInfo / MobAlert / RaidAlert /
+  DragonStatus / SpawnerESP 从"只有设置无执行体"落地为真实逻辑：游戏侧注册 step、UI 侧 pack
+  `apply/render`。`getContext()` 补 `bridge` 字段修复 31 处静默 `TypeError`，
+  `buildModules()` 允许带钩子的后声明定义。诊断 `__erosclientImplFill.report()`，`verify-impl-fill` 23 PASS。
+- **219 模块中文名清单**：新增 `1.0.0-219模块中文名清单.md/.csv`（214 项已映射中文名、6 大分类、
+  实现状态审计），由 `gen-module-catalog.js` 从真实配置快照生成。
+- 模块段表 userscript 36 → 40，本版构建全绿（verify / smoke / impl-fill FAIL 0）。
+
 > **全量更名 Solstice → ErosClient**：本项目自 1.0.0 起正式更名为 **ErosClient**。
 > 对外品牌、产物前缀（`ErosClient-v1.0.0-*`）、目录（`erosclient-unified` / `erosclient-docs`）、
 > 以及 123 个内部全局标识符（`__solstice*` → `__erosclient*`）与 80 个缩写标识符

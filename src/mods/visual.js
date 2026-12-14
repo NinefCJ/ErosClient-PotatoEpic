@@ -149,7 +149,8 @@ function modernThemed(index){
 
 function riseStyleEnabled(){
   const cg = BY_NAME.ClickGui;
-  return Boolean(cg && cg.settings && cg.settings.find((s) => s.n === 'Style')?.v === 1);
+  const st = cg && cg.settings && cg.settings.find((s) => s.n === 'Style');
+  return Boolean(st && st.vals && st.vals[st.v] === 'Rise');
 }
 
 function riseThemeColor(index = 0){
@@ -661,7 +662,7 @@ function cfgDrawBody(o) {
       cfgDoAction(acts[hitBtn][0]);
       return true;
     }
-    if (down && _solLong()) {
+    if (down && window._solLong()) {
       const key = 'b' + hitBtn;
       if (CFG_UI.armed !== key) {
         CFG_UI.armed = key;
@@ -677,7 +678,7 @@ function cfgDrawBody(o) {
       S.clicked[0] = false;
       return true;
     }
-    if (down && _solLong()) {
+    if (down && window._solLong()) {
       const key = 'r' + hitRow;
       if (CFG_UI.armed !== key) {
         CFG_UI.armed = key;
@@ -851,44 +852,44 @@ function drawClickGui(dt){
     const stSet=cg?cg.settings.find(x=>x.n==='Style'):null;
     const stName=stSet?(stSet.vals[stSet.v]||'Modern'):'Modern';
     try{ window.__ftProbe={hit:(window.__ftProbe?window.__ftProbe.hit+1:1), style:stName, ftType:(typeof drawFatalityClickGui), anim:a}; }catch(_){}
-    if(stName==='Fatality'&&typeof drawFatalityClickGui==='function'){
+    if(stName==='Fatality'&&typeof window.drawFatalityClickGui==='function'){
       if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_dd){} }
-      try{ drawFatalityClickGui(a,dt||0.016); }catch(_fe){ try{ window.__ftErr=String((_fe&&_fe.stack)||_fe); }catch(__){} }
+      try{ window.drawFatalityClickGui(a,dt||0.016); }catch(_fe){ try{ window.__ftErr=String((_fe&&_fe.stack)||_fe); }catch(__){} }
       return;
     }
     // Vesper：与 Fatality 同样整块交给兄弟段绘制，这里必须早退
-    if(stName==='Vesper'&&typeof drawVesperClickGui==='function'){
+    if(stName==='Vesper'&&typeof window.drawVesperClickGui==='function'){
       if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_vd){} }
-      try{ drawVesperClickGui(a,dt||0.016); }catch(_ve){ try{ window.__vsErr=String((_ve&&_ve.stack)||_ve); }catch(__){} }
+      try{ window.drawVesperClickGui(a,dt||0.016); }catch(_ve){ try{ window.__vsErr=String((_ve&&_ve.stack)||_ve); }catch(__){} }
       return;
     }
     // 三套新移植 UI（Samsara / Moon / Krs）：各自独立绘制整块面板，同样必须早退，
     // 否则会和下面 Modern 那套分类卡片叠在同一张画布、两套交互抢同一次点击。
-    if(stName==='Samsara'&&typeof drawSamsaraClickGui==='function'){
+    if(stName==='Samsara'&&typeof window.drawSamsaraClickGui==='function'){
       if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_sd){} }
-      try{ drawSamsaraClickGui(a,dt||0.016); }catch(_se){ try{ window.__samsaraErr=String((_se&&_se.stack)||_se); }catch(__){} }
+      try{ window.drawSamsaraClickGui(a,dt||0.016); }catch(_se){ try{ window.__samsaraErr=String((_se&&_se.stack)||_se); }catch(__){} }
       return;
     }
-    if(stName==='Moon'&&typeof drawMoonClickGui==='function'){
+    if(stName==='Moon'&&typeof window.drawMoonClickGui==='function'){
       if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_md){} }
-      try{ drawMoonClickGui(a,dt||0.016); }catch(_me){ try{ window.__moonErr=String((_me&&_me.stack)||_me); }catch(__){} }
+      try{ window.drawMoonClickGui(a,dt||0.016); }catch(_me){ try{ window.__moonErr=String((_me&&_me.stack)||_me); }catch(__){} }
       return;
     }
-    if(stName==='Krs'&&typeof drawKrsClickGui==='function'){
+    if(stName==='Krs'&&typeof window.drawKrsClickGui==='function'){
       if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_kd){} }
-      try{ drawKrsClickGui(a,dt||0.016); }catch(_ke){ try{ window.__krsErr=String((_ke&&_ke.stack)||_ke); }catch(__){} }
+      try{ window.drawKrsClickGui(a,dt||0.016); }catch(_ke){ try{ window.__krsErr=String((_ke&&_ke.stack)||_ke); }catch(__){} }
       return;
     }
     // Astolfo：彩色分类列 + 左键拖列 / 右键展开，独立绘制后早退
-    if(stName==='Astolfo'&&typeof drawAstolfoClickGui==='function'){
+    if(stName==='Astolfo'&&typeof window.drawAstolfoClickGui==='function'){
       if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_ad){} }
-      try{ drawAstolfoClickGui(a,dt||0.016); }catch(_ae){ try{ window.__astolfoErr=String((_ae&&_ae.stack)||_ae); }catch(__){} }
+      try{ window.drawAstolfoClickGui(a,dt||0.016); }catch(_ae){ try{ window.__astolfoErr=String((_ae&&_ae.stack)||_ae); }catch(__){} }
       return;
     }
     // Rise：移植自 LoHJG/rise-potatoepic v2.0.0 的 ImGui 风格皮肤（canvas 复刻）
-    if(stName==='Rise'&&typeof drawRiseClickGui==='function'){
+    if(stName==='Rise'&&typeof window.drawRiseClickGui==='function'){
       if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_rd){} }
-      try{ drawRiseClickGui(a,dt||0.016); }catch(_re){ try{ window.__riseErr=String((_re&&_re.stack)||_re); }catch(__){} }
+      try{ window.drawRiseClickGui(a,dt||0.016); }catch(_re){ try{ window.__riseErr=String((_re&&_re.stack)||_re); }catch(__){} }
       return;
     }
   }
@@ -916,9 +917,9 @@ function drawClickGui(dt){
   ctx.translate(CX,CY); ctx.scale(s,s); ctx.translate(-CX,-CY);
 
   const _smob=(typeof EROSCLIENT_MOBILE!=='undefined')&&EROSCLIENT_MOBILE;
-  const _lng=_solLong();
+  const _lng=window._solLong();
   for(let i=0;i<CATS.length;i++){
-    const cp=S.cats[i], mods=_solF(BY_CAT[i]);
+    const cp=S.cats[i], mods=(window._solF||((a)=>a))(BY_CAT[i]);
     /* 手机端分类不是自由浮窗，位置由 core 的 mobileLayoutCats 固定：
        1) 非当前分类整块不画——原来的 !extended 分支会把 scrollEase 写成
           contentH-CAT_H，切页签回来时卡片内容会凭空滚到最底；
@@ -1333,6 +1334,8 @@ register({
   onRender:drawClickGui,
   onEnable(){}
 });
+/* 跨段共享：严格模式块级函数只在 ClickGui.js 段内可见，显式导出 */
+window._solF=_solF;window._solLong=_solLong;
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/ClickGui.js')}catch(_){};__SX_ERRS.push('SEG@modules/Visual/ClickGui.js: '+(_e&&_e.message));}
 
 /* ===== modules/Visual/ClickGuiFatality.js ===== */
@@ -1930,7 +1933,7 @@ function drawFtCard(card, y, dt, gmx, gmy) {
 
   /* 1.9.18：长按标题 = 展开/收起设置，连点两下 = 切开关 */
   if (!handled && hoverCard && inTitle) {
-    if (_solLong() && mod.name !== 'ClickGui') {
+    if (window._solLong() && mod.name !== 'ClickGui') {
       if (CFG_UI.armed !== 'L:' + mod.name) {
         CFG_UI.armed = 'L:' + mod.name;
         mod.showSettings = (mod.showSettings === false);
@@ -2329,7 +2332,7 @@ function drawVesperClickGui(a, dt) {
   const viewTop = y0 + VSP.TOP + 6;
   const viewH = ph - VSP.TOP - 14;
 
-  const list = _solF((BY_CAT && BY_CAT[VST.cat]) ? BY_CAT[VST.cat] : []);
+  const list = (window._solF||((a)=>a))((BY_CAT && BY_CAT[VST.cat]) ? BY_CAT[VST.cat] : []);
   const cols = contentW >= 420 ? 2 : 1;
   const cw = (contentW - (cols - 1) * VSP.GAP) / cols;
   const rows = Math.max(1, Math.ceil(list.length / cols));
@@ -2412,7 +2415,7 @@ function drawVesperClickGui(a, dt) {
   if (clk[0] && cardHit >= 0) {
     const m = list[cardHit];
     /* 1.9.18：长按卡片 = 开/关抽屉（也就是设置面板），连点两下 = 切开关 */
-    if (_solLong()) {
+    if (window._solLong()) {
       const mi = MODS.indexOf(m);
       VST.drawer = (VST.drawer === mi) ? -1 : mi;
       VST.dScroll = 0; VST.picker = null; VST.drag = null;
@@ -2834,6 +2837,10 @@ function vsDrawerRows(m, dt, gmx, gmy, dX, dW, top, avail) {
     vsFillGrad(dX + dW - 3, sbY, 2, sbH, 1, 0.5, true);
   }
 }
+
+/* 皮肤分派统一走 window：严格模式块级函数声明不跨段可见 */
+window.drawFatalityClickGui = drawFatalityClickGui;
+window.drawVesperClickGui = drawVesperClickGui;
 
 /* ===== modules/Visual/Watermark.js ===== */
 try{
@@ -5717,6 +5724,7 @@ function visScaleOf(name, fallback){
   return clamp(Number.isFinite(v)&&v>0?v:(fallback===undefined?1:fallback),0.4,3);
 }
 
+window.visScaleOf = visScaleOf;
 function alCfg(){ return getMod('Arraylist'); }
 /* 存档里 Visible 可能是 true / 1 / 2（老版本、导入配置、手动改 JSON 都有），
  * 严格 ===1 会把这些模块全部判成「隐藏」，ArrayList 开着却一条都不画。 */
@@ -6738,7 +6746,7 @@ try{
     const y = layout.y;
     /* 尺寸全部由一个 Scale 驱动：键帽 40px 是基准，pad/圆角/字号跟着一起走，
        否则只放大键帽不放大间距会互相顶在一起 */
-    const _ks = visScaleOf('Keystrokes');
+    const _ks = (window.visScaleOf || (() => 1))('Keystrokes');
     const size = Math.round(40 * _ks);
     const pad = Math.max(2, Math.round(5 * _ks));
     const rounding = Math.max(3, Math.round(8 * _ks));
@@ -6926,7 +6934,7 @@ try{
 
       /* 整块通知跟着 Scale 走：字号、最小宽度、内边距、行高全部乘同一个系数，
          只放大字号会让文字顶出面板 */
-      const _ns = visScaleOf('Notifications');
+      const _ns = (window.visScaleOf || (() => 1))('Notifications');
       const fontSize = Math.max(8, Math.round(20 * _ns));
       const minW = Math.round(200 * _ns);
       const padX = Math.round(50 * _ns);

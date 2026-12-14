@@ -119,8 +119,8 @@ ok('arraylist scale default', u.includes('v:0.85,min:0.2,max:2.0'));
 ok('hint kept on touch', u.includes('if(!coarse) setTimeout(killHint,11000)'));
 /* 视觉尺寸可调：每个视觉模块都要有自己的 Scale/Size，且运行时真的读它 */
 const scalable = [
-  ['Keystrokes', "visScaleOf('Keystrokes')"],
-  ['Notifications', "visScaleOf('Notifications')"],
+  ['Keystrokes', "(window.visScaleOf || (() => 1))('Keystrokes')"],
+  ['Notifications', "(window.visScaleOf || (() => 1))('Notifications')"],
   ['ItemESP', "num('itemesp', 'size', 1)"],
   ['Breadcrumbs', "num('breadcrumbs', 'size', 1)"],
   ['ScopeAlert', "num('scopealert', 'size', 1)"],
@@ -282,11 +282,16 @@ ok('three ui skins present',
   && u.includes("window.__SXSEG='modules/Visual/SkinMoon.js'")
   && u.includes("window.__SXSEG='modules/Visual/SkinKrs.js'"));
 ok('clickgui style has four skins',
-  u.includes('vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]')
-  && u.includes('v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo"]'));
+  u.includes('vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]')
+  && u.includes('v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]'));
+ok('rise ui skin present', u.includes("window.__SXSEG='modules/Visual/SkinRise.js'")
+  && u.includes('drawRiseClickGui') && u.includes('RISE_THEMES') && u.includes('__erosclientRise'));
+ok('clickgui dispatches rise', u.includes("stName==='Rise'&&typeof window.drawRiseClickGui==='function'"));
+ok('rise modules present', u.includes("window.__SXSEG='mods/rise.js'")
+  && u.includes('CookieLogin') && u.includes('BPS Counter') && u.includes('__erosclientRiseModules'));
 ok('astolfo ui skin present', u.includes("window.__SXSEG='modules/Visual/SkinAstolfo.js'")
   && u.includes('drawAstolfoClickGui') && u.includes('AST_COLORS') && u.includes('__erosclientAst'));
-ok('clickgui dispatches astolfo', u.includes("stName==='Astolfo'&&typeof drawAstolfoClickGui==='function'"));
+ok('clickgui dispatches astolfo', u.includes("stName==='Astolfo'&&typeof window.drawAstolfoClickGui==='function'"));
 ok('fatality search wired', u.includes("(typeof window.__erosFilter === 'function') ? window.__erosFilter(rawMods) : rawMods"));
 ok('fatality side index + smooth locate', u.includes('ftCardTargetY') && u.includes('FT_STATE.sideActive')
   && u.includes('FT_STATE.sideScroll'));
@@ -294,9 +299,21 @@ ok('fatality window move + persist', u.includes("localStorage.getItem('erosclien
   && u.includes("localStorage.setItem('erosclient-ft-layout'") && u.includes('FT_STATE.winDrag'));
 ok('fatality toast + exponential motion', u.includes('ftToast(') && u.includes('Math.exp(-Math.max(0, Math.min(0.1, dt))'));
 ok('clickgui dispatches three skins',
-  u.includes("stName==='Samsara'&&typeof drawSamsaraClickGui==='function'")
-  && u.includes("stName==='Moon'&&typeof drawMoonClickGui==='function'")
-  && u.includes("stName==='Krs'&&typeof drawKrsClickGui==='function'"));
+  u.includes("stName==='Samsara'&&typeof window.drawSamsaraClickGui==='function'")
+  && u.includes("stName==='Moon'&&typeof window.drawMoonClickGui==='function'")
+  && u.includes("stName==='Krs'&&typeof window.drawKrsClickGui==='function'"));
+/* 严格模式块级函数跨段不可见：皮肤入口与共享工具必须显式挂 window */
+ok('skin dispatch exports on window',
+  u.includes('window.drawRiseClickGui = drawRiseClickGui;')
+  && u.includes('window.drawSamsaraClickGui = drawSamsaraClickGui;')
+  && u.includes('window.drawMoonClickGui = drawMoonClickGui;')
+  && u.includes('window.drawKrsClickGui = drawKrsClickGui;')
+  && u.includes('window.drawAstolfoClickGui = drawAstolfoClickGui;')
+  && u.includes('window.drawFatalityClickGui = drawFatalityClickGui;')
+  && u.includes('window.drawVesperClickGui = drawVesperClickGui;'));
+ok('shared helpers exported on window',
+  u.includes('window._solF=_solF;window._solLong=_solLong;')
+  && u.includes('window.visScaleOf = visScaleOf;'));
 ok('samsara opai palette dual', u.includes('SAMSARA_PAL') && u.includes("'Light Pink'") && u.includes('Lavender:'));
 ok('samsara island bus', u.includes('window.__erosSamsaraIsland = {') && u.includes('toggle(label, on)'));
 ok('samsara hud support', u.includes('samDrawHud') && u.includes('hudMod = getMod(\'Hud\')') && u.includes('act.sort'));

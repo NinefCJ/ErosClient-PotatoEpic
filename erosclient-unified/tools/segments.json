@@ -39,6 +39,7 @@
     "modules/Misc/ACEvasion.js",
     "modules/Misc/ModBridge.js",
     "modules/Misc/OpsgDiag.js",
+    "mods/impl-fill.js",
     "ui/main.js",
     "ext/ui-bridge.js",
     "_shell-end.js"
@@ -50,7 +51,8 @@
     "ext/plus-aura.js",
     "extension/erosclient-altkey.js",
     "extension/erosclient-deep.js",
-    "ext/combat.js"
+    "ext/combat.js",
+    "mods/impl-fill.js"
   ],
   "ui": [
     "extension/games-map.js",
@@ -72,6 +74,7 @@
     "modules/Visual/LowEndBoost.js",
     "ui/settings.js",
     "modules/Misc/AccountSuite.js",
+    "mods/impl-fill.js",
     "ui/main.js",
     "ext/ui-bridge.js"
   ],

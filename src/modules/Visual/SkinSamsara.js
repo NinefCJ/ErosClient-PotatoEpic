@@ -186,7 +186,7 @@ function drawSamsaraClickGui(a, dt) {
   ctx.translate(CX, CY); ctx.scale(s, s); ctx.translate(-CX, -CY);
 
   const clk = S.clicked, dn = S.down;
-  const long = (typeof _solLong === 'function') && _solLong();
+  const long = (typeof window._solLong==='function') && window._solLong();
   const viewW = W / s, viewH = H / s;
 
   // 背景遮罩上的点击 = 关闭（面板由五列浮窗组成，列外即背景）
@@ -208,7 +208,7 @@ function drawSamsaraClickGui(a, dt) {
 
   for (let ci = 0; ci < SST.cols.length; ci++) {
     const col = SST.cols[ci];
-    const list = _solF(BY_CAT[ci] || []);
+    const list = (window._solF||((a)=>a))(BY_CAT[ci] || []);
     col.expanded = mob ? col.expanded : col.expanded;
 
     // 计算列内容高度与设置行
@@ -530,6 +530,8 @@ window.__erosSamHudScale = function (mul) {
   const th = SST.TargetHUD; th.scale = clamp(th.scale * mul, 0.5, 3);
 };
 window.__erosSamStyle = 'Samsara';
+/* 严格模式块级函数不跨段可见：显式导出到 window 供 drawClickGui 分派 */
+window.drawSamsaraClickGui = drawSamsaraClickGui;
 
 } catch (_e) {
   try { window.__SX_FAIL.push('modules/Visual/SkinSamsara.js'); } catch (_) {}

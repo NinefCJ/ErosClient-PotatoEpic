@@ -49,8 +49,8 @@ function drawKrsClickGui(a,dt){
   const ph=mob?Math.min(vh-24,620):KRS.H;
   const x0=CX-pw/2,y0=CY-ph/2;
   const navW=mob?100:KRS.NAV;
-  const list=_solF(BY_CAT[KRST.cat]||[]);
-  const clk=S.clicked,dn=S.down,long=(typeof _solLong==='function')&&_solLong();
+  const list=(window._solF||((a)=>a))(BY_CAT[KRST.cat]||[]);
+  const clk=S.clicked,dn=S.down,long=(typeof window._solLong==='function')&&window._solLong();
 
   KRST.sE=kAnim('__kScroll',KRST.scroll,dt,18);
   if(clk[0]&&!kHit(gmx,gmy,x0,y0,pw,ph)){try{uiSetOpen(false);}catch(_){S.open=false;}ctx.restore();return;}
@@ -159,4 +159,6 @@ function kApply(s,mx,x,w){
   else if(s.t==='c'&&Array.isArray(s.v)){try{S.picker=s;}catch(_){}}
 }
 window.__erosKrsStyle='Krs';
+/* 严格模式块级函数不跨段可见：显式导出到 window 供 drawClickGui 分派 */
+window.drawKrsClickGui = drawKrsClickGui;
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/SkinKrs.js');}catch(_){}try{__SX_ERRS.push('SEG@modules/Visual/SkinKrs.js: '+(_e&&_e.message));}catch(_){}}

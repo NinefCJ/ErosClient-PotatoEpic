@@ -173,7 +173,7 @@ function drawAstolfoClickGui(a, dt) {
   const gmx = (S.mx - ox) / scale;
   const gmy = (S.my - oy) / scale;
   const clk = S.clicked, dn = S.down;
-  const long = (typeof _solLong === 'function') && _solLong();
+  const long = (typeof window._solLong==='function') && window._solLong();
 
   ctx.save();
   ctx.globalAlpha = clamp(a, 0, 1);
@@ -309,6 +309,8 @@ function drawAstolfoClickGui(a, dt) {
   } catch (_) {}
 }
 window.__erosAstStyle = 'Astolfo';
+/* 严格模式块级函数不跨段可见：显式导出到 window 供 drawClickGui 分派 */
+window.drawAstolfoClickGui = drawAstolfoClickGui;
 } catch (_e) {
   try { window.__SX_FAIL.push('modules/Visual/SkinAstolfo.js'); } catch (_) {}
   try { __SX_ERRS.push('SEG@modules/Visual/SkinAstolfo.js: ' + (_e && _e.message)); } catch (_) {}

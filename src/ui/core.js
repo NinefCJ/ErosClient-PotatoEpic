@@ -336,8 +336,14 @@ function buildModules(){
         if (!Array.isArray(hit.settings)) hit.settings = [];
         out.push(hit);
       } else {
-        /* 设置更全的那一份提供钩子，基础那份保留 name/cat/顺序 */
-        if ((m.settings || []).length > (hit.settings || []).length) {
+        /* 设置更全的那一份提供钩子，基础那份保留 name/cat/顺序。
+         * 补实现段（mods/impl-fill.js）注册的是「同 id、带 apply/onRender、settings 为空」
+         * 的定义；只看 settings 长度会把它整份丢掉，模块又变回空壳。带钩子的后声明
+         * 定义同样参与钩子合并，且只在 hit 缺该钩子时补，不会覆盖已有实现。 */
+        const moreSettings = (m.settings || []).length > (hit.settings || []).length;
+        const hasHooks = ["onEnable", "onRender", "onDisable", "onInit", "apply", "render"]
+          .some((h) => typeof m[h] !== "undefined");
+        if (moreSettings || hasHooks) {
           for (const h of ["onEnable", "onRender", "onDisable", "onInit", "apply", "render", "key", "keyCode"]) {
             if (typeof m[h] !== "undefined" && typeof hit[h] === "undefined") hit[h] = m[h];
           }

@@ -68,10 +68,10 @@ function drawMoonClickGui(a,dt){
   const ph=mob?Math.min(vh-24,620):MOON.H;
   const x0=CX-pw/2,y0=CY-ph/2;
   const railW=mob?44:56;
-  const list=_solF(BY_CAT[MST.cat]||[]);
+  const list=(window._solF||((a)=>a))(BY_CAT[MST.cat]||[]);
 
   MST.sE=mAnim('__mScroll',MST.scroll,dt,18);
-  const clk=S.clicked,dn=S.down,long=(typeof _solLong==='function')&&_solLong();
+  const clk=S.clicked,dn=S.down,long=(typeof window._solLong==='function')&&window._solLong();
 
   // 背景点击关闭
   if(clk[0]&&!mHit(gmx,gmy,x0,y0,pw,ph)){try{uiSetOpen(false);}catch(_){S.open=false;}ctx.restore();return;}
@@ -198,4 +198,6 @@ function moonApply(s,mx,x,w,y){
   else if(s.t==='c'&&Array.isArray(s.v)){try{S.picker=s;}catch(_){}}
 }
 window.__erosMoonStyle='Moon';
+/* 严格模式块级函数不跨段可见：显式导出到 window 供 drawClickGui 分派 */
+window.drawMoonClickGui = drawMoonClickGui;
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/SkinMoon.js');}catch(_){}try{__SX_ERRS.push('SEG@modules/Visual/SkinMoon.js: '+(_e&&_e.message));}catch(_){}}
