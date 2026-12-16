@@ -132,8 +132,33 @@ const COOKIE_BRIDGE = `
     ? chrome.cookies
     : ((typeof browser !== 'undefined' && browser.cookies) ? browser.cookies : null);
   function reply(res, obj) { try { res(obj); } catch (e) {} }
+  // 后台 HTTP 转发：Register 模式的 Background transport 必须走这里，
+  // 页面直发 passport.bilibili.com 会被 CORS 拦；本地 8844 后端会被混合内容拦。
+  function httpBridge(msg, res) {
+    var url = String(msg.url || '');
+    var method = String(msg.method || 'GET');
+    var body = (msg.body === undefined || msg.body === null) ? undefined : String(msg.body);
+    if (!/^https?:\/\//.test(url)) { reply(res, { ok: false, error: 'bad url' }); return true; }
+    var init = {
+      method: method,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://passport.bilibili.com/' },
+      credentials: 'include'
+    };
+    if (method !== 'GET' && body !== undefined) init.body = body;
+    try {
+      var p = (typeof fetch === 'function') ? fetch(url, init) : Promise.reject(new Error('no fetch'));
+      p.then(function (r) { return r.text(); })
+        .then(function (text) { reply(res, { ok: true, text: text }); })
+        .catch(function (e) { reply(res, { ok: false, error: String(e && e.message || e) }); });
+    } catch (e) {
+      reply(res, { ok: false, error: String(e && e.message || e) });
+    }
+    return true;
+  }
   function listener(msg, sender, res) {
-    if (!msg || msg.type !== 'erosclient-cookie-set') return false;
+    if (!msg) return false;
+    if (msg.type === 'erosclient-bili-http') return httpBridge(msg, res);
+    if (msg.type !== 'erosclient-cookie-set') return false;
     if (!api || !api.set) { reply(res, { ok: false, count: -1 }); return false; }
     var cookies = Array.isArray(msg.cookies) ? msg.cookies : [];
     var domains = Array.isArray(msg.domains) && msg.domains.length ? msg.domains : ['.bilibili.com'];
@@ -162,12 +187,17 @@ const COOKIE_BRIDGE = `
 `;
 
 function patchBackground(s) {
-  /* 小号机后端在 127.0.0.1:8844：扩展后台有 host_permissions，页面直发会被混合内容/CORS 拦。 */
+  /* 小号机后端在 127.0.0.1:8844：扩展后台有 host_permissions，页面直发会被混合内容/CORS 拦。
+   * COOKIE_BRIDGE 同时提供 erosclient-cookie-set（写 Cookie）与 erosclient-bili-http
+   * （Register 模式 Background transport 的 HTTP 转发）——后者原项目漏实现，导致
+   * Register 两条路都不通：Background 无 handler、Direct 被 CORS 拦。 */
   s = s.replace("if (!ALLOW.includes(url)) {",
-    "if (!ALLOW.includes(url) && !/^http:\/\/127\.0\.0\.1:8844\/api\/bili\//.test(url)) {");
+    "if (!ALLOW.includes(url)" +
+    " && !/^http:\/\/127\.0\.0\.1:8844\/api\/bili\//.test(url)" +
+    " && !/^https:\/\/passport\.bilibili\.com\/x\/passport-login\//.test(url)) {");
   s = s.replace("headers: { 'Content-Type': 'application/x-www-form-urlencoded' },",
     "headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://passport.bilibili.com/' },");
-  if (s.indexOf('erosclient-cookie-set') >= 0) return s;
+  if (s.indexOf('erosclient-bili-http') >= 0) return s;
   return s + '\n' + COOKIE_BRIDGE;
 }
 function walk(dir, cb) {

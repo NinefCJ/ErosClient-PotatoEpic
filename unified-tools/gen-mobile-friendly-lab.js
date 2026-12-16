@@ -1,5 +1,5 @@
 /* 生成"移动端友好"真实浏览器测试台：
- * 直接加载构建产物 ErosClient-v1.0.0-Mobile.user.js 的引导层 + 检测结果，
+ * 直接加载构建产物 ErosClient-v1.0.1-Mobile.user.js 的引导层 + 检测结果，
  * 用真实 Edge/WebView 内核验证 viewport / 平台检测 / 悬浮球 / 全屏重挂载 / 触摸事件。
  * 运行：node unified-tools/gen-mobile-friendly-lab.js
  */
@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'erosclient-unified', 'src');
-const OUT = path.join(ROOT, 'erosclient-1.0.0');
+const OUT = path.join(ROOT, 'erosclient-1.0.1');
 
 const boot = fs.readFileSync(path.join(SRC, '_mobile-bootstrap.js'), 'utf8');
 const core = fs.readFileSync(path.join(SRC, 'ui', 'core.js'), 'utf8');

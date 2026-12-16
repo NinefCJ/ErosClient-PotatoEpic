@@ -729,6 +729,10 @@
     const data = event.data;
 
     if (data?.channel === 'rise-key' && (data.type === 'down' || data.type === 'key')) {
+      if (window.__RISE_HUD__?.chat?.open) {
+        return;
+      }
+
       triggerBound(normalizeCode(data.code || data.keyCode || data.key));
     }
   });

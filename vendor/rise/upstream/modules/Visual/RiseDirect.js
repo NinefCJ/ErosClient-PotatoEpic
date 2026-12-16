@@ -16,6 +16,29 @@
   let syncTimer = 0;
 
   const NAME_MAP = new Map();
+  const LEGACY_NAMES = {
+    Keystrokes: 'Key Strokes',
+    AimBot: 'Aim Bot',
+    FastShot: 'Fast Shot',
+    InfAmmo: 'Inf Ammo',
+    KillAura: 'Kill Aura',
+    NoRecoil: 'No Recoil',
+    TriggerBot: 'Trigger Bot',
+    DeviceSpoof: 'Device Spoof',
+    KillSound: 'Kill Sound',
+    PossessedAI: 'Possessed AI',
+    TEST: 'Test',
+    ToggleSounds: 'Toggle Sounds',
+    UIDSpoof: 'UID Spoof',
+    UnLock: 'Unlock',
+    VLTracker: 'VL Tracker',
+    FastStop: 'Fast Stop',
+    CreativeInv: 'Creative Inv',
+    GodMode: 'God Mode',
+    HudEditor: 'HUD Editor',
+    TargetHUD: 'Target HUD',
+    CookieLogin: 'Cookie Login'
+  };
 
   function readJson(key, fallback) {
     try {
@@ -397,6 +420,32 @@
 
     if (!snapshot) return;
 
+    let migrated = false;
+
+    for (const oldName of Object.keys(LEGACY_NAMES)) {
+      const newName = LEGACY_NAMES[oldName];
+
+      if (snapshot.states && Object.prototype.hasOwnProperty.call(snapshot.states, oldName)) {
+        if (!Object.prototype.hasOwnProperty.call(snapshot.states, newName)) {
+          snapshot.states[newName] = snapshot.states[oldName];
+        }
+
+        delete snapshot.states[oldName];
+        migrated = true;
+      }
+
+      if (snapshot.values && Object.prototype.hasOwnProperty.call(snapshot.values, oldName)) {
+        if (!Object.prototype.hasOwnProperty.call(snapshot.values, newName)) {
+          snapshot.values[newName] = snapshot.values[oldName];
+        }
+
+        delete snapshot.values[oldName];
+        migrated = true;
+      }
+    }
+
+    if (migrated) writeJson(STATE_KEY, snapshot);
+
     for (const mod of MODS) {
       const name = riseName(mod);
 
@@ -638,6 +687,14 @@
 
     if (typeof bridge.setGameScreen === 'function') {
       bridge.setGameScreen(Boolean(data.inGame));
+    }
+
+    if (window.__RISE_HUD__) {
+      const ping = Math.max(0, Math.round(Number(data.ping) || 0));
+
+      if (window.__RISE_HUD__.ping !== ping) {
+        window.__RISE_HUD__.ping = ping;
+      }
     }
 
     

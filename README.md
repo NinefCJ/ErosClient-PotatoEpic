@@ -1,7 +1,7 @@
 # ErosClient for PotatoEpic
 
 > 仓库：[NinefCJ/ErosClient-PotatoEpic](https://github.com/NinefCJ/ErosClient-PotatoEpic)
-> 当前版本：**1.0.0**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
+> 当前版本：**1.0.1**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
 
 《土豆史诗》（POTATO EPIC · VOXEL SHOOTER，B 站小游戏）的浏览器客户端增强包。
 一份源码产出两种形态：**油猴脚本**（桌面 / Via / Kiwi）与**浏览器扩展**（Chrome / Firefox / Mobile / MV2）。
@@ -93,6 +93,14 @@ XYZ/Seed/时间/FPS/Ping、DOM `backdrop-filter` 毛玻璃；配套 `Rise NameTa
 `erosclient-nametags` 通道做 3D 包围盒投影名牌（血量/队友/增幅）。中文模块名，
 与现有 ArrayList/LevelInfo/Watermark 互不干扰。详见 [`1.0.0-Rise移植.md`](erosclient-docs/1.0.0-Rise移植.md)。
 
+**Rise 续作新模块**（`mods/rise-extra.js`，全部默认关闭、零降级）：从上游最新版本移植 4 个模块——
+`Target Info`（8 模式目标信息 HUD：BMS/Compact/Modern/Novoline/Godly/Creida Modern/Exhibition/Wurst）、
+`Chat`（自定义聊天渲染，游戏帧 hook `UI.drawChat` + 父帧 canvas 绘制）、
+`VL Tracker`（聊天里播报服务端完整性查询 VL）、
+`Possessed AI`（附身同队 AI bot + 自身静默；navigator/RTC 伪造、`onmessage` 位置钉扎、`onFired` 镜像、
+bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracker` / `erosclient-possessed` /
+`erosclient-targethud`，诊断出口 `window.__erosclientRiseExtra`。详见 [`1.0.0-Rise续作模块移植.md`](erosclient-docs/1.0.0-Rise续作模块移植.md)。
+
 灵动岛（轮廓 clip、弹簧动画、FPS Sparkline、Quick Actions）、HUD、
 水印、音乐播放器、Offscreen、RangeRing、HitRate 等。
 
@@ -107,7 +115,7 @@ XYZ/Seed/时间/FPS/Ping、DOM `backdrop-filter` 毛玻璃；配套 `Rise NameTa
 ### 油猴脚本
 
 1. 安装 Tampermonkey / Violentmonkey（手机端用 Via 的自带脚本管理）。
-2. 打开 `ErosClient-v1.0.0.user.js`（桌面）或 `ErosClient-v1.0.0-Mobile.user.js`（触屏）。
+2. 打开 `ErosClient-v1.0.1.user.js`（桌面）或 `ErosClient-v1.0.1-Mobile.user.js`（触屏）。
 3. 进入 `https://www.bilibili.com/toy/potatoepic` 游戏页。
 
 ### 浏览器扩展
@@ -117,7 +125,7 @@ XYZ/Seed/时间/FPS/Ping、DOM `backdrop-filter` 毛玻璃；配套 `Rise NameTa
 3. Firefox：`about:debugging` → 临时载入附加组件。
 4. 工具栏图标切换面板；快捷键 `Ctrl+Shift+Y`（工具栏图标被折叠时用这个）。
 
-> 产物包 `ErosClient-v1.0.0-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
+> 产物包 `ErosClient-v1.0.1-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
 > 各文件该拿哪个、为什么包里会出现旧版本目录，见 [`erosclient-docs/交付总览.md`](erosclient-docs/交付总览.md)。
 
 ---
@@ -126,10 +134,14 @@ XYZ/Seed/时间/FPS/Ping、DOM `backdrop-filter` 毛玻璃；配套 `Rise NameTa
 
 ```bash
 # 依赖：Node 18+、Python 3（仅用于打 zip）
-node unified-tools/build-unified.js     # 产出 erosclient-1.0.0/
+node unified-tools/build-unified.js     # 产出 erosclient-1.0.1/
 node unified-tools/verify-unified.js    # 全产物断言
 node unified-tools/smoke-unified.js     # 运行时冒烟
 node unified-tools/smoke-skins.js       # 四套移植 ClickGui 绘制冒烟（mock ctx 真实跑一帧）
+node unified-tools/verify-clickgui-state.js # 全主题画布状态 + 触摸点击同帧回归
+node unified-tools/verify-p2p-exploit.js # P2P 信任模型漏洞利用模块（vm 沙箱行为断言）
+node unified-tools/verify-net-sniffer.js # WebSocket 发包/收包嗅探模块（只读，vm 沙箱行为断言）
+node unified-tools/verify-account-suite.js # 小号机/LoginSpoof 面板与双模式回归（vm 沙箱 + DOM mock）
 node unified-tools/audit-dups.js        # 重名/同 id 审计
 node unified-tools/pack-all-plugins.js  # 打根目录 All-Plugins 包
 ```
@@ -218,6 +230,10 @@ EROSCLIENT_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 | [1.0.0-手机端支持与全中文](erosclient-docs/1.0.0-手机端支持与全中文.md) | 悬浮球 'E'、全中文模块/分类、水印 Eros、全屏下 UI 消失修复 |
 | [1.0.0-移动端增强与桌面隔离](erosclient-docs/1.0.0-移动端增强与桌面隔离.md) | 悬浮球位置记忆/长按快选、移动端 UI 桌面端零副作用、页签条零空转 |
 | [1.0.0-Rise移植](erosclient-docs/1.0.0-Rise移植.md) | Rise-PotatoEpic 全量移植：39 主题/4 模式皮肤、独有模块、命令别名与引擎资源 |
+| [1.0.0-Rise续作模块移植](erosclient-docs/1.0.0-Rise续作模块移植.md) | 从上游最新版本移植 Target Info / Chat / VL Tracker / Possessed AI 四模块 |
+| [1.0.0-P2P协议漏洞挖掘](erosclient-docs/1.0.0-P2P协议漏洞挖掘.md) | REA 静态逆向：服务端权威面 vs P2P 信任模型，5 处缺口与 P2P Exploit 落地 |
+| [1.0.0-服务端协议深入与发包嗅探](erosclient-docs/1.0.0-服务端协议深入与发包嗅探.md) | 服务端拓扑/opsg 签名/权威边界复核，转向 Net Sniffer 运行时发包截取 |
+| [1.0.0-小号机与登录伪装修复](erosclient-docs/1.0.0-小号机与登录伪装修复.md) | 修复面板打不开死锁/两模式失效，后台补 bili-http 桥 + GM 跨域降级 |
 
 ---
 

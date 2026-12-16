@@ -401,6 +401,19 @@ function frame(ts){
   // 保证「面板关掉就一定要把 pointer-events 关掉」，不会把鼠标锁死
   const visKey=(S.open?1:0)|(S.hudEditor?2:0);
   if(S.__visKey!==visKey){ S.__visKey=visKey; uiSyncVisibility(); }
+
+  /* 触摸点击必须在「本帧渲染之前」兑现。
+   * 旧代码把 __tclk -> S.clicked 放在渲染之后，于是所有 8 套 ClickGui 主题
+   * 第一帧看到的都是 false，第二帧才收到点击：手机上出现整帧延迟，快速连点
+   * 还会把两次点击排到相邻两帧，看起来就是「点了没反应 / 要点两下」。
+   * 鼠标点击由 pointerdown 直接写 S.clicked，这里只做队列 OR，不能覆盖。 */
+  if(__tclk[0]||__tclk[1]||__tclk[2]){
+    S.clicked[0]=Boolean(S.clicked[0]||__tclk[0]);
+    S.clicked[1]=Boolean(S.clicked[1]||__tclk[1]);
+    S.clicked[2]=Boolean(S.clicked[2]||__tclk[2]);
+    __tclk[0]=__tclk[1]=__tclk[2]=false;
+  }
+
   // 空闲限帧：面板关着且动画已收敛时，画布刷新压到 Idle Fps，游戏帧不受影响
   const idleGap = 1000/idleFps();
   if (!active && S.ease.p<=0 && ts-lastPaint < idleGap-1.5) { S.clicked[0]=S.clicked[1]=S.clicked[2]=false; S.wheel=0; return; }
@@ -486,13 +499,8 @@ function frame(ts){
   // 鼠标畅通看门狗：只有这一帧真的把面板画出来了，才允许覆盖层吃鼠标事件
   uiGuardPointer(ts);
 
-  if(__tclk[0]||__tclk[1]||__tclk[2]){
-    // 触摸事件可能发生在本帧清零之后，队列保留到下一帧再交给各模块消费
-    S.clicked[0]=__tclk[0]; S.clicked[1]=__tclk[1]; S.clicked[2]=__tclk[2];
-    __tclk[0]=__tclk[1]=__tclk[2]=false;
-  } else {
-    S.clicked[0]=S.clicked[1]=S.clicked[2]=false;
-  }
+  // 点击只在当前帧可见；下一帧开始前由上面的队列块重新装填。
+  S.clicked[0]=S.clicked[1]=S.clicked[2]=false;
   S.wheel=0;
   if(!S.down[0]&&!S.down[2]) S.dragSetting=null;
   S.longClick=false;                 // 长按标记只活一帧，别污染下一帧判定

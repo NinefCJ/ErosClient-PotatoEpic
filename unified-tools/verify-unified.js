@@ -60,8 +60,8 @@ function walk(dir, out = []) {
 const u = read(USER);
 const m = read(MOBILE);
 
-ok('userscript version', /@version\s+1\.0\.0/.test(u));
-ok('mobile version', /@version\s+1\.0\.0/.test(m));
+ok('userscript version', new RegExp('@version\\s+' + VERSION.replace(/\./g, '\\.')).test(u));
+ok('mobile version', new RegExp('@version\\s+' + VERSION.replace(/\./g, '\\.')).test(m));
 ok('userscript syntax', checkSyntax(USER));
 ok('mobile syntax', checkSyntax(MOBILE));
 
@@ -130,6 +130,12 @@ ok('non-modern wheel dispatch',
   u.includes('const style=__cgStyleIdx();')
   && (u.match(/__scrollDispatch\(e\.deltaY,s\)/g) || []).length >= 1
   && u.includes('if(!uiPointerHit(e.clientX,e.clientY)&&!S.down[0]) return;'));
+/* 8 套主题共享 frame()：触摸点击必须在 onRender 之前兑现，否则所有主题
+   第一帧都读不到点击，表现为手机端慢一拍 / 快速连点丢点击。 */
+ok('touch click same-frame dispatch',
+  u.includes('S.clicked[0]=Boolean(S.clicked[0]||__tclk[0]);')
+  && u.indexOf('S.clicked[0]=Boolean(S.clicked[0]||__tclk[0]);') < u.indexOf('m.onRender(dt)')
+  && !u.includes('触摸事件可能发生在本帧清零之后'));
 ok('module row single click', (u.match(/setModuleOn\(mod,!mod\.on\)/g) || []).length >= 1 && !u.includes('cfgArmed(mod.name,function(){ setModuleOn'));
 ok('vesper single click', u.includes('vsSetOn(m, !m.on)'));
 ok('arraylist scale default', u.includes('v:0.85,min:0.2,max:2.0'));
@@ -579,6 +585,8 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
 
   const bg = files.find((p) => /background.*\.js$/.test(path.basename(p)));
   ok(v + ' cookie bridge', !!bg && read(bg).includes('erosclient-cookie-set'));
+  ok(v + ' bili-http bridge', !!bg && read(bg).includes('erosclient-bili-http')
+    && read(bg).includes('passport.bilibili.com'));
 
   const allCopy = path.join(TMP, 'all', 'ErosClient-v' + VERSION + '-' + v + '.zip');
   ok(v + ' all.zip identical', fs.existsSync(allCopy)

@@ -17,6 +17,10 @@ base/
 # 合并前分段源码备份
 erosclient-unified/_src-backup-*/
 
+# 本地构建 junction（指向仓库根 src/ 与 vendor/），不进版本库
+/erosclient-unified/src/
+/erosclient-unified/vendor/
+
 # 逆向资料与抓包（含第三方站点内容，不上传）
 potatoepic-re/
 potatoepic-re-source/

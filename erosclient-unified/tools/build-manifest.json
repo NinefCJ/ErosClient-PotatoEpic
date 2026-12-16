@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "userscript": [
     "extension/erosclient-game.js",
     "extension/potato-game-bridge.js",
@@ -14,6 +14,9 @@
     "mods/gameplay.js",
     "mods/visual.js",
     "mods/rise.js",
+    "mods/rise-extra.js",
+    "mods/p2p-exploit.js",
+    "mods/net-sniffer.js",
     "mods/misc.js",
     "mods/extension.js",
     "mods/plus.js",
@@ -59,6 +62,9 @@
     "mods/gameplay.js",
     "mods/visual.js",
     "mods/rise.js",
+    "mods/rise-extra.js",
+    "mods/p2p-exploit.js",
+    "mods/net-sniffer.js",
     "mods/misc.js",
     "mods/extension.js",
     "mods/plus.js",
@@ -76,114 +82,5 @@
     "ui/main.js",
     "ext/ui-bridge.js"
   ],
-  "merged": [
-    {
-      "variant": "chrome",
-      "from": "Solstice-v1.9.25-chrome",
-      "files": [
-        "B+-Ñ--ó+++i-¬++á++¦++á++ç-+ü--¬-+++¦+л+ü+¦--¬.js",
-        "extension\\cookie-writer.html",
-        "extension\\cookie-writer.js",
-        "extension\\protocol.js",
-        "extension\\token-login.js",
-        "rise\\assets\\glow.png",
-        "rise\\assets\\shadow.png",
-        "rise\\data\\flags.json",
-        "rise\\data\\keycolors.json",
-        "rise\\data\\themes695.json",
-        "rise\\fonts\\ic1.ttf",
-        "rise\\fonts\\ic3.ttf",
-        "rise\\fonts\\psm.ttf",
-        "rise\\fonts\\psr.ttf",
-        "rise\\src\\app.js",
-        "rise\\src\\psr.b64",
-        "rise\\src\\psr.ttf",
-        "rise\\vendor\\imgui.js",
-        "rise\\vendor\\loader-freetype.js",
-        "rise\\vendor\\loader.js",
-        "Seed2Item.html"
-      ]
-    },
-    {
-      "variant": "firefox",
-      "from": "Solstice-v1.9.25-firefox",
-      "files": [
-        "B+-Ñ--ó+++i-¬++á++¦++á++ç-+ü--¬-+++¦+л+ü+¦--¬.js",
-        "extension\\cookie-writer.html",
-        "extension\\cookie-writer.js",
-        "extension\\protocol.js",
-        "extension\\token-login.js",
-        "rise\\assets\\glow.png",
-        "rise\\assets\\shadow.png",
-        "rise\\data\\flags.json",
-        "rise\\data\\keycolors.json",
-        "rise\\data\\themes695.json",
-        "rise\\fonts\\ic1.ttf",
-        "rise\\fonts\\ic3.ttf",
-        "rise\\fonts\\psm.ttf",
-        "rise\\fonts\\psr.ttf",
-        "rise\\src\\app.js",
-        "rise\\src\\psr.b64",
-        "rise\\src\\psr.ttf",
-        "rise\\vendor\\imgui.js",
-        "rise\\vendor\\loader-freetype.js",
-        "rise\\vendor\\loader.js",
-        "Seed2Item.html"
-      ]
-    },
-    {
-      "variant": "mobile",
-      "from": "Solstice-v1.9.25-mobile",
-      "files": [
-        "B+-Ñ--ó+++i-¬++á++¦++á++ç-+ü--¬-+++¦+л+ü+¦--¬.js",
-        "extension\\cookie-writer.html",
-        "extension\\cookie-writer.js",
-        "extension\\protocol.js",
-        "extension\\token-login.js",
-        "rise\\assets\\glow.png",
-        "rise\\assets\\shadow.png",
-        "rise\\data\\flags.json",
-        "rise\\data\\keycolors.json",
-        "rise\\data\\themes695.json",
-        "rise\\fonts\\ic1.ttf",
-        "rise\\fonts\\ic3.ttf",
-        "rise\\fonts\\psm.ttf",
-        "rise\\fonts\\psr.ttf",
-        "rise\\src\\app.js",
-        "rise\\src\\psr.b64",
-        "rise\\src\\psr.ttf",
-        "rise\\vendor\\imgui.js",
-        "rise\\vendor\\loader-freetype.js",
-        "rise\\vendor\\loader.js",
-        "Seed2Item.html"
-      ]
-    },
-    {
-      "variant": "mv2",
-      "from": "Solstice-v1.9.25-mv2",
-      "files": [
-        "B+-Ñ--ó+++i-¬++á++¦++á++ç-+ü--¬-+++¦+л+ü+¦--¬.js",
-        "extension\\cookie-writer.html",
-        "extension\\cookie-writer.js",
-        "extension\\protocol.js",
-        "extension\\token-login.js",
-        "rise\\assets\\glow.png",
-        "rise\\assets\\shadow.png",
-        "rise\\data\\flags.json",
-        "rise\\data\\keycolors.json",
-        "rise\\data\\themes695.json",
-        "rise\\fonts\\ic1.ttf",
-        "rise\\fonts\\ic3.ttf",
-        "rise\\fonts\\psm.ttf",
-        "rise\\fonts\\psr.ttf",
-        "rise\\src\\app.js",
-        "rise\\src\\psr.b64",
-        "rise\\src\\psr.ttf",
-        "rise\\vendor\\imgui.js",
-        "rise\\vendor\\loader-freetype.js",
-        "rise\\vendor\\loader.js",
-        "Seed2Item.html"
-      ]
-    }
-  ]
+  "merged": []
 }

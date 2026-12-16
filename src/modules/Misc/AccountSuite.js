@@ -146,6 +146,28 @@ try{
   function wantPush() { return !!opt('pushToken', 1) && mode() === 2; }
 
   /* ------------------------------------------------------------- transport */
+  /* 三级跨域通道：扩展 runtime 消息 -> 油猴 GM.xmlHttpRequest -> 明确失败。
+   * 之前只有扩展一条，油猴脚本下 Register 模式必失败（无 background）。 */
+  function gmFetch(url, method, body) {
+    return new Promise((resolve, reject) => {
+      const gm = (typeof GM !== 'undefined' && GM.xmlHttpRequest) ||
+                 (typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : null);
+      if (!gm) { reject(new Error('NO_GM')); return; }
+      try {
+        gm({
+          method: method || 'GET',
+          url: url,
+          data: (body === undefined || body === null) ? undefined : String(body),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://passport.bilibili.com/' },
+          timeout: 20000,
+          onload: (r) => { if (r && r.status >= 200 && r.status < 300) resolve(String(r.responseText || '')); else reject(new Error('GM HTTP ' + (r && r.status))); },
+          onerror: (e) => { reject(new Error((e && e.error) || 'GM network error')); },
+          ontimeout: () => { reject(new Error('GM timeout')); }
+        });
+      } catch (e) { reject(e); }
+    });
+  }
+
   function backgroundFetch(url, method, body) {
     return new Promise((resolve, reject) => {
       let rt = null;
@@ -153,7 +175,13 @@ try{
         rt = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) ||
              (typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage);
       } catch (_) {}
-      if (!rt) { reject(new Error('NO_BACKGROUND')); return; }
+      if (!rt) {
+        /* 没有扩展后台：退回油猴 GM 跨域（若有），否则明确失败 */
+        gmFetch(url, method, body).then(resolve, (e) => {
+          reject(new Error('无扩展后台且无 GM 跨域能力：' + (e && e.message ? e.message : e)));
+        });
+        return;
+      }
       try {
         rt({ type: 'erosclient-bili-http', url, method, body }, (res) => {
           const err = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.lastError)
@@ -574,13 +602,48 @@ try{
     (j.log || []).forEach((line) => say(line));
     return { done: j.done, fail: j.fail, stats: j.stats, viaApi: true };
   }
+  /* 后端自检：返回 { ok, detail }。面板按钮先探一下，避免「点了没反应」。 */
+  async function farmProbe() {
+    const base = farmApiBase();
+    if (!base) return { ok: false, detail: '当前是 Browser 模式（无后端）' };
+    try {
+      let text = '';
+      const bg = !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) ||
+                  !!(typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage);
+      const url = base + '/api/bili/health';
+      if (bg) {
+        text = await backgroundFetch(url, 'GET', undefined);
+      } else {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 4000);
+        try {
+          const res = await fetch(url, { signal: ctl.signal, credentials: 'omit' });
+          text = await res.text();
+        } finally { clearTimeout(timer); }
+      }
+      return { ok: true, detail: base + ' 可达', body: String(text).slice(0, 120) };
+    } catch (e) {
+      return {
+        ok: false,
+        detail: base + ' 不可达（' + (e && e.message ? e.message : e) + '）',
+        hint: '启动后端：node potatoepic-re/auth-server/bili-farm.js，或把 Farm API 切到 Browser'
+      };
+    }
+  }
+
   async function farmAuto(count, coolMs, log) {
     if (farmState.running) throw new Error('小号机正在跑，等它结束');
     const say0 = typeof log === 'function' ? log : () => {};
     if (farmApiBase()) {
       say0('走小号机后端 ' + farmApiBase() + '（Node 版签名，与参考文件一致）');
       try { return await farmViaApi(count, coolMs, say0); }
-      catch (e) { throw new Error('后端模式失败：' + (e && e.message ? e.message : e) +'; 若要改用页面直发请把 Farm API 设为 Browser'); }
+      catch (e) {
+        /* 后端没跑是「小号机用不了」的最常见原因：给出可操作指引而不是一句失败。 */
+        const msg = String(e && e.message ? e.message : e);
+        throw new Error('后端模式失败：' + msg +
+          '。请确认已运行 node potatoepic-re/auth-server/bili-farm.js（默认 127.0.0.1:8844），' +
+          '或在设置里把 Farm API 切到 Browser / Custom。');
+      }
     }
     farmState.running = true;
     farmState.done = 0;
@@ -708,7 +771,7 @@ try{
     md5, encodeParam, signParams, commonParams, failHint,
     checkRegion, sendCode, login, applyCookies, pushToken,
     cookiesFromToken, domainsFromToken, mode, wantRegister,
-    loadPool, savePool, poolAdd, poolValid, poolStats, farmOne, farmAuto, farmState, farmApiBase,
+    loadPool, savePool, poolAdd, poolValid, poolStats, farmOne, farmAuto, farmState, farmApiBase, farmProbe,
     makeMailbox, extractCode, pseudoLogin, pseudoBase, installGameToken,
     get token() { return state.lastResult; },
     loadToken() {
@@ -721,15 +784,37 @@ try{
       try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
       state.lastResult = null;
     },
-    onEnable() {},
-    onRender() {
+    /* 稳定的公开入口：快捷键 / 消息 / 面板按钮 / 验证脚本都走这里。
+     * 旧版面板只在 onRender 里被惰性触发，且 onRender 只对「开启的模块」调用，
+     * 模块默认关闭 -> 面板永远建不出来 -> 表现为「小号机界面打不开」。 */
+    openPanel() { return togglePanel(true); },
+    closePanel() { return togglePanel(false); },
+    toggle() { return togglePanel(); },
+    isPanelOpen() {
+      const p = buildPanel();
+      return !!p && p.style.display !== 'none';
+    },
+    /* 每次都查 openPanel 设置项并自动复位，不再依赖模块 on 状态或渲染可见性。
+     * onEnable / onRender 两条都挂：模块一开就响应，面板开着时每帧也响应。 */
+    consumeOpenPanel() {
       const m = mod();
-      if (!m) return;
+      if (!m) return false;
       const hit = (m.settings || []).find((s) => s && s.k === 'openPanel');
       if (hit && hit.v) {
         hit.v = 0;
+        try { if ('bs' in hit) hit.bs = 0; } catch (_) {}
         togglePanel(true);
+        return true;
       }
+      return false;
+    },
+    onEnable() {
+      // 预先建好面板并默认隐藏，保证 DOM 一定存在；openPanel 由 consumeOpenPanel 兑现
+      try { buildPanel(); } catch (_) {}
+      this.consumeOpenPanel();
+    },
+    onRender() {
+      this.consumeOpenPanel();
     }
   };
 
@@ -788,6 +873,7 @@ try{
 
   /* ------------------------------------------------------------------- UI */
   let panel = null;
+  let panelOpen = false;
   const CSS = [
     'position:fixed;right:18px;top:74px;width:360px;max-height:calc(100vh - 100px);',
     'overflow:auto;z-index:2147483006;padding:14px;border-radius:14px;',
@@ -847,10 +933,23 @@ try{
     root.appendChild(title);
 
     const hint = document.createElement('div');
-    hint.textContent = 'Mode: ' + ['Spoof', 'Register', 'Both'][mode()] +
-      ' · 注册结果在 Both 模式下自动推送到游戏';
-    hint.style.cssText = 'font-size:11px;color:#8fa6c4;margin-bottom:10px';
+    hint.textContent = '模式 ' + ['Spoof 本地伪装', 'Register 邮箱注册', 'Both 联动'][mode()] +
+      ' · 在 LoginSpoof 设置里改 Mode（Ctrl+Shift+B 开关本面板）';
+    hint.style.cssText = 'font-size:11px;color:#8fa6c4;margin-bottom:4px';
     root.appendChild(hint);
+
+    const flow = document.createElement('div');
+    function refreshFlow() {
+      const m = mode();
+      flow.textContent = m === 0
+        ? 'Spoof：需先有真 token 才会伪装登录态（游客身份登录入口会被服务端拒）。'
+        : m === 1
+          ? 'Register：邮箱收码登录拿真 token；先发验证码→填码→登录/注册。'
+          : 'Both：注册成功后写 Cookie 并把真 token 推送到游戏帧。';
+      flow.style.cssText = 'font-size:10px;color:#7f93ad;margin-bottom:10px';
+    }
+    refreshFlow();
+    root.appendChild(flow);
 
     const email = field('邮箱', 'text', 'name@example.com');
     const code = field('验证码（4-8 位）', 'text', '收到后填写');
@@ -874,9 +973,16 @@ try{
     const rowA = document.createElement('div');
     rowA.style.cssText = 'display:flex;gap:8px;margin-bottom:8px';
     const bFarm = button('小号机全自动', true);
-    const bPseudo = button('伪登录 8843', false);
-    rowA.appendChild(bFarm); rowA.appendChild(bPseudo);
+    const bProbe = button('后端自检', false);
+    rowA.appendChild(bFarm); rowA.appendChild(bProbe);
     root.appendChild(rowA);
+
+    const rowP = document.createElement('div');
+    rowP.style.cssText = 'display:flex;gap:8px;margin-bottom:8px';
+    const bPseudo = button('伪登录 8843', false);
+    const bPool = button('令牌池状态', false);
+    rowP.appendChild(bPseudo); rowP.appendChild(bPool);
+    root.appendChild(rowP);
 
     const row3 = document.createElement('div');
     row3.style.cssText = 'display:flex;gap:8px;margin-bottom:10px';
@@ -963,11 +1069,38 @@ try{
       }
     };
 
+    bProbe.onclick = async () => {
+      log('检测小号机后端 ' + (farmApiBase() || 'Browser(无后端)') + ' ...');
+      try {
+        const r = await farmProbe();
+        log((r.ok ? '后端可用：' : '后端不可用：') + r.detail);
+        if (r.body) log('后端响应：' + r.body);
+        if (r.hint) log('提示：' + r.hint);
+      } catch (e) { log('自检失败：' + (e && e.message ? e.message : e)); }
+    };
+
+    bPool.onclick = () => {
+      const st = api.poolStats();
+      log('令牌池：有效 ' + st.live + '/' + st.total + ' · 已过期 ' + st.dead + ' · 7天内到期 ' + st.soon);
+      const live = api.poolValid();
+      live.slice(0, 10).forEach((t, i) => log('  [' + (i + 1) + '] ' +
+        (t.email || t.account && t.account.name || 'mid=' + t.mid || '?') +
+        ' · mid=' + (t.mid || '-') + ' · 到期=' +
+        (t.expAt ? new Date(t.expAt).toLocaleString() : '未知')));
+      if (!live.length) log('（空池：先用注册/伪登录或跑一轮小号机）');
+    };
+
     bFarm.onclick = async () => {
       if (farmState.running) { log('小号机正在跑…'); return; }
-      const n = Number((email.inp.value || '').trim()) || 1;
-      const cool = Number((code.inp.value || '').trim()) || 45000;
-      log('小号机启动 · 批量 ' + n + ' · 冷却 ' + Math.round(cool / 1000) + 's（邮箱框填数量，验证码框填冷却毫秒）');
+      /* 优先用设置项；输入框留了数字则覆盖，便于临时调参 */
+      const n = Number((email.inp.value || '').trim()) || Number(opt('farmCount', 1)) || 1;
+      const cool = Number((code.inp.value || '').trim()) || Number(opt('farmCool', 45000)) || 45000;
+      log('小号机启动 · 批量 ' + n + ' · 冷却 ' + Math.round(cool / 1000) + 's' +
+        ' · 后端=' + (farmApiBase() || 'Browser'));
+      if (farmApiBase()) {
+        const probe = await farmProbe();
+        log(probe.ok ? ('后端自检：' + probe.detail) : ('后端自检失败：' + probe.detail + (probe.hint ? ' · ' + probe.hint : '')));
+      }
       try {
         await farmAuto(n, cool, (m) => log(m));
       } catch (e) { log('小号机失败：' + (e && e.message ? e.message : e)); }
@@ -984,18 +1117,27 @@ try{
       } catch (e) { log('伪登录失败：' + (e && e.message ? e.message : e)); }
     };
 
+    root.style.display = 'none';
     panel = root;
     (document.body || document.documentElement).appendChild(root);
     return root;
   }
 
   function togglePanel(force) {
-    if (inGameFrame()) return;
+    if (inGameFrame()) return null;
     const p = buildPanel();
-    const show = typeof force === 'boolean' ? force : p.style.display === 'none';
+    if (!p) return null;
+    /* 用显式布尔状态，不再靠 p.style.display === 'none' 推断。
+     * 旧版初始 display 是空字符串，第一次按快捷键 force=undefined 时
+     * show = ('' === 'none') = false，于是「第一次按反而隐藏」，要点两下。 */
+    const show = typeof force === 'boolean' ? force : !panelOpen;
+    panelOpen = show;
     p.style.display = show ? 'block' : 'none';
-    if (show) log('Mode=' + ['Spoof', 'Register', 'Both'][mode()] +
-      ' · Transport=' + (Number(opt('transport', 0)) === 1 ? 'Background' : 'Direct'));
+    if (show) {
+      log('Mode=' + ['Spoof', 'Register', 'Both'][mode()] +
+        ' · Transport=' + (Number(opt('transport', 0)) === 1 ? 'Background' : 'Direct'));
+    }
+    return p;
   }
 
   document.addEventListener('keydown', (e) => {
@@ -1007,11 +1149,24 @@ try{
 
   window.addEventListener('message', (e) => {
     if (!e.data || typeof e.data !== 'object') return;
-    if (e.origin !== PARENT_ORIGIN && e.origin !== GAME_ORIGIN) return;
-    if (e.data.channel !== ACCOUNT_CHANNEL) return;
-    if (e.data.type === 'open') togglePanel(true);
-    if (e.data.type === 'log') log('[game] ' + String(e.data.text || ''));
+    /* 面板是父帧 DOM，游戏 iframe（跨域 bilibilitoy.com）的快捷键父帧收不到，
+     * 因此也接受 erosclient-ui 通用通道的 open 指令（与 ModBridge 一致）。 */
+    const ch = e.data.channel;
+    if (ch !== ACCOUNT_CHANNEL && ch !== 'erosclient-ui') return;
+    if (e.origin !== PARENT_ORIGIN && e.origin !== GAME_ORIGIN && e.origin !== location.origin) return;
+    if (e.data.type === 'open' || e.data.type === 'openPanel') togglePanel(true);
+    if (e.data.type === 'togglePanel') togglePanel();
+    if (e.data.type === 'log' && ch === ACCOUNT_CHANNEL) log('[game] ' + String(e.data.text || ''));
   });
+
+  /* 启动即建面板（默认隐藏）并跑一次 onEnable，保证 DOM 与 openPanel 入口在任何
+   * 渲染时序下都可用；同时把公开入口再挂一份到 api（api 定义在上方）。 */
+  try { buildPanel(); } catch (_) {}
+  try { api.onEnable(); } catch (_) {}
+  try {
+    api.showPanel = () => togglePanel(true);
+    api.hidePanel = () => togglePanel(false);
+  } catch (_) {}
 })();
 }catch(_e){try{window.__SX_FAIL.push('modules/Misc/AccountSuite.js')}catch(_){};__SX_ERRS.push('SEG@modules/Misc/AccountSuite.js: '+(_e&&_e.message));}
 ;try{window.__SX_SEGS.push('modules/Misc/AccountSuite.js')}catch(_){}

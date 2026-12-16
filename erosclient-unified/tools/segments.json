@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "source": "Solstice-v1.9.26.user.js + 1.9.26 extension bundles",
   "preamble": "_preamble.js",
   "userscript": [
@@ -16,6 +16,9 @@
     "mods/gameplay.js",
     "mods/visual.js",
     "mods/rise.js",
+    "mods/rise-extra.js",
+    "mods/p2p-exploit.js",
+    "mods/net-sniffer.js",
     "mods/misc.js",
     "mods/extension.js",
     "mods/plus.js",
@@ -61,6 +64,9 @@
     "mods/gameplay.js",
     "mods/visual.js",
     "mods/rise.js",
+    "mods/rise-extra.js",
+    "mods/p2p-exploit.js",
+    "mods/net-sniffer.js",
     "mods/misc.js",
     "mods/extension.js",
     "mods/plus.js",

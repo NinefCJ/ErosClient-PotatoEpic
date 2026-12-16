@@ -5,6 +5,13 @@
 
 ---
 
+## 1.0.1
+
+本次发版把 1.0.0 基线之后的所有增量一次性发布：ClickGui 八套主题触摸点击同帧修复、
+P2P 协议信任模型漏洞挖掘与 Exploit 模块、服务端协议深入 + 只读发包嗅探、
+小号机 / LoginSpoof 面板与双模式全面修复。版本号唯一来源 `segments.json` 升为 1.0.1，
+全部验证/工具脚本的产物路径同步到 `erosclient-1.0.1/`。全套回归 FAIL 0。
+
 ## 1.0.0
 
 统一源码重构后的首个基线版本。旧版本目录（1.9.25–1.9.28）保留作逆向参考，
@@ -12,6 +19,44 @@
 
 ### 最近更新（本次交付）
 
+- **小号机 / LoginSpoof 全面修复与增强**：定位并修复「面板打不开 + 两个模式都用不了」的
+  多重根因——① 面板 DOM 只在 `onRender` 里惰性创建，而 `onRender` 只对开启的模块调用，
+  模块默认关闭形成死锁；② `togglePanel` 初始 `display=''` 导致第一次按快捷键反而隐藏；
+  ③ 无任何 `erosclient-account/open` 消息发送方，游戏 iframe 快捷键父帧也收不到。
+  修复：启动即建面板（默认隐藏）、`onEnable`+`onRender` 双双兑现 `openPanel`（模块关闭也能开、
+  开后自动复位）、显式 `panelOpen` 状态、公开 `openPanel/closePanel/toggle/isPanelOpen` 入口、
+  接受 `erosclient-ui` 通用 open 通道。模式失效根因：Register 的 Background transport 依赖
+  `erosclient-bili-http` 消息，而扩展后台只实现了 cookie 桥、从无该 handler；Direct 又被 CORS 拦，
+  两条路都不通。修复：后台 `COOKIE_BRIDGE` 增补 `erosclient-bili-http` 转发（含 passport Referer/
+  本地 8844 放行）+ 油猴 `GM.xmlHttpRequest` 三级降级；面板加模式说明、后端自检、令牌池状态按钮，
+  小号机启动前自动探活并给可操作指引。新增 `verify-account-suite.js`（34 PASS），产物级新增
+  `bili-http bridge` 断言，全套回归 FAIL 0。文档见 `erosclient-docs/1.0.0-小号机与登录伪装修复.md`。
+- **Net Sniffer：WebSocket 发包/收包嗅探模块（默认关闭，只读）**：深入服务端后确认
+  `/ws` 权威房间无漏洞、`/api/*` 有平台级 `opsg` 签名（`pv/pt/ps`，来自 B站 toy-host SDK）
+  无法伪造；`xz2` 是纯探测备机；`hello.ic` 因 `Integrity` 全程未定义而恒为 null（完整性证明空设）。
+  转向网络发包层，落地只读嗅探模块：hook WebSocket 构造与 send/onmessage，覆盖 `/ws` 与 `/p2p`
+  信令，按帧类型做频次/字段画像/握手捕获/环形缓冲，`__erosclientNetSniff.dump()` 导出 JSON。
+  新增 `verify-net-sniffer.js`（42 PASS），全套回归 FAIL 0。文档见
+  `erosclient-docs/1.0.0-服务端协议深入与发包嗅探.md`。
+- **P2P Exploit：信任模型漏洞利用模块（默认关闭）**：深挖 `p2p.js` / `anticheat.js` /
+  `net.js`，区分两类房间信任模型——服务端房间（`xz.honghemc.cn:8443`）onMessage 单向权威
+  下发 pos/health/inv/block，无客户端可乘之机；P2P 房间（LocalHost/LocalGuest，WebRTC
+  DataChannel）是客户端上报 + 房主本地 AntiCheat，现有 ACEvasion/ACFortify 只覆盖 flag 拦截
+  与检测面净化，进攻面空白。新模块 `src/mods/p2p-exploit.js` 收口 5 个缺口：`hit.dmg` 钳到 99、
+  `state.flying` 上报、`pstate` 伪造 health/food/inv、`drop` 复制手持物、`b` 远程放块；另提供
+  drop/place/chat/mark 主动发包 API。全部 `defaultOn:false`、`erosclient-p2pex` 通道、
+  `__erosclientP2P` 白名单、双帧桥接、零降级。`verify-p2p-exploit.js`（39 PASS）用 vm 沙箱
+  真实跑模块，覆盖改写/错误路径/产物；验证中发现并修复 `drop` 复制误用 `S.selCount` 的 NaN bug。
+  细节见 `erosclient-docs/1.0.0-P2P协议漏洞挖掘.md`。
+- **ClickGui 全主题触摸点击同帧修复**：`frame()` 旧顺序在 `m.onRender(dt)` 后才把
+  `__tclk` 队列写入 `S.clicked`，于是 Modern/Fatality/Vesper/Samsara/Moon/Krs/Astolfo/Rise
+  八套主题第一帧全部读到 `false`，触摸点击统一慢一帧，快速连点被排到相邻帧，表现成
+  「点了没反应 / 要点两下」。改为渲染前 OR 兑现队列、帧末统一清零，鼠标点击不受影响；
+  新增 `verify-clickgui-state.js`（30 PASS）与产物级断言，重建后全套验证 FAIL 0。
+- **游戏 v93852 REA 静态证据**：用 `morluto/rea` 解析 iframe 入口与 17 个核心 JS，
+  产出 81 findings / 293006 AST nodes；确认本地贴图捕获端点、`mods/xzguns/maps/*.webp`、
+  `potato:*` / `mcjs-*` 状态键、`client.telemetry` / `client.announceMin` 与反馈 API。
+  作为后续「截图回放 / 地图识别 / 房间状态 HUD / 遥测诊断」新功能的证据基线。
 - **8 套 ClickGui 皮肤派发修复**：strict IIFE + `try{}` 块级函数声明不会自动导出，导致
   Fatality/Vesper/Samsara/Moon/Krs/Astolfo/Rise 全部回落 Modern。改为显式导出
   `window.draw*ClickGui` / `_solF` / `_solLong` / `visScaleOf` 并修正 `riseStyleEnabled()` 枚举索引，

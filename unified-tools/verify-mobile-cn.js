@@ -7,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'erosclient-unified', 'src');
-const BUILD = path.join(ROOT, 'erosclient-1.0.0');
+const BUILD = path.join(ROOT, 'erosclient-1.0.1');
 let fail = 0;
 function ok(label, cond) {
   console.log((cond ? 'PASS ' : 'FAIL ') + label);

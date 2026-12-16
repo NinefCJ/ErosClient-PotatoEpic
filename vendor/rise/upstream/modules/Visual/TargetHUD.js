@@ -157,7 +157,7 @@ function targetHudHead(image, x, y, size, alpha, hurt) {
 }
 
 function drawTargetHud(dt) {
-  const module = getMod('TargetHUD');
+  const module = getMod('Target HUD');
 
   if (!module || !module.on) {
     targetHudHideBackdrop();
@@ -376,7 +376,7 @@ window.addEventListener('message', (event) => {
 });
 
 register({
-  name: 'TargetHUD',
+  name: 'Target HUD',
   desc: "Displays information about the entity you're fighting",
   cat: 'Visual',
   nm: { l: 'targethud', ls: 'target hud', n: 'TargetHUD', ns: 'Target HUD' },

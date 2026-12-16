@@ -129,7 +129,7 @@ eq('profiler gated in render loop', main.includes('const doProf = !!(prof && pro
 eq('profiler report exists', core.includes('P.report = function ()'), true);
 
 /* ------------------------------------------------ 5. 产物层 */
-const u = fs.readFileSync(path.join(ROOT, 'erosclient-1.0.0', 'ErosClient-v1.0.0.user.js'), 'utf8');
+const u = fs.readFileSync(path.join(ROOT, 'erosclient-1.0.1', 'ErosClient-v1.0.1.user.js'), 'utf8');
 eq('build contains perf API', u.includes('__erosclientPerf'), true);
 eq('build contains profiler', u.includes('__erosclientProfile'), true);
 eq('build has no timer shim', u.includes('__erosclientSetInterval'), false);
