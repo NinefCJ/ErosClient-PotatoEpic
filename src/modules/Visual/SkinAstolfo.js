@@ -142,12 +142,12 @@ function astApply(s, mx, x, w, y) {
   if (!s) return;
   if (s.t === 'b') { s.v = s.v ? 0 : 1; return; }
   if (s.t === 'n') {
-    const min = Number(s.min) || 0, max = Number(s.max) || 1, step = Number(s.step) || 0.01;
+    const min = Number.isFinite(s.min) ? s.min : 0, max = Number.isFinite(s.max) && s.max > min ? s.max : (min + 1), step = Number.isFinite(s.step) && s.step > 0 ? s.step : 0.01;
     const sx = x + 3, sw = Math.max(1, w - 6);
-    const f = clamp((mx - sx) / sw, 0, 1);
-    let v = min + f * (max - min);
-    v = Math.round((v - min) / step) * step + min;
-    s.v = clamp(Math.round(v * 1e4) / 1e4, min, max);
+    const f = clamp(Number.isFinite((mx - sx) / sw) ? (mx - sx) / sw : 0, 0, 1);
+    const nv = min + f * (max - min);
+    s.v = (typeof snapSetting === 'function') ? snapSetting(nv, min, max, step, s.v)
+      : clamp(Number.isFinite(nv) ? Math.round(nv / step) * step : min, min, max);
     return;
   }
   if (s.t === 'e' && s.vals) { s.v = (Number(s.v) + 1) % s.vals.length; return; }

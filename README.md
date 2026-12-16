@@ -142,6 +142,7 @@ node unified-tools/verify-clickgui-state.js # 全主题画布状态 + 触摸点�
 node unified-tools/verify-p2p-exploit.js # P2P 信任模型漏洞利用模块（vm 沙箱行为断言）
 node unified-tools/verify-net-sniffer.js # WebSocket 发包/收包嗅探模块（只读，vm 沙箱行为断言）
 node unified-tools/verify-account-suite.js # 小号机/LoginSpoof 面板与双模式回归（vm 沙箱 + DOM mock）
+node unified-tools/verify-ui-robustness.js # UI 健壮性：字号/NaN 自愈/右键兜底/坐标守卫（43 PASS）
 node unified-tools/audit-dups.js        # 重名/同 id 审计
 node unified-tools/pack-all-plugins.js  # 打根目录 All-Plugins 包
 ```
@@ -234,6 +235,7 @@ EROSCLIENT_BASE=/path/to/unpacked-extension node unified-tools/build-unified.js
 | [1.0.0-P2P协议漏洞挖掘](erosclient-docs/1.0.0-P2P协议漏洞挖掘.md) | REA 静态逆向：服务端权威面 vs P2P 信任模型，5 处缺口与 P2P Exploit 落地 |
 | [1.0.0-服务端协议深入与发包嗅探](erosclient-docs/1.0.0-服务端协议深入与发包嗅探.md) | 服务端拓扑/opsg 签名/权威边界复核，转向 Net Sniffer 运行时发包截取 |
 | [1.0.0-小号机与登录伪装修复](erosclient-docs/1.0.0-小号机与登录伪装修复.md) | 修复面板打不开死锁/两模式失效，后台补 bili-http 桥 + GM 跨域降级 |
+| [1.0.1-UI健壮性修复](erosclient-docs/1.0.1-UI健壮性修复.md) | 字号塌陷/数值项 NaN 根治/右键失效兜底，NaN 无法自愈的根因分析 |
 
 ---
 

@@ -224,6 +224,21 @@
 
 /* ===== js/core.js ===== */
 const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+/* NaN 安全 clamp：普通 clamp(NaN,a,b) 因两个比较都为 false 会原样返回 NaN，
+ * 数值设置项一旦被写成 NaN（step=0 / 坐标污染 / 浮点除零）就永久无法自愈，
+ * 表现为「拖一下设置项数值就变 NaN、字号跟着塌成几像素」。这里显式兜底。
+ * fb 省略时回退到下界 a。 */
+const clampN=(v,a,b,fb)=>Number.isFinite(v)?clamp(v,a,b):(fb===undefined?a:fb);
+/* 数值设置项写入：round(v/step)*step 在 step 无效或 v 非有限时产出 NaN，
+ * 统一走这里——step 非法时退化成不取整、v 非法时回退到 cur（点击前的值）。 */
+const snapSetting=(v,min,max,step,cur)=>{
+  min=Number.isFinite(min)?min:0;
+  max=Number.isFinite(max)&&max>min?max:(min+1);
+  const st=Number.isFinite(step)&&step>0?step:0;
+  if(!Number.isFinite(v)) return Number.isFinite(cur)?clamp(cur,min,max):min;
+  const r=st>0?Math.round(v/st)*st:v;
+  return clamp(Math.round(r*1e4)/1e4,min,max);
+};
 const lerp=(a,b,t)=>a+t*(b-a);
 const animate=(target,cur,speed)=>{speed=clamp(speed,0,1);return cur+(target-cur)*speed;};
 class Ease{
@@ -1051,6 +1066,9 @@ function resize(){
    * 手机端不乘：mobileLayoutCats 是按 W 像素算卡片宽度的，与 K 无关，
    * 乘上去只会让文字与卡片脱节。 */
   K=(EROSCLIENT_MOBILE?1:Math.min(1,W/1680))*(EROSCLIENT_MOBILE?1:uiScaleK());
+  // K 是绘制与命中测试的公共分母，绝不能是 0/NaN：否则 gmx/gmy 全塌成 NaN，
+  // 拖动数值项写出 NaN、右键坐标失效（Astolfo/Rise 自带 fit 也依赖有限坐标）。
+  if(!Number.isFinite(K)||K<=0) K=1;
   // 只有视口尺寸变了才重置分类位置；单纯换 DPR 不该把用户拖好的位置弹回去
   if(sizeChanged||!S.cats.length){ resetCats(); }
   // 变换矩阵变了，旧渐变按老 transform 建的，必须重建

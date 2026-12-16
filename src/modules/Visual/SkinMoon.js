@@ -169,7 +169,7 @@ function mSwitch(x,y,on,t,pal){
   mFill(x,y,w,h,r,on?pal.acc:[196,200,210],on?1:0.8);
   ctx.beginPath();ctx.arc(x+r+(w-h)*t,y+r,r-2,0,Math.PI*2);ctx.fillStyle=rgb([255,255,255],1);ctx.fill();
 }
-function mVal(s){if(!s)return'';if(s.t==='b')return s.v?'true':'false';if(s.t==='n')return Number(s.v).toFixed(1);if(s.t==='e'&&s.vals)return s.vals[s.v]||'';if(s.t==='c'&&Array.isArray(s.v))return '#'+s.v.slice(0,3).map(x=>('0'+Math.round(x).toString(16)).slice(-2)).join('');return String(s.v===undefined?'…':s.v);}
+function mVal(s){if(!s)return'';if(s.t==='b')return s.v?'true':'false';if(s.t==='n')return (Number.isFinite(s.v)?s.v:0).toFixed(1);if(s.t==='e'&&s.vals)return s.vals[s.v]||'';if(s.t==='c'&&Array.isArray(s.v))return '#'+s.v.slice(0,3).map(x=>('0'+Math.round(x).toString(16)).slice(-2)).join('');return String(s.v===undefined?'…':s.v);}
 function mSetting(s,x,y,w,h,pal){
   h=h||MOON.SET_H;
   mT(x+9,y+7,s.n||'',pal.textDim,1,false,8,w*0.5);
@@ -190,10 +190,11 @@ function mSetting(s,x,y,w,h,pal){
 function moonApply(s,mx,x,w,y){
   if(s.t==='b')s.v=s.v?0:1;
   else if(s.t==='n'){
-    const min=Number(s.min)||0,max=Number(s.max)||1,step=Number(s.step)||0.01;
-    const sx=x+9,sw=w-84,f=clamp((mx-sx)/sw,0,1);
-    let v=min+f*(max-min);v=Math.round((v-min)/step)*step+min;
-    s.v=clamp(Math.round(v*1e4)/1e4,min,max);
+    const min=Number.isFinite(s.min)?s.min:0,max=Number.isFinite(s.max)&&s.max>min?s.max:(min+1),step=Number.isFinite(s.step)&&s.step>0?s.step:0.01;
+    const sx=x+9,sw=w-84,f=clamp(Number.isFinite((mx-sx)/sw)?(mx-sx)/sw:0,0,1);
+    const nv=min+f*(max-min);
+    s.v=(typeof snapSetting==='function')?snapSetting(nv,min,max,step,s.v)
+      :clamp(Number.isFinite(nv)?Math.round(nv/step)*step:min,min,max);
   } else if(s.t==='e'&&s.vals)s.v=(Number(s.v)+1)%s.vals.length;
   else if(s.t==='c'&&Array.isArray(s.v)){try{S.picker=s;}catch(_){}}
 }

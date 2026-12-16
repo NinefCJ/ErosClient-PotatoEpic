@@ -164,7 +164,7 @@ function riseVal(s){
   if(!s)return '';
   const t=s.t;
   if(t==='b')return s.v?'开':'关';
-  if(t==='n')return Number(s.v).toFixed(Number(s.step)<1?1:0);
+  if(t==='n')return (Number.isFinite(s.v)?s.v:0).toFixed(Number(s.step)<1?1:0);
   if(t==='e'&&s.vals)return s.vals[s.v]||'';
   if(t==='s')return String(s.v||'');
   if(t==='c'&&Array.isArray(s.v))return '#'+s.v.slice(0,3).map(x=>('0'+Math.round(x).toString(16)).slice(-2)).join('');
@@ -470,12 +470,14 @@ function rowDraw(r,dt){
       const az=clamp((cur-mn)/sp,0,1)*100;
       riseFill(vx+f,vy+1.5,az,2,1,RISE_THEMES[RST.theme].c[0],a);
       riseFill(vx+f+az-2.5,vy,5,5,2.5,RISE_THEMES[RST.theme].c[0],a);
-      const txt=RST.edit&&RST.edit.s===s?RST.edit.buf:(t==='n'?Number(s.v).toFixed(Number(s.step)<1?1:0):String(s.v));
+      const txt=RST.edit&&RST.edit.s===s?RST.edit.buf:(t==='n'?(Number.isFinite(s.v)?s.v:0).toFixed(Number(s.step)<1?1:0):String(s.v));
       riseT(vx+f+105,vy,txt,[255,255,255],a*(RST.edit&&RST.edit.s===s?0.5:1),false,16);
       if(clkHit(vx+f,vy-4,125,14)){
         if(RISE_TAP()){
           if(clkHit(vx+f+105,vy-4,22,14)){RST.edit={s,t,buf:String(s.v)};}
-          else{const p=clamp((GX()-(vx+f))/100,0,1);s.v=clamp(Math.round((mn+sp*p)/((+s.step)||1))*((+s.step)||1),mn,mx);}
+          else{const raw=(GX()-(vx+f))/100;const p=clamp(Number.isFinite(raw)?raw:0,0,1);
+            s.v=(typeof snapSetting==='function')?snapSetting(mn+sp*p,mn,mx,(+s.step)>0?+s.step:0,s.v)
+              :clamp(Number.isFinite(s.v)?Math.round((mn+sp*p)/((+s.step)||1))*((+s.step)||1):mn,mn,mx);}
           RISE_TAP_DONE();
         }
       }

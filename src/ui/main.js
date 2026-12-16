@@ -27,7 +27,18 @@ function uiPointerHit(x,y){
   return false;
 }
 
-canvas.addEventListener('contextmenu',e=>{ if(!uiShouldShow()) return; e.preventDefault(); });
+canvas.addEventListener('contextmenu',e=>{
+  if(!uiShouldShow()) return;
+  e.preventDefault();
+  /* 右键兜底：部分浏览器/嵌入环境（Via、跨域 iframe）右键只发 contextmenu，
+   * 不发 pointerdown，于是 clicked[1] 永远不来 —— Astolfo/Fatality/Vesper
+   * 等靠右键展开设置主题的"右键没反应"就是这么来的。
+   * 坐标这里同步，保证命中测试用的是本次右键位置而非上一次移动残留。 */
+  const b=1;
+  S.mx=e.clientX; S.my=e.clientY;
+  S.clicked[b]=true; S.down[b]=true;
+  try{canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);}catch(_){}
+});
 /* ============ 触屏：单指拖动滚动分类卡片，双指不抢第一根手指 ============ */
 let __touchScroll=null;
 function __globalFromClient(cx,cy){
@@ -447,10 +458,14 @@ function frame(ts){
   }
 
   const e=S.ease;
+  // easing 的 p 一旦被 NaN 污染（异常 dt / 外部写入），整帧缩放会塌成 NaN，
+  // 命中坐标与字号全废。这里兜一次，保证 p 永远有限。
+  if(!Number.isFinite(e.p)) e.p=0;
   if(S.open) e.inc(dt*18/10); else e.dec(dt*2*18/10);
 
   const animMode=(getMod('ClickGui').settings.find(s=>s.n==='Animation')||{v:1}).v;
   let inScale=animMode===1?(S.open?e.outElastic():e.outBack()):clamp(e.outExpo(),0,0.996);
+  if(!Number.isFinite(inScale)) inScale=1;
   if(e.p>=1) inScale=0.996;
   S.anim=lerp(0,1,e.outExpo());
   S.inScale=inScale;

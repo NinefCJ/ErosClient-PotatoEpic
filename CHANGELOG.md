@@ -12,6 +12,21 @@ P2P 协议信任模型漏洞挖掘与 Exploit 模块、服务端协议深入 + �
 小号机 / LoginSpoof 面板与双模式全面修复。版本号唯一来源 `segments.json` 升为 1.0.1，
 全部验证/工具脚本的产物路径同步到 `erosclient-1.0.1/`。全套回归 FAIL 0。
 
+### UI 健壮性修复（1.0.1 增量）
+
+- **数值设置项变 NaN —— 根治**：`clamp(NaN)` 因两个比较都为 false 会原样返回 NaN，
+  `Math.round(v/step)*step` 在 step=0/缺失或坐标被污染时也产出 NaN，且一旦写入就永久无法自愈。
+  core.js 新增 `clampN`（NaN 兜底）与 `snapSetting`（数值写入统一入口），把 Modern/Fatality/Vesper
+  以及 Samsara/Moon/Krs/Astolfo/Rise 五套皮肤的全部数值写入点改为安全实现；显示层 `toFixed` 加
+  NaN 兜底。`resize()` 给全局 `K`、frame 给 `e.p`/`inScale` 加有限性守卫，切断坐标污染链。
+- **ArrayList 字号特别小**：`Scale` 拖到下限 0.2 时 `FS=25*0.2=5px`。给 FS 加 13px 硬下限，
+  Scale 读值三重兜底（NaN/≤0/非有限回默认 0.85），绘制与量宽共用同一 FS 保证排版/命中不错位。
+- **Astolfo 等主题右键打开设置失效**：浏览器实测皮肤层右键逻辑正常，根因在输入层——部分环境
+  （Via / 跨域 iframe）右键只发 `contextmenu` 不发 `pointerdown`，`clicked[1]` 永不置位。
+  `contextmenu` 处理器补上坐标同步 + `clicked[1]` 兜底。
+- 新增 `verify-ui-robustness.js`（43 PASS），并用 Edge headless 实测四套皮肤右键与字号。
+  全套 12 个验证脚本 FAIL 0。诊断脚本 `diag-ui-font.js` / `diag-nan.js` 留作根因复现资产。
+
 ## 1.0.0
 
 统一源码重构后的首个基线版本。旧版本目录（1.9.25–1.9.28）保留作逆向参考，

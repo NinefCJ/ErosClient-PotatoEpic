@@ -1045,14 +1045,13 @@ function drawClickGui(dt){
               }
               if(S.dragSetting===st&&S.down[0]&&isOpen){
                 const nv=((gmx-rect.x)/span)*(st.max-st.min)+st.min;
-                st.v=clamp(nv,st.min,st.max);
-                st.v=Math.round(st.v/st.step)*st.step;
+                st.v=snapSetting(nv,st.min,st.max,st.step,st.v);
               }
               else if(S.dragSetting===st&&S.down[2]&&isOpen){
-                const rnd=(getMod('ClickGui').settings.find(x=>x.n==='Midclick Rounding')||{v:1}).v;
+                const rndRaw=(getMod('ClickGui').settings.find(x=>x.n==='Midclick Rounding')||{v:1}).v;
+                const rnd=(Number.isFinite(rndRaw)&&rndRaw>0)?rndRaw:1;
                 let nv=((gmx-rect.x)/span)*(st.max-st.min)+st.min;
-                nv=Math.round(nv/rnd)*rnd;
-                st.v=clamp(nv,st.min,st.max);
+                st.v=snapSetting(nv,st.min,st.max,rnd,st.v);
               }
               const over=inside(gmx,gmy,rect);
               S.clickAnim=animate((S.down[0]&&over)?0.6:1,S.clickAnim,dt*10);
@@ -1071,7 +1070,7 @@ function drawClickGui(dt){
               fillRR(sliderRect.x,sliderRect.y,sliderRect.w-sliderRect.x,sliderRect.h-sliderRect.y,15,rgbC,a*0.55,3);
               ctx.restore();
 
-              const val=st.v.toFixed(2);
+              const val=(Number.isFinite(st.v)?st.v:0).toFixed(2);
               text(bg.w-5-tw(val,18),bg.y+2.5,val,[170,170,170],a,true,false,18);
               text(bg.x+5,bg.y+2.5,st.n,[255,255,255],a,true,false,18);
             }
@@ -2011,7 +2010,8 @@ function drawFtRow(mod, setting, x, y, w, dt, gmx, gmy) {
     fillRR(trackX + Math.max(0, trackW * pct - 1.5), trackY - 1, 3, FTL.SLIDER_H + 2, 1.5, FTC.accent, 1, 0);
 
     setFont(9, false);
-    const value = setting.step >= 1 ? String(Math.round(setting.v)) : setting.v.toFixed(2);
+    const _vv = Number.isFinite(setting.v) ? setting.v : 0;
+    const value = setting.step >= 1 ? String(Math.round(_vv)) : _vv.toFixed(2);
     const valueW = tw(value, 9, false);
     const handleX = trackX + Math.max(0, trackW * pct - 1.5);
     let valueX = trackX + trackW - 4 - valueW;
@@ -2034,13 +2034,13 @@ function drawFtRow(mod, setting, x, y, w, dt, gmx, gmy) {
     }
 
     if (FT_STATE.drag === setting && S.down[0]) {
-      const nx = clamp((gmx - trackX) / trackW, 0, 1);
-      setting.v = Math.round((setting.min + nx * span) / setting.step) * setting.step;
-      setting.v = clamp(setting.v, setting.min, setting.max);
+      const nx = clampN((gmx - trackX) / trackW, 0, 1, 0);
+      setting.v = snapSetting(setting.min + nx * span, setting.min, setting.max, setting.step, setting.v);
     }
 
     if (hover && S.wheel !== 0) {
-      setting.v = clamp(setting.v + S.wheel * setting.step, setting.min, setting.max);
+      const step = Number.isFinite(setting.step) && setting.step > 0 ? setting.step : 0;
+      setting.v = snapSetting(Number(setting.v) + S.wheel * step, setting.min, setting.max, step, setting.v);
       S.wheel = 0;
     }
 
@@ -2282,10 +2282,13 @@ function vsNumFmt(v, step) {
   return (Math.round(v * 100) / 100).toFixed(2).replace(/0$/, '');
 }
 function vsSnap(v, min, max, step) {
-  const st = Number(step) > 0 ? Number(step) : 0.01;
+  min = Number.isFinite(min) ? min : 0;
+  max = Number.isFinite(max) && max > min ? max : (min + 1);
+  const st = Number.isFinite(step) && step > 0 ? step : 0.01;
+  if (!Number.isFinite(v)) return min;
   let x = Math.round((v - min) / st) * st + min;
   x = Math.round(x * 1e4) / 1e4;
-  return clamp(x, min, max);
+  return clampN(x, min, max, min);
 }
 function vsSetOn(mod, v) {
   try { setModuleOn(mod, v); } catch (_) { mod.on = v; }
@@ -5790,16 +5793,22 @@ function drawArrayList(dt){
   const renderMode=rmS?!!rmS.v:true;
   const glow=glS?!!glS.v:true;
   const glowStrength=Number(gstS?gstS.v:1)*100;
-  const scale=clamp(Number(scS?scS.v:0.85)||0.85,0.2,2);
+  /* Scale 读值三重兜底：NaN / <=0 / 非有限都回默认 0.85。
+   * 以前 Number(NaN)||0.85 侥幸能兜住 NaN，但负数/0 会滑到 clamp 下界 0.2，
+   * FS=25*0.2=5px —— 就是用户看到的「ArrayList 字号特别小」。 */
+  const _scRaw=Number(scS?scS.v:0.85);
+  const scale=clamp(Number.isFinite(_scRaw)&&_scRaw>0?_scRaw:0.85,0.2,2);
   /* 0% 不透明度会让整列消失，看着跟"模块显示不了"一模一样；保底留 5% */
-  const alpha=clamp(opS?Number(opS.v):1,0.05,1);
+  const alpha=clampN(opS?Number(opS.v):1,0.05,1,1);
   const ox=Number(oxS?oxS.v:0)||0, oy=Number(oyS?oyS.v:0)||0;
   const maxRows=Math.max(1,Math.round(Number(mrS?mrS.v:12)||12));
   const sortMode=enumVal(sortS,'Width');
   const showCount=cntS?!!cntS.v:false;
   const align=enumVal(alignS,'Right');
   const MOBILE=!!window.EROSCLIENT_MOBILE;
-  const FS=25*scale;
+  /* 字号硬下限 13px：即使 Scale 被拖到最小 0.2，也不能塌到 5px 看不清。
+   * 宽度量算与绘制共用同一个 FS，命中/排版不会错位。 */
+  const FS=Math.max(13,25*scale);
   const LH=MOBILE?Math.max(FS+2,Math.round(FS*1.12)):Math.max(FS+1,Math.round(FS*1.06));
 
   ctx.save(); ctx.scale(K,K); ctx.translate(ox,oy); ctx.globalAlpha=alpha;
