@@ -9762,7 +9762,22 @@
         ping: (g.net && Number(g.net.ping)) || null,
         mode: String(g.mode || ''),
         room: (g.net && g.net.room && g.net.room.code) || '',
-        score: Number(g.score) || 0
+        score: Number(g.score) || 0,
+        /* 战斗统计：供父帧 HitRate / SessionInfo / Combo 等 HUD 模块使用。
+         * 读游戏侧既有的 __erosclientFX.stats()，取不到时回退 0，零降级。 */
+        shots: (() => { try { const q = window.__erosclientFX && window.__erosclientFX.stats && window.__erosclientFX.stats(); return q ? (Number(q.shots) || 0) : 0; } catch (_) { return 0; } })(),
+        landed: (() => { try { const q = window.__erosclientFX && window.__erosclientFX.stats && window.__erosclientFX.stats(); return q ? (Number(q.landed) || 0) : 0; } catch (_) { return 0; } })(),
+        kills: (() => { try { const q = window.__erosclientFX && window.__erosclientFX.stats && window.__erosclientFX.stats(); return q ? (Number(q.kills) || 0) : 0; } catch (_) { return 0; } })(),
+        /* 最近一次命中序号（每次命中递增）。父帧据此把新命中写入本地环形缓冲，
+         * 供 HitLog / Combo / DamageIndicator 使用，避免每帧传整个事件数组。 */
+        hitSeq: (() => { try { const q = window.__erosclientFX; return q && q.hits ? q.hits.length : 0; } catch (_) { return 0; } })(),
+        lastHit: (() => {
+          try {
+            const q = window.__erosclientFX && window.__erosclientFX.lastHit && window.__erosclientFX.lastHit();
+            if (!q) return null;
+            return { dmg: Number(q.d) || 0, at: Number(q.at) || 0, head: !!q.hs, kill: !!q.k };
+          } catch (_) { return null; }
+        })()
       }, 'https://www.bilibili.com');
     } catch {
 

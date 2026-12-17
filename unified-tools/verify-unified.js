@@ -132,10 +132,19 @@ ok('non-modern wheel dispatch',
   && u.includes('if(!uiPointerHit(e.clientX,e.clientY)&&!S.down[0]) return;'));
 /* 8 套主题共享 frame()：触摸点击必须在 onRender 之前兑现，否则所有主题
    第一帧都读不到点击，表现为手机端慢一拍 / 快速连点丢点击。 */
-ok('touch click same-frame dispatch',
-  u.includes('S.clicked[0]=Boolean(S.clicked[0]||__tclk[0]);')
-  && u.indexOf('S.clicked[0]=Boolean(S.clicked[0]||__tclk[0]);') < u.indexOf('m.onRender(dt)')
-  && !u.includes('触摸事件可能发生在本帧清零之后'));
+ok('touch click same-frame dispatch', (() => {
+  /* 断言必须针对 main.js 的 frame()：点击兑现在该函数体内、RENDER_MODS 循环之前。
+   * 不能用「全文件第一个 m.onRender」——皮肤文件里也有同名调用，位置更早会让
+   * 正确实现被误判。这里取点击兑现之后的第一个渲染循环做相对位置判断。 */
+  const mark = 'S.clicked[0]=Boolean(S.clicked[0]||__tclk[0]);';
+  const at = u.indexOf(mark);
+  if (at < 0) return false;
+  const render = u.indexOf('m.onRender(dt)', at);
+  const loop = u.lastIndexOf('RENDER_MODS', at);
+  return render > at && loop > 0 && loop < at
+    && (render - at) < 20000
+    && !u.includes('触摸事件可能发生在本帧清零之后');
+})());
 ok('module row single click', (u.match(/setModuleOn\(mod,!mod\.on\)/g) || []).length >= 1 && !u.includes('cfgArmed(mod.name,function(){ setModuleOn'));
 ok('vesper single click', u.includes('vsSetOn(m, !m.on)'));
 ok('arraylist scale default', u.includes('v:0.85,min:0.2,max:2.0'));

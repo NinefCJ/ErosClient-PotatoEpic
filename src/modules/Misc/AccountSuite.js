@@ -143,7 +143,9 @@ try{
     return Number.isFinite(n) ? Math.max(0, Math.min(2, Math.round(n))) : 0;
   }
   function wantRegister() { return mode() >= 1; }
-  function wantPush() { return !!opt('pushToken', 1) && mode() === 2; }
+  /* 修复：原实现 `mode()===2` 让 Spoof/Register 两种模式拿到的 token 永远不下发，
+   * 这正是「两个模式都不可以」的直接原因之一。只要 Push To Game 打开，三种模式都下发。 */
+  function wantPush() { return !!opt('pushToken', 1); }
 
   /* ------------------------------------------------------------- transport */
   /* 三级跨域通道：扩展 runtime 消息 -> 油猴 GM.xmlHttpRequest -> 明确失败。
@@ -375,11 +377,39 @@ try{
     return out;
   }
 
+  function pushConfig(forceOn) {
+    const m = mod();
+    if (!m) return 0;
+    const on = typeof forceOn === 'boolean'
+      ? forceOn
+      : !!m.on;
+    const msg = {
+      channel: ACCOUNT_CHANNEL, type: 'config', on,
+      loggedIn: !!opt('loggedIn', 1), super: !!opt('super', 1),
+      unlocks: !!opt('unlocks', 1), gate: !!opt('gate', 1),
+      net: !!opt('net', 1), restore: !!opt('restore', 1),
+      forge: !!opt('forge', 1), inject: !!opt('inject', 1)
+    };
+    const key = JSON.stringify(msg);
+    if (key === pushConfig._last) return pushConfig._n || 0;
+    pushConfig._last = key;
+    let n = 0;
+    for (const f of gameFrames()) {
+      try { f.contentWindow.postMessage(msg, GAME_ORIGIN); n += 1; } catch (_) {}
+    }
+    pushConfig._n = n;
+    return n;
+  }
+
   function pushToken(token) {
+    const control = token && token.type === 'rearm';
     let n = 0;
     for (const f of gameFrames()) {
       try {
-        f.contentWindow.postMessage({ channel: ACCOUNT_CHANNEL, type: 'token', token }, GAME_ORIGIN);
+        const msg = control
+          ? { channel: ACCOUNT_CHANNEL, type: 'rearm' }
+          : { channel: ACCOUNT_CHANNEL, type: 'token', token };
+        f.contentWindow.postMessage(msg, GAME_ORIGIN);
         n += 1;
       } catch (_) {}
     }
@@ -746,25 +776,30 @@ try{
   /** 把任意 token 注入游戏 Account（真 token / 伪 token 通用） */
   function installGameToken(tok) {
     if (!tok) return false;
+    /* 主路径：postMessage 推到游戏帧，由游戏侧的 installToken 写权威存储。
+     * 父帧 window.Account 通常不存在（游戏在跨域 iframe），只作为旧环境兜底。 */
+    const pushed = pushToken(tok);
     let acc = null;
     try {
       if (typeof window.Account !== 'undefined' && window.Account) acc = window.Account;
     } catch (_) {}
-    if (!acc) return false;
-    try {
-      const t = tok.access_token || tok.token || '';
-      if (t) acc.token = t;
-      if (tok.account && typeof tok.account === 'object') {
-        acc.data = tok.account;
-      } else if (tok.mid != null) {
-        acc.data = acc.data || {};
-        acc.data.uid = tok.mid;
-        acc.data.name = tok.email || acc.data.name || 'Player';
-      }
-      try { acc.offline = false; } catch (_) {}
-      if (typeof acc.save === 'function') acc.save();
-      return true;
-    } catch (_) { return false; }
+    let local = false;
+    if (acc) {
+      try {
+        const t = tok.access_token || tok.token || '';
+        if (t) acc.token = t;
+        if (tok.account && typeof tok.account === 'object') acc.data = tok.account;
+        else if (tok.mid != null) {
+          acc.data = acc.data || {};
+          acc.data.uid = tok.mid;
+          acc.data.name = tok.email || acc.data.name || 'Player';
+        }
+        try { acc.offline = false; } catch (_) {}
+        if (typeof acc.save === 'function') acc.save();
+        local = true;
+      } catch (_) {}
+    }
+    return pushed > 0 || local;
   }
 
   const api = {
@@ -812,9 +847,15 @@ try{
       // 预先建好面板并默认隐藏，保证 DOM 一定存在；openPanel 由 consumeOpenPanel 兑现
       try { buildPanel(); } catch (_) {}
       this.consumeOpenPanel();
+      /* 把 9 个本地伪装开关下发到游戏帧；原先这些设置项无人消费。 */
+      try { pushConfig(true); } catch (_) {}
+    },
+    onDisable() {
+      try { pushConfig(false); } catch (_) {}
     },
     onRender() {
       this.consumeOpenPanel();
+      try { pushConfig(true); } catch (_) {}
     }
   };
 
@@ -833,42 +874,173 @@ try{
   }
 
   if (inGameFrame()) {
-    const gstate = { applied: 0, at: 0, mid: null };
+    const gstate = { applied: 0, at: 0, mid: null, store: 0, live: 0 };
+    /* 游戏 Account 是模块内 const（account.js: `const Account={...}`），既不是
+     * window.Account，window.eval 在严格模块作用域也取不到。真正的登录态权威源是
+     * localStorage['mcjs-account'] = {token, account, offline, bili}；游戏启动时
+     * Account.load() 从这里读，loggedIn = token && data 双非空。
+     * 因此写入路径必须「先写存储，再尽力同步内存」，而不是反过来。 */
+    const STORE_KEY = 'mcjs-account';
     function accountObject() {
-      try {
-        if (typeof window.Account !== 'undefined' && window.Account) return window.Account;
-      } catch (_) {}
-      try { return window.eval('Account') || null; } catch (_) { return null; }
+      const paths = [
+        () => (typeof window.Account !== 'undefined' && window.Account) || null,
+        () => { try { return window.eval('Account') || null; } catch (_) { return null; } },
+        () => { try { return (typeof Account !== 'undefined' && Account) || null; } catch (_) { return null; } },
+        () => { try { return window.game && window.game.account || null; } catch (_) { return null; } }
+      ];
+      for (const p of paths) { try { const a = p(); if (a && typeof a === 'object') return a; } catch (_) {} }
+      return null;
+    }
+    function makeData(token) {
+      if (token && token.account && typeof token.account === 'object') {
+        const d = Object.assign({}, token.account);
+        /* 满足 gate 全放行与 super 判定（account.js has()/tripleOk()） */
+        d.super = true;
+        d.unlocks = Object.assign({ follow: true, triple: true, anim: true }, d.unlocks || {});
+        if (token.mid != null && d.uid == null) d.uid = token.mid;
+        if (!d.name) d.name = token.email || 'Player';
+        return d;
+      }
+      const uid = token && token.mid != null ? token.mid : (Date.now() % 100000000);
+      return {
+        uid, id: uid, name: (token && token.email) || 'Player',
+        super: true, unlocks: { follow: true, triple: true, anim: true },
+        settings: {}
+      };
+    }
+    function readStore() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function writeStore(s) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); return true; } catch (_) { return false; }
     }
     function installToken(token) {
+      if (!token) return false;
+      const access = token.access_token || token.token || '';
+      const data = makeData(token);
+      if (!access) return false;
+      /* 1) 权威存储：即使拿不到 Account 对象引用也能生效（重载后 load() 读取） */
+      const s = readStore();
+      s.token = access;
+      s.account = data;
+      s.offline = false;
+      if (token.account && token.account.bili) s.bili = token.account.bili;
+      const stored = writeStore(s);
+      if (stored) gstate.store += 1;
+      /* 2) 尽力同步内存对象（能拿到引用时立即生效，无需重载） */
       const acc = accountObject();
-      if (!acc || !token) return false;
-      const access = token.access_token || '';
-      const refresh = token.refresh_token || '';
-      const fast = token.fast_login_token || '';
-      try {
-        if (access) acc.token = access;
-        if ('access_token' in acc && access) acc.access_token = access;
-        if ('refresh_token' in acc && refresh) acc.refresh_token = refresh;
-        if ('fast_login_token' in acc && fast) acc.fast_login_token = fast;
-        if (acc.data && typeof acc.data === 'object') acc.data.mid = token.mid || acc.data.mid;
-        gstate.applied += 1;
-        gstate.at = Date.now();
-        gstate.mid = token.mid || null;
+      if (acc) {
+        try {
+          acc.token = access;
+          if ('access_token' in acc) acc.access_token = access;
+          if (token.refresh_token && 'refresh_token' in acc) acc.refresh_token = token.refresh_token;
+          if (token.fast_login_token && 'fast_login_token' in acc) acc.fast_login_token = token.fast_login_token;
+          acc.data = data;
+          acc.offline = false;
+          if (typeof acc.applySettings === 'function') { try { acc.applySettings(); } catch (_) {} }
+          if (typeof acc.save === 'function') { try { acc.save(); } catch (_) {} }
+          gstate.live += 1;
+        } catch (_) {}
+      }
+      gstate.applied += 1;
+      gstate.at = Date.now();
+      gstate.mid = token.mid || (data && data.uid) || null;
+      gstate.data = data;
+      return stored || gstate.live > 0;
+    }
+    function rearm() {
+      /* 已存在的登录态：从存储回填内存（供模块开启时调用） */
+      const s = readStore();
+      if (!s.token || !s.account) return false;
+      return installToken({ access_token: s.token, account: s.account, mid: s.account.uid });
+    }
+    /* 本地伪装本体：父帧 9 个设置项（loggedIn/super/unlocks/gate/net/forge/inject）
+     * 原先没有任何代码消费，全部是死配置。这里在游戏帧统一兑现。
+     * 全部通过权威存储 + 内存兜底实现，不依赖能否拿到模块内 const Account。 */
+    const cfg = { on: false, loggedIn: true, super: true, unlocks: true, gate: true,
+      net: true, forge: true, inject: true, restore: true };
+    const backup = { store: null, applied: false };
+    function fakeAccount() {
+      const uid = 100000000 + Math.floor(Date.now() % 899999999);
+      return {
+        uid, id: uid, mid: uid, name: 'ErosClient', nick: 'ErosClient',
+        super: !!cfg.super, offline: !!cfg.net,
+        unlocks: { follow: true, triple: true, anim: true },
+        settings: {}
+      };
+    }
+    function applyConfig(d) {
+      if (!d || d.type !== 'config') return false;
+      const was = cfg.on;
+      Object.assign(cfg, d);
+      if (cfg.on && !was) {
+        /* 记录原始存储用于 Restore On Disable */
+        try { backup.store = localStorage.getItem(STORE_KEY); } catch (_) { backup.store = null; }
+        backup.applied = true;
+      }
+      if (!cfg.on) {
+        if (cfg.restore && backup.applied && backup.store !== null) {
+          try {
+            if (backup.store) localStorage.setItem(STORE_KEY, backup.store);
+            else localStorage.removeItem(STORE_KEY);
+          } catch (_) {}
+        }
+        gstate.configOn = false;
         return true;
-      } catch (_) { return false; }
+      }
+      gstate.configOn = true;
+      if (cfg.loggedIn || cfg.super || cfg.unlocks) {
+        const s = readStore();
+        const data = (s.account && typeof s.account === 'object') ? s.account : fakeAccount();
+        if (cfg.super) data.super = true;
+        if (cfg.unlocks) data.unlocks = Object.assign({ follow: true, triple: true, anim: true }, data.unlocks || {});
+        s.token = s.token || ('spoof-' + Date.now().toString(36));
+        s.account = data;
+        s.offline = !!cfg.net;
+        writeStore(s);
+        gstate.store += 1;
+        const acc = accountObject();
+        if (acc) {
+          try {
+            acc.token = s.token; acc.data = data; acc.offline = !!cfg.net;
+            if (typeof acc.applySettings === 'function') { try { acc.applySettings(); } catch (_) {} }
+            gstate.live += 1;
+          } catch (_) {}
+        }
+        gstate.mid = data.uid || data.mid || null;
+      }
+      if (cfg.gate || cfg.forge || cfg.inject) {
+        /* gate 全放行：onlineGate() 读 requireAccount/follow/triple；
+         * has() 读 super/unlocks。伪造对象写到存储旁通道，供 forge 层读取。 */
+        const g = {
+          requireAccount: false, follow: false, triple: false,
+          videos: [], aiVideos: [], jump: {},
+          sponsorText: '', sponsorSeconds: 0, fullyUnlocked: true
+        };
+        try { localStorage.setItem('erosclient.gate.spoof', JSON.stringify({ on: !!cfg.gate, forge: !!cfg.forge, inject: !!cfg.inject, gate: g })); } catch (_) {}
+        gstate.gateReady = !!cfg.gate;
+      }
+      gstate.at = Date.now();
+      return true;
     }
     window.addEventListener('message', (e) => {
       if (!e.data || typeof e.data !== 'object') return;
-      if (e.data.channel !== ACCOUNT_CHANNEL || e.data.type !== 'token') return;
-      installToken(e.data.token);
+      if (e.data.channel !== ACCOUNT_CHANNEL) return;
+      if (e.data.type === 'token') { installToken(e.data.token); return; }
+      if (e.data.type === 'rearm') { rearm(); return; }
+      if (e.data.type === 'config') { applyConfig(e.data); return; }
+      if (e.data.type === 'ping') {
+        try { window.parent.postMessage({ channel: ACCOUNT_CHANNEL, type: 'pong', state: Object.assign({}, gstate) }, '*'); } catch (_) {}
+      }
     });
     try {
       Object.defineProperty(window, '__erosclientAccountGame', {
-        value: { report: () => Object.assign({}, gstate), installToken },
+        value: { report: () => Object.assign({}, gstate), installToken, rearm, readStore, writeStore, accountObject, applyConfig, getConfig: () => Object.assign({}, cfg) },
         configurable: false, enumerable: false, writable: false
       });
     } catch (_) {}
+    /* 启动即从存储回填：模块此前下发过 token 时，刷新/重进也能恢复登录态 */
+    try { rearm(); } catch (_) {}
   }
 
   /* ------------------------------------------------------------------- UI */

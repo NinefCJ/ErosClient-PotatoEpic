@@ -177,6 +177,11 @@
     uptime: 0,
     mode: '',
     room: '',
+    shots: 0,
+    landed: 0,
+    kills: 0,
+    hitSeq: 0,
+    lastHit: null,
     at: 0
   };
 
@@ -198,6 +203,36 @@
         state[key] = data[key];
       }
     }
+
+    /* 命中事件消费：游戏侧只传 hitSeq + lastHit（避免高频传数组），
+     * 父帧据此维护 HitLog / Combo / DamageIndicator 的本地环形缓冲。 */
+    try {
+      const seq = Number(data.hitSeq);
+      if (Number.isFinite(seq) && seq > (state._lastHitSeq || 0)) {
+        state._lastHitSeq = seq;
+        const hit = data.lastHit;
+        if (hit && Number.isFinite(Number(hit.dmg))) {
+          const now = performance.now();
+          const entry = { t: Date.now(), dmg: Number(hit.dmg), head: !!hit.head, kill: !!hit.kill };
+          const log = window.__erosclientHitLog || (window.__erosclientHitLog = []);
+          log.push(entry);
+          while (log.length > 40) log.shift();
+          window.__erosclientDamageFloats = window.__erosclientDamageFloats || [];
+          window.__erosclientDamageFloats.push({
+            t: entry.t, x: (window.innerWidth || 1280) / 2,
+            y: (window.innerHeight || 720) / 2 - 30, dmg: entry.dmg
+          });
+          while (window.__erosclientDamageFloats.length > 24) window.__erosclientDamageFloats.shift();
+          window.__erosclientDamageTotal = (window.__erosclientDamageTotal || 0) + entry.dmg;
+          const cb = window.__erosclientCombo || (window.__erosclientCombo = { count: 0, dmg: 0, best: 0, t: 0 });
+          if (now - cb.t > 1200) { cb.count = 0; cb.dmg = 0; }
+          cb.count += 1;
+          cb.dmg += entry.dmg;
+          cb.best = Math.max(cb.best || 0, cb.count);
+          cb.t = now;
+        }
+      }
+    } catch (_) {}
 
     state.at = performance.now();
   });
@@ -672,6 +707,28 @@ if(!ctx) ctx=stubCtx();
     ].join('');
     (document.head||document.documentElement).appendChild(st);
   }catch(_){}
+
+  /* 绘制原语出口：settings.js 里注册的 HUD 模块（Radar / HitLog / Combo 等）
+   * 处在独立 IIFE，拿不到本作用域的 text/tw/fillRR/ctx/clamp。这里只读导出，
+   * 不改动任何既有原语行为。尺寸走 __erosclientRealUI.state() 的 getter，
+   * 保证始终取当前帧值而不是导出瞬间的快照。 */
+  try {
+    if (!window.__erosclientDraw) {
+      window.__erosclientDraw = {
+        text, tw, fillRR, fillGradRR, gradFade, rgb, clamp, clampN, rrPath,
+        ctx: () => ctx,
+        canvas: () => canvas,
+        size: () => {
+          const q = (window.__erosclientRealUI && window.__erosclientRealUI.state)
+            ? window.__erosclientRealUI.state() : null;
+          if (!q) return { W: 0, H: 0, CX: 0, CY: 0, K: 1 };
+          return { W: q.w || 0, H: q.h || 0, CX: q.w / 2, CY: q.h / 2,
+            K: Number(window.EROSCLIENT_MOBILE) ? 1 : Math.min(1, (q.w || 0) / 1680) };
+        },
+        status: () => window.ErosClientStatus || null
+      };
+    }
+  } catch (_) {}
 })();
 
 /* #hud 被宿主页抹掉后自动补回：core 只在这儿拿引用，补回时把 ctx 一起重接，

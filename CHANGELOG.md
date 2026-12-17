@@ -45,7 +45,25 @@ P2P 协议信任模型漏洞挖掘与 Exploit 模块、服务端协议深入 + �
 - **新增浏览器实验页**：`artifacts/browser/bridge-lab/index.html`，在扩展页内实测两个后台 handler，
   已按真实返回契约（`text` 字段）判定。
 - 完整操作步骤见 [`1.0.1-真实环境验证指南`](erosclient-docs/1.0.1-真实环境验证指南.md)。
-  全套 14 个验证脚本 FAIL 0。
+
+### LoginSpoof 两模式修复 + 视觉功能增强（1.0.1 增量）
+
+- **LoginSpoof 两个模式都没用 —— 四根因修复**：
+  1) 游戏 Account 是模块内 `const`，`window.Account` / `window.eval` 都拿不到，改为以
+  `localStorage['mcjs-account']` 为权威源写入；
+  2) 只写 token 不写 data 导致 `loggedIn` 恒 false，改为构造含 super/unlocks 的完整 data；
+  3) `wantPush` 原仅限 Both 模式，改为三模式统一下发；
+  4) 9 个本地伪装设置项（loggedIn/super/unlocks/gate/net/restore/forge/inject）原无人消费，
+  新增 config 帧在游戏帧兑现，含 Restore On Disable。
+  新增 `verify-loginspoof-fix.js`（43 PASS）。
+- **9 个空壳视觉模块接真实绘制**：Radar / HitLog / KeyStats / SessionInfo / DamageIndicator /
+  Combo / Offscreen / RangeRing / HitRate 此前只有 settings、onRender 为 null。core.js 只读导出
+  绘制原语 `__erosclientDraw`，settings.js 挂 9 个渲染器；游戏侧 status tick 增加
+  shots/landed/kills/hitSeq/lastHit，父帧据此维护命中环形缓冲与连击状态。全部 NaN 兜底、
+  异常隔离、零降级。新增 `verify-visual-extra.js`（58 PASS）。
+- 修正 `verify-unified.js` 触摸点击断言：改用点击兑现之后的 RENDER_MODS 循环定位，
+  避免皮肤文件的同名 `m.onRender` 造成误判。
+  全套 16 个验证脚本 FAIL 0。详见 [`1.0.1-LoginSpoof与视觉增强`](erosclient-docs/1.0.1-LoginSpoof与视觉增强.md)。
 
 ## 1.0.0
 

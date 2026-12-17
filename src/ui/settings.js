@@ -720,17 +720,272 @@ const added = Object.create(null);
     }
   ];
 
+  /* ───────────────────────────────────────────────────────────────────────
+   * 视觉空壳模块接真实绘制（1.0.1）
+   *
+   * 上面 9 个模块此前只有 settings 定义，onRender 为 null —— 开启后什么都不画。
+   * 这里用 core.js 暴露的只读绘制原语 __erosclientDraw 给它们接上真实绘制。
+   * 全部读同一份状态总线 ErosClientStatus，坐标/数值一律 Number.isFinite 兜底，
+   * 与上一轮 NaN 守卫保持一致；不改动任何既有模块收发逻辑，零降级。
+   * ─────────────────────────────────────────────────────────────────────── */
+  const DRAW = () => window.__erosclientDraw || null;
+  const num = (v, fb) => (Number.isFinite(v) ? v : (fb || 0));
+  const sv = (mod, k, fb) => {
+    const hit = (mod && mod.settings || []).find((s) => s && (s.k === k || s.n === k));
+    return hit ? num(hit.v, fb) : fb;
+  };
+  const ST = () => window.ErosClientStatus || {};
+
+  /* 每个绘制器签名 (mod) -> void；坐标已由 core 的 K 处理，这里用 CSS 像素。 */
+  const RENDERERS = {
+    Radar(mod) {
+      const d = DRAW(); if (!d) return;
+      const { W, H } = d.size();
+      const s = ST();
+      const size = Math.max(80, Math.min(320, sv(mod, 'size', 140)));
+      const range = Math.max(8, sv(mod, 'range', 48));
+      const x = num(sv(mod, 'x', 20), 20), y = num(sv(mod, 'y', 20), 20);
+      const cx = Math.min(W - size / 2, Math.max(size / 2, x + size / 2));
+      const cy = Math.min(H - size / 2, Math.max(size / 2, y + size / 2));
+      const r = size / 2;
+      d.fillRR(cx - r, cy - r, size, size, r, [8, 12, 20], 0.72, 0);
+      /* 同心圈 */
+      for (let i = 1; i <= 3; i += 1) {
+        const c = d.ctx();
+        c.save();
+        c.strokeStyle = 'rgba(120,180,255,' + (0.10 + i * 0.05) + ')';
+        c.lineWidth = 1;
+        c.beginPath(); c.arc(cx, cy, r * i / 3, 0, Math.PI * 2); c.stroke();
+        c.restore();
+      }
+      const t = Array.isArray(s.targets) ? s.targets : [];
+      const self = Array.isArray(s.pos) ? s.pos : [0, 0, 0];
+      const yaw = num(s.yaw, 0);
+      const rot = sv(mod, 'rotate', 1) ? yaw : 0;
+      const lim = Math.max(1, num(range, 48));
+      for (const p of t.slice(0, 24)) {
+        if (!p) continue;
+        /* 状态总线真实字段是 x/z/d（相对自身的偏移）；兼容 pos/dist 形态 */
+        const px = (p.x !== undefined) ? num(p.x) : (Array.isArray(p.pos) ? num(p.pos[0]) - self[0] : NaN);
+        const pz = (p.z !== undefined) ? num(p.z) : (Array.isArray(p.pos) ? num(p.pos[2]) - self[2] : NaN);
+        if (!Number.isFinite(px) || !Number.isFinite(pz)) continue;
+        let dx = px, dy = pz;
+        const dist = Number.isFinite(num(p.d, NaN)) ? num(p.d) : Math.sqrt(dx * dx + dy * dy);
+        if (dist > lim) continue;
+        if (rot) {
+          const c = Math.cos(rot), sn = Math.sin(rot);
+          const nx = dx * c - dy * sn, ny = dx * sn + dy * c;
+          dx = nx; dy = ny;
+        }
+        const dotX = cx + (dx / lim) * r, dotY = cy + (dy / lim) * r;
+        const ally = !!p.ally;
+        if (ally && !sv(mod, 'ally', 1)) continue;
+        d.fillRR(dotX - 3, dotY - 3, 6, 6, 3, ally ? [80, 200, 255] : [255, 90, 90], 0.95, 0);
+      }
+      /* 自身朝向三角 */
+      const c = d.ctx();
+      c.save();
+      c.translate(cx, cy);
+      c.fillStyle = 'rgba(120,255,150,0.9)';
+      c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 6); c.lineTo(-5, 6); c.closePath(); c.fill();
+      c.restore();
+      d.text(cx - r + 4, cy + r - 16, 'R=' + Math.round(lim), [150, 190, 235], 0.85, true, true, 11);
+    },
+
+    HitLog(mod) {
+      const d = DRAW(); if (!d) return;
+      const log = (window.__erosclientHitLog || []).slice();
+      const now = Date.now();
+      const dur = Math.max(500, sv(mod, 'dur', 2500));
+      const max = Math.max(1, Math.min(20, sv(mod, 'max', 5)));
+      const x = num(sv(mod, 'x', 20), 20), y = num(sv(mod, 'y', 400), 400);
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(11, 13 * scale);
+      const live = log.filter((e) => e && now - num(e.t) <= dur).slice(-max);
+      for (let i = 0; i < live.length; i += 1) {
+        const e = live[i];
+        const age = now - num(e.t);
+        const a = Math.max(0, 1 - age / dur);
+        d.text(x, y + i * (fs + 5), String(e.name || 'target') + '  ' + Math.round(num(e.dmg)) + ' dmg',
+          [255, 150 + Math.round(80 * a), 90], a, true, true, fs);
+      }
+    },
+
+    KeyStats(mod) {
+      const d = DRAW(); if (!d) return;
+      const s = ST();
+      const x = num(sv(mod, 'x', 20), 20), y = num(sv(mod, 'y', 500), 500);
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(11, 13 * scale);
+      const cps = num(s.cps, 0);
+      d.text(x, y, 'CPS  ' + cps.toFixed(1), [120, 220, 255], 0.92, true, true, fs);
+    },
+
+    SessionInfo(mod) {
+      const d = DRAW(); if (!d) return;
+      const s = ST();
+      const x = num(sv(mod, 'x', 20), 20), y = num(sv(mod, 'y', 540), 540);
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(11, 13 * scale);
+      let row = 0;
+      if (sv(mod, 'uptime', 1)) {
+        const sec = Math.max(0, Math.floor(num(s.uptime, 0)));
+        const m = Math.floor(sec / 60), ss = sec % 60;
+        d.text(x, y + row * (fs + 4), 'Session  ' + m + 'm ' + String(ss).padStart(2, '0') + 's',
+          [180, 210, 245], 0.9, true, true, fs);
+        row += 1;
+      }
+      if (sv(mod, 'attack', 1)) {
+        d.text(x, y + row * (fs + 4), 'Shots  ' + Math.max(0, Math.floor(num(s.shots, 0))),
+          [180, 210, 245], 0.9, true, true, fs);
+      }
+    },
+
+    DamageIndicator(mod) {
+      const d = DRAW(); if (!d) return;
+      const list = (window.__erosclientDamageFloats || []).slice();
+      const now = Date.now();
+      const dur = Math.max(200, sv(mod, 'dur', 900));
+      const rise = Math.max(0, sv(mod, 'rise', 1.1));
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(12, 15 * scale);
+      const s = ST();
+      for (const f of list) {
+        if (!f) continue;
+        const age = now - num(f.t);
+        if (age > dur) continue;
+        const a = Math.max(0, 1 - age / dur);
+        let px = num(f.x), py = num(f.y) - (age / dur) * rise * 18;
+        if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+        d.text(px, py, '-' + Math.round(num(f.dmg)), [255, 80 + Math.round(120 * a), 70], a, true, true, fs);
+      }
+      if (sv(mod, 'total', 1)) {
+        const total = Math.max(0, num(window.__erosclientDamageTotal, 0));
+        const up = Math.max(1, num(s.uptime, 0)) / 1000;
+        d.text(num(sv(mod, 'x', 20), 20), num(sv(mod, 'y', 620), 620),
+          'DMG ' + Math.round(total) + '  DPS ' + (total / up).toFixed(1),
+          [255, 140, 90], 0.92, true, true, fs);
+      }
+    },
+
+    Combo(mod) {
+      const d = DRAW(); if (!d) return;
+      const cb = window.__erosclientCombo || { count: 0, dmg: 0, best: 0 };
+      const gap = Math.max(200, sv(mod, 'gap', 1200));
+      if (Date.now() - num(cb.t) > gap) cb.count = 0;
+      const x = num(sv(mod, 'x', 20), 20), y = num(sv(mod, 'y', 660), 660);
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(12, 16 * scale);
+      if (cb.count > 0) {
+        d.text(x, y, 'COMBO x' + Math.max(0, Math.floor(num(cb.count))), [255, 200, 80], 0.95, true, true, fs);
+        if (sv(mod, 'dmg', 1)) d.text(x, y + fs + 4, Math.round(num(cb.dmg)) + ' dmg', [255, 160, 90], 0.85, true, true, fs - 2);
+        if (sv(mod, 'best', 1)) d.text(x, y + 2 * (fs + 4), 'Best x' + Math.max(0, Math.floor(num(cb.best))), [180, 190, 205], 0.75, true, true, fs - 3);
+      }
+    },
+
+    Offscreen(mod) {
+      const d = DRAW(); if (!d) return;
+      const { W, H } = d.size();
+      const s = ST();
+      const cx = W / 2, cy = H / 2;
+      const radius = Math.max(10, Math.min(48, sv(mod, 'radius', 34))) / 100 * Math.min(cx, cy);
+      const range = Math.max(4, sv(mod, 'range', 48));
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(11, 12 * scale);
+      const t = Array.isArray(s.targets) ? s.targets : [];
+      const yaw = num(s.yaw, 0);
+      let drawn = 0;
+      for (const p of t) {
+        if (drawn >= 6 || !p) continue;
+        if (p.ally && !sv(mod, 'ally', 0)) continue;
+        /* 状态总线只有相对坐标 x/z 与距离 d，没有屏幕投影；
+         * 用相对方位 + yaw 推算屏幕方向，视野内（|角|很小）跳过。 */
+        const rx = (p.x !== undefined) ? num(p.x) : NaN;
+        const rz = (p.z !== undefined) ? num(p.z) : NaN;
+        if (!Number.isFinite(rx) || !Number.isFinite(rz)) continue;
+        const rel = Math.atan2(rx, rz) - yaw;
+        const wrapped = Math.atan2(Math.sin(rel), Math.cos(rel));
+        if (Math.abs(wrapped) < 0.35) continue;
+        const dx = Math.sin(wrapped), dy = -Math.cos(wrapped);
+        const ax = cx + dx * radius, ay = cy + dy * radius;
+        const c = d.ctx();
+        c.save();
+        c.translate(ax, ay);
+        c.rotate(Math.atan2(dy, dx));
+        c.fillStyle = 'rgba(255,80,80,0.9)';
+        c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, 5); c.lineTo(-5, -5); c.closePath(); c.fill();
+        c.restore();
+        if (sv(mod, 'distance', 1)) {
+          const dist = Math.max(0, num(p.d !== undefined ? p.d : p.dist, 0));
+          d.text(ax - 12, ay + 8, Math.round(dist) + 'm', [255, 130, 130], 0.85, true, true, fs);
+        }
+        drawn += 1;
+      }
+    },
+
+    RangeRing(mod) {
+      const d = DRAW(); if (!d) return;
+      const { W, H } = d.size();
+      const reach = Math.max(1, sv(mod, 'reach', 3.6));
+      const search = Math.max(4, sv(mod, 'search', 16));
+      const s = ST();
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(11, 13 * scale);
+      if (sv(mod, 'self', 1)) {
+        const c = d.ctx();
+        c.save();
+        c.strokeStyle = 'rgba(120,220,255,0.55)';
+        c.lineWidth = 2;
+        c.beginPath(); c.arc(W / 2, H / 2, Math.min(W, H) * 0.12, 0, Math.PI * 2); c.stroke();
+        c.restore();
+      }
+      if (sv(mod, 'value', 1)) {
+        const t = Array.isArray(s.targets) ? s.targets : [];
+        let best = null, bd = Infinity;
+        for (const p of t) {
+          const raw = p && (p.d !== undefined ? p.d : p.dist);
+          const dist = num(raw, Infinity);
+          if (dist < bd && dist <= search) { bd = dist; best = p; }
+        }
+        const inRange = bd <= reach;
+        const label = best ? (bd.toFixed(1) + 'm ' + (inRange ? 'IN' : '+' + (bd - reach).toFixed(1))) : '--';
+        d.text(W / 2 - 24, H / 2 + 20, label, inRange ? [90, 255, 140] : [255, 190, 90], 0.92, true, true, fs);
+      }
+    },
+
+    HitRate(mod) {
+      const d = DRAW(); if (!d) return;
+      const s = ST();
+      const x = num(sv(mod, 'x', 20), 20), y = num(sv(mod, 'y', 700), 700);
+      const scale = Math.max(0.5, Math.min(3, sv(mod, 'scale', 1)));
+      const fs = Math.max(11, 13 * scale);
+      const shots = Math.max(0, num(s.shots, 0));
+      const hits = Math.max(0, num(s.landed, 0));
+      const rate = shots > 0 ? (hits / shots * 100) : 0;
+      d.text(x, y, 'HitRate  ' + rate.toFixed(1) + '%', [120, 240, 180], 0.92, true, true, fs);
+      if (sv(mod, 'total', 1)) d.text(x, y + fs + 4, hits + ' / ' + shots, [170, 200, 220], 0.8, true, true, fs - 2);
+    }
+  };
+
   for (const def of MODULES) {
+    const renderer = RENDERERS[def.name];
     register({
       name: def.name,
       desc: def.desc,
       cat: def.cat,
       settings: def.settings,
-      defaultOn: false
+      defaultOn: false,
+      onRender: renderer ? function () {
+        /* this === 运行时 MODS 条目（main.js 以 m.onRender(dt) 调用），
+         * 用它的 settings 才能读到用户实时调整的数值，而不是 def 的初始值。 */
+        try { renderer(this || def); } catch (e) { /* 单个绘制异常不影响其它 HUD */ }
+      } : undefined,
+      renderOrder: 210
     });
   }
 
   window.__EROSCLIENT_MODULES_EXTRA = MODULES.map((m) => m.name);
+  try { window.__erosclientVisualRenderers = Object.keys(RENDERERS); } catch (_) {}
 })();
 
 /* ===== js/settings-extra.js ===== */
