@@ -386,7 +386,8 @@ try{
       unlocks: !!opt('unlocks', 1), gate: !!opt('gate', 1),
       net: !!opt('net', 1), restore: !!opt('restore', 1),
       forge: !!opt('forge', 1), inject: !!opt('inject', 1),
-      guard: !!opt('guard', 1), reload: !!opt('reload', 0)
+      guard: !!opt('guard', 1), reload: !!opt('reload', 0),
+      cloak: !!opt('cloak', 1)
     };
   }
 
@@ -991,9 +992,10 @@ try{
      * 原先没有任何代码消费，全部是死配置。这里在游戏帧统一兑现。
      * 全部通过权威存储 + 内存兜底实现，不依赖能否拿到模块内 const Account。 */
     const cfg = { on: false, loggedIn: true, super: true, unlocks: true, gate: true,
-      net: true, forge: true, inject: true, restore: true, guard: true, reload: false };
+      net: true, forge: true, inject: true, restore: true, guard: true, reload: false, cloak: true };
     const backup = { store: null, applied: false };
-    const guardState = { snap: null, hooks: 0, reloads: 0, blocked: 0, restored: 0 };
+    const guardState = { snap: null, hooks: 0, reloads: 0, blocked: 0, restored: 0,
+      tookGuard: 0, meForged: 0, updateForged: 0, giftForged: 0, me401: 0 };
     function fakeAccount() {
       const uid = 100000000 + Math.floor(Date.now() % 899999999);
       return {
@@ -1049,15 +1051,52 @@ try{
         videos: [], aiVideos: [], jump: {}, sponsorText: '', sponsorSeconds: 0
       };
     }
-    function fakeUnlocks() {
-      /* checkUnlocks() 会把本响应的 account 交给 took()；这里必须自带
-       * super/unlocks，否则服务端 account 会覆盖本地伪装字段。 */
-      const d = fakeAccount();
+    /* took(t) 契约（account.js:3050）：t.token 覆盖 token、t.account 覆盖内存 data，
+     * 再 save() 触发 Storage guard。服务端同步类接口一律返回「自带 super/unlocks 的
+     * account」，让 took() 把服务端响应回填成伪装态，而不是冲掉内存里的伪装。
+     * 保留真实 id/uid：bvOnce() 会比对 /api/account/me 的 account.id，若变化则
+     * reload 循环，必须让伪造响应与本地身份一致。 */
+    function spoofAccount() {
       const s = readStore();
-      if (s.account && typeof s.account === 'object') Object.assign(d, s.account);
+      const src = (s.account && typeof s.account === 'object') ? s.account : null;
+      /* 以存储里的真实 account 为底，避免 fakeAccount() 注入的 nick/mid/offline
+       * 等虚假字段干扰 biliHere() 昵称比对与 bvOnce() 身份判定。 */
+      const d = src ? Object.assign({}, src) : fakeAccount();
       if (cfg.super) d.super = true;
-      if (cfg.unlocks) d.unlocks = Object.assign({}, d.unlocks || {}, { follow: true, triple: true, anim: true });
-      return { account: d, days: 0, today: false, ok: true };
+      if (cfg.unlocks) d.unlocks = Object.assign({}, d.unlocks || {}, {
+        follow: true, triple: true, anim: true
+      });
+      if (d.id == null && d.uid != null) d.id = d.uid;
+      if (d.uid == null && d.id != null) d.uid = d.id;
+      return d;
+    }
+    function fakeUnlocks() {
+      /* checkUnlocks() 把本响应的 account 交给 took()；必须自带 super/unlocks。 */
+      return { account: spoofAccount(), days: 0, today: false, ok: true };
+    }
+    /* 自动同步类 took() 入口。刻意「不」伪造 /api/account/bili 与 /api/account/code：
+     * 那是 Register 模式拿真 token 的登录入口，伪造会让真注册失效。 */
+    function fakeMe() {
+      guardState.meForged += 1;
+      return { account: spoofAccount(), ok: true };
+    }
+    function fakeUpdate() {
+      guardState.updateForged += 1;
+      return { account: spoofAccount(), ok: true };
+    }
+    function fakeGift() {
+      guardState.giftForged += 1;
+      /* mods_ui.js: `t.account && Account.took({account:t.account}), !t.fresh && return`
+       * fresh:false 让弹窗逻辑直接返回，既回填伪装 account 又不触发礼物动画副作用。 */
+      return { account: spoofAccount(), fresh: false, ok: true };
+    }
+    function fakeReply(kind) {
+      if (kind === 'gate') return fakeGate();
+      if (kind === 'unlocks') return fakeUnlocks();
+      if (kind === 'me') return fakeMe();
+      if (kind === 'update') return fakeUpdate();
+      if (kind === 'gift') return fakeGift();
+      return null;
     }
     function jsonReply(obj) {
       const text = JSON.stringify(obj);
@@ -1071,6 +1110,13 @@ try{
       const u = String(url || '');
       if (cfg.gate && /\/api\/gate(?:[?#]|$)/.test(u)) return 'gate';
       if (cfg.forge && /\/api\/account\/unlocks(?:[?#]|$)/.test(u)) return 'unlocks';
+      /* cloak：拦截服务端自动同步的 took() 入口，防止内存伪装被覆盖。
+       * 只匹配 GET/POST 同步接口，绝不匹配 /bili、/code 登录签发入口。 */
+      if (cfg.cloak) {
+        if (/\/api\/account\/me(?:[?#]|$)/.test(u)) return 'me';
+        if (/\/api\/account\/update(?:[?#]|$)/.test(u)) return 'update';
+        if (/\/api\/account\/gift\/mods(?:[?#]|$)/.test(u)) return 'gift';
+      }
       return null;
     }
     function markHook(fn, key) {
@@ -1109,7 +1155,10 @@ try{
           window.fetch = markHook(function (input) {
             const url = typeof input === 'string' ? input : (input && input.url) || '';
             const kind = hookKind(url);
-            if (kind) return jsonReply(kind === 'gate' ? fakeGate() : fakeUnlocks());
+            if (kind) {
+              const reply = fakeReply(kind);
+              if (reply) return jsonReply(reply);
+            }
             return rawFetch.apply(this, arguments);
           }, '__erosAccountGuard');
           guardState.hooks += 1;
@@ -1133,7 +1182,8 @@ try{
               let kind = null;
               try { kind = this.__erosFakeKind; this.__erosFakeKind = null; } catch (_) {}
               if (kind) {
-                const text = JSON.stringify(kind === 'gate' ? fakeGate() : fakeUnlocks());
+                const reply = fakeReply(kind);
+                const text = reply ? JSON.stringify(reply) : '{}';
                 try {
                   Object.defineProperty(this, 'status', { value: 200, configurable: true });
                   Object.defineProperty(this, 'statusText', { value: 'OK', configurable: true });
@@ -1247,7 +1297,17 @@ try{
     try {
       Object.defineProperty(window, '__erosclientAccountGame', {
         value: {
-          report: () => Object.assign({}, gstate, { guard: Object.assign({}, guardState) }),
+          report: () => Object.assign({}, gstate, {
+            guard: Object.assign({}, guardState),
+            cloak: {
+              active: !!cfg.on && !!cfg.cloak,
+              tookGuard: guardState.tookGuard,
+              meForged: guardState.meForged,
+              updateForged: guardState.updateForged,
+              giftForged: guardState.giftForged,
+              total: guardState.meForged + guardState.updateForged + guardState.giftForged
+            }
+          }),
           installToken, rearm, readStore, writeStore, accountObject, applyConfig,
           applyAndReload, installHooks, guardStore, fakeGate, fakeUnlocks,
           getConfig: () => Object.assign({}, cfg)
@@ -1257,6 +1317,9 @@ try{
     } catch (_) {}
     /* 启动即从存储回填：模块此前下发过 token 时，刷新/重进也能恢复登录态 */
     try { rearm(); } catch (_) {}
+    /* 先建立快照再装护栏：否则启动期就 401 清空时 guardStore 的 snap 为空，
+     * 空态无法回填，伪装丢失。readStore 的现有登录态即回滚基线。 */
+    try { remember(readStore()); } catch (_) {}
     /* 护栏先装，避免启动期 401 清空；随后向父帧索取当前配置（重载后必需） */
     try { installHooks(); } catch (_) {}
     try { window.parent.postMessage({ channel: ACCOUNT_CHANNEL, type: 'config-request' }, PARENT_ORIGIN); } catch (_) {}

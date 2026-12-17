@@ -7,6 +7,21 @@
 
 ## 1.0.1
 
+### LoginSpoof 内存覆盖链加固（1.0.1 增量，最新）
+
+- **"伪装仍失效"的根因层修复**：`Account.took()` 先用服务端 account 覆盖内存 `Account.data`
+  再 `save()`，`has()`/`loggedIn` 读的是内存，旧的 `Storage.setItem` 护栏挡不住内存污染。
+  逆向定位三条自动 took() 覆盖链：`refresh()`→`/api/account/me`（打开账号页/BV 换号）、
+  `settingsChanged()`→`/api/account/update`（改设置后 4s）、`ModsScreen`→`/api/account/gift/mods`。
+- 新增 **Cloak Account Sync**（`cloak`，默认开）：网络层伪造上述三条同步响应，返回自带
+  `super=true` 与 `unlocks.{follow,triple,anim}=true` 的账号；`spoofAccount()` 以真实 account
+  为底并保真 `id/uid`，避免 `bvOnce()` 身份变化触发 reload 循环；`gift` 用 `fresh:false` 回填
+  账号而不弹礼物动画。启动期先建存储快照再装护栏，堵住早期 401 空态无法回填的窗口。
+- **严格不碰真登录**：`/api/account/bili` 与 `/api/account/code` 签发入口不伪造，Register 模式
+  仍能拿真 token。新增 `report().cloak` 自检计数，面板"护栏状态"可见。
+- 新增 `verify-loginspoof-cloak.js`（33 PASS），旧 hardening 31 PASS / fix 43 PASS 全回归。
+  文档：`erosclient-docs/1.0.1-LoginSpoof内存覆盖链加固.md`。
+
 本次发版把 1.0.0 基线之后的所有增量一次性发布：ClickGui 八套主题触摸点击同帧修复、
 P2P 协议信任模型漏洞挖掘与 Exploit 模块、服务端协议深入 + 只读发包嗅探、
 小号机 / LoginSpoof 面板与双模式全面修复。版本号唯一来源 `segments.json` 升为 1.0.1，
