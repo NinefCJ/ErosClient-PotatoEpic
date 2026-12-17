@@ -183,8 +183,18 @@ function nsInstallGame() {
         try { Object.defineProperty(patched, '__nsHooked', { value: true }); } catch (_) {}
         try { ws.send = patched; S.hooked += 1; } catch (_) {}
       }
-      const rawHandler = ws.onmessage;
-      if (typeof rawHandler === 'function' && !rawHandler.__nsHooked) {
+      /* 收包必须走独立 addEventListener：游戏在 new WebSocket 之后才同步赋值
+       * ws.onmessage（net.js / p2p.js 均如此），构造瞬间包 onmessage 会拿到 null；
+       * 之后 scanSockets 又因为 S.sockets.has(ws) 提前 return，旧实现实际收包恒 0。
+       * 独立 listener 不受游戏后续覆盖 onmessage / 重连影响。 */
+      if (typeof ws.addEventListener === 'function') {
+        const onMsg = function nsRx(ev) {
+          try { record('rx', ev && ev.data); } catch (_) {}
+        };
+        try { ws.addEventListener('message', onMsg); S.hooked += 1; } catch (_) {}
+      } else if (typeof ws.onmessage === 'function' && !ws.onmessage.__nsHooked) {
+        /* 兜底：仅用于没有 EventTarget 的 mock / 老环境 */
+        const rawHandler = ws.onmessage;
         const patchedMsg = function nsOnMessage(ev) {
           try { record('rx', ev && ev.data); } catch (_) {}
           return rawHandler.apply(this, arguments);

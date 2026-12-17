@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ErosClient 后台桥接实验室</title>
+<style>
+  :root { --bg:#11141b; --card:#1b2029; --line:#2c3442; --fg:#e6eaf0; --dim:#96a0ae; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; --accent:#60a5fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  h2 { font-size:16px; margin:28px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  p { margin:6px 0; color:var(--dim); }
+  code { background:#0b0e13; border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:12px; color:#cbd5e1; }
+  pre { background:#0b0e13; border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; max-height:220px; font-size:12px; color:#cbd5e1; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; border:1px solid var(--line); margin-right:6px; }
+  .b-ok { color:var(--ok); border-color:var(--ok); }
+  .b-bad { color:var(--bad); border-color:var(--bad); }
+  .b-warn { color:var(--warn); border-color:var(--warn); }
+  button { background:var(--accent); color:#08101c; border:0; border-radius:6px; padding:9px 16px; font-weight:700; cursor:pointer; font-size:13px; }
+  button.ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:10px 0; }
+  .card .hd { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .card .ti { font-weight:700; }
+  .card .sub { color:var(--dim); font-size:12px; margin-top:2px; }
+  .status { font-size:12px; font-weight:700; }
+  .s-ok { color:var(--ok); } .s-bad { color:var(--bad); } .s-warn { color:var(--warn); } .s-idle { color:var(--dim); }
+  .kv { display:grid; grid-template-columns:150px 1fr; gap:4px 12px; margin:10px 0; font-size:13px; }
+  .kv .k { color:var(--dim); }
+  label { display:inline-flex; align-items:center; gap:7px; color:var(--dim); font-size:13px; }
+  ol { color:var(--dim); padding-left:22px; }
+  ol li { margin:5px 0; }
+  .note { border-left:3px solid var(--warn); padding:8px 12px; background:#1d1a12; color:#fde68a; border-radius:0 6px 6px 0; margin:12px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ErosClient 后台桥接实验室</h1>
+  <p>验证扩展 background 是否真正注册了 <code>erosclient-bili-http</code> 与 <code>erosclient-cookie-set</code> 两个 handler。</p>
+
+  <div id="env"></div>
+
+  <h2>1. HTTP 转发通道</h2>
+  <div class="card">
+    <button id="run">运行全部检测</button>
+    <button id="clean" class="ghost" style="margin-left:8px">清理探测 Cookie</button>
+  </div>
+  <div id="results"></div>
+
+  <h2>2. 载入方式</h2>
+  <ol>
+    <li>解压 <code>ErosClient-v1.0.1-chrome.zip</code> 到任意目录。</li>
+    <li>把本页 <code>bridge-lab/index.html</code> 复制到解压目录根（与 <code>manifest.json</code> 同级），命名为 <code>bridge-lab.html</code>。</li>
+    <li>打开 <code>edge://extensions</code>（或 <code>chrome://extensions</code>），开启开发者模式 → 加载已解压的扩展程序 → 选中该目录。</li>
+    <li>在新标签打开 <code>chrome-extension://&lt;扩展ID&gt;/bridge-lab.html</code>，点击「运行全部检测」。</li>
+  </ol>
+  <div class="note">必须从 <code>chrome-extension://</code> 打开。普通 https 页面没有 <code>chrome.runtime</code>，测出来全是「不可用」不代表桥接坏了。</div>
+
+  <h2>3. 判定标准</h2>
+  <ol>
+    <li><strong>bili-nav 必须 PASS</strong>：说明 listener 收到消息、fetch 成功、Referer 头生效，Background 通道打通。</li>
+    <li><strong>bad-url 必须 PASS</strong>：返回 <code>bad url</code>，证明命中的是本项目 handler 而不是别的扩展。</li>
+    <li><strong>local-health 显示 WARN</strong> 属正常：表示本地小号机后端 <code>127.0.0.1:8844</code> 没启动；若显示 PASS 则后端在跑。</li>
+    <li><strong>cookie-set 可选</strong>：默认不勾选，避免污染真实 Cookie；勾选后写入 <code>erosclient_probe</code>，可用「清理探测 Cookie」删除。</li>
+  </ol>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var envBox = document.getElementById('env');
+  var resBox = document.getElementById('results');
+  var hasRuntime = !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage);
+  var isExt = /^chrome-extension:\/\//.test(location.protocol) || /^moz-extension:\/\//.test(location.protocol);
+  var manifest = null;
+  try { if (hasRuntime && chrome.runtime.getManifest) manifest = chrome.runtime.getManifest(); } catch (e) {}
+  envBox.innerHTML =
+    '<span class="badge ' + (isExt ? 'b-ok' : 'b-bad') + '">' + (isExt ? '扩展页' : '非扩展页') + '</span>' +
+    '<span class="badge ' + (hasRuntime ? 'b-ok' : 'b-bad') + '">' + (hasRuntime ? 'chrome.runtime 可用' : 'chrome.runtime 不可用') + '</span>' +
+    '<div class="kv">' +
+      '<div class="k">location</div><div><code>' + location.href + '</code></div>' +
+      '<div class="k">manifest 版本</div><div>' + (manifest ? manifest.manifest_version : '(未知)') + '</div>' +
+      '<div class="k">扩展名称</div><div>' + (manifest && manifest.name ? manifest.name : '(未知)') + '</div>' +
+    '</div>';
+
+  function send(msg, timeoutMs) {
+    return new Promise(function (resolve) {
+      var done = false, t = null;
+      function finish(v) { if (!done) { done = true; if (t) clearTimeout(t); resolve(v); } }
+      if (!hasRuntime) { finish({ ok: false, error: 'chrome.runtime 不可用（请从扩展页打开本页）' }); return; }
+      t = setTimeout(function () { finish({ ok: false, error: '超时（' + (timeoutMs || 12000) + 'ms）' }); }, timeoutMs || 12000);
+      try {
+        chrome.runtime.sendMessage(msg, function (res) {
+          var err = null;
+          try { err = chrome.runtime.lastError && chrome.runtime.lastError.message; } catch (e) {}
+          if (err) finish({ ok: false, error: err });
+          else finish(res);
+        });
+      } catch (e) { finish({ ok: false, error: String(e && e.message || e) }); }
+    });
+  }
+
+  var tests = [
+    {
+      key: 'bili-nav', title: 'B 站 API 转发', need: 'ok=true 且 body 含 code',
+      msg: { type: 'erosclient-bili-http', url: 'https://api.bilibili.com/x/web-interface/nav', method: 'GET' },
+      judge: function (r) {
+        if (!r || !r.ok) return { s: 'BAD', d: '未拿到响应：' + ((r && r.error) || '空响应') };
+        var body = String(r.text || '');
+        if (body.indexOf('"code":0') >= 0 || body.indexOf('"code": 0') >= 0) return { s: 'OK', d: '响应 text 含 code:0' };
+        return { s: 'WARN', d: '响应 text 前 120 字符：' + body.slice(0, 120) };
+      }
+    },
+    {
+      key: 'bad-url', title: '非法 URL 路径（确认命中本项目 handler）',
+      msg: { type: 'erosclient-bili-http', url: 'ftp://example.com/x', method: 'GET' },
+      judge: function (r) {
+        if (r && r.ok === false && String(r.error).indexOf('bad url') >= 0) return { s: 'OK', d: '正确返回 bad url' };
+        return { s: 'BAD', d: '预期 bad url，实际：' + JSON.stringify(r) };
+      }
+    },
+    {
+      key: 'local-health', title: '小号机本地后端探活（127.0.0.1:8844）',
+      msg: { type: 'erosclient-bili-http', url: 'http://127.0.0.1:8844/api/bili/health', method: 'GET' },
+      judge: function (r) {
+        if (r && r.ok) return { s: 'OK', d: '后端在线，text=' + String(r.text || '').slice(0, 160) };
+        return { s: 'WARN', d: '后端未启动或不可达（不影响桥接判定）：' + ((r && r.error) || '空响应') };
+      }
+    }
+  ];
+
+  function cardHtml(key, title, need) {
+    return '<div class="card" id="c-' + key + '">' +
+      '<div class="hd"><div><div class="ti">' + title + '</div><div class="sub">' + need + '</div></div>' +
+      '<span class="status s-idle" id="s-' + key + '">待运行</span></div>' +
+      '<pre id="p-' + key + '">—</pre></div>';
+  }
+  resBox.innerHTML = tests.map(function (t) { return cardHtml(t.key, t.title, t.need || ''); }).join('');
+
+  function setResult(key, st, detail, raw) {
+    var s = document.getElementById('s-' + key);
+    var p = document.getElementById('p-' + key);
+    s.textContent = st === 'OK' ? 'PASS' : st === 'BAD' ? 'FAIL' : 'WARN';
+    s.className = 'status ' + (st === 'OK' ? 's-ok' : st === 'BAD' ? 's-bad' : 's-warn');
+    p.textContent = detail + '\n\nRAW: ' + JSON.stringify(raw);
+  }
+
+  document.getElementById('run').onclick = async function () {
+    var btn = this; btn.disabled = true;
+    for (var i = 0; i < tests.length; i += 1) {
+      var t = tests[i];
+      document.getElementById('s-' + t.key).textContent = '运行中…';
+      document.getElementById('s-' + t.key).className = 'status s-idle';
+      var r = await send(t.msg, 15000);
+      var j = t.judge(r);
+      setResult(t.key, j.s, j.d, r);
+    }
+    btn.disabled = false;
+  };
+
+  document.getElementById('clean').onclick = async function () {
+    var r = await send({
+      type: 'erosclient-cookie-set',
+      cookies: [{ name: 'erosclient_probe', value: '1', expires: 1 }],
+      domains: ['.bilibili.com']
+    }, 8000);
+    alert('清理结果: ' + JSON.stringify(r));
+  };
+
+  /* 可选 Cookie 测试：避免默认污染真实 Cookie */
+  var opt = document.createElement('div');
+  opt.style.margin = '10px 0';
+  opt.innerHTML = '<label><input type="checkbox" id="cookieOpt"> 同时测试 Cookie 写入（会写入 erosclient_probe）</label>';
+  document.getElementById('results').insertBefore(opt, document.getElementById('results').firstChild);
+  opt.querySelector('input').onchange = async function () {
+    if (!this.checked) return;
+    this.disabled = true;
+    var r = await send({
+      type: 'erosclient-cookie-set',
+      cookies: [{ name: 'erosclient_probe', value: '1' }],
+      domains: ['.bilibili.com']
+    }, 8000);
+    var key = 'cookie-set', need = 'ok=true 且 count>=1';
+    document.getElementById('results').insertAdjacentHTML('beforeend', cardHtml(key, 'Cookie 写入通道', need));
+    var okc = !!(r && r.ok && Number(r.count) >= 1);
+    setResult(key, okc ? 'OK' : 'BAD', okc ? ('写入 ' + r.count + ' 条') : ('写入失败：' + JSON.stringify(r)), r);
+  };
+})();
+</script>
+</body>
+</html>

@@ -138,7 +138,7 @@ const COOKIE_BRIDGE = `
     var url = String(msg.url || '');
     var method = String(msg.method || 'GET');
     var body = (msg.body === undefined || msg.body === null) ? undefined : String(msg.body);
-    if (!/^https?:\/\//.test(url)) { reply(res, { ok: false, error: 'bad url' }); return true; }
+    if (!/^https?:\\/\\//.test(url)) { reply(res, { ok: false, error: 'bad url' }); return true; }
     var init = {
       method: method,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://passport.bilibili.com/' },
@@ -193,8 +193,8 @@ function patchBackground(s) {
    * Register 两条路都不通：Background 无 handler、Direct 被 CORS 拦。 */
   s = s.replace("if (!ALLOW.includes(url)) {",
     "if (!ALLOW.includes(url)" +
-    " && !/^http:\/\/127\.0\.0\.1:8844\/api\/bili\//.test(url)" +
-    " && !/^https:\/\/passport\.bilibili\.com\/x\/passport-login\//.test(url)) {");
+    " && !/^http:\\/\\/127\\.0\\.0\\.1:8844\\/api\\/bili\\//.test(url)" +
+    " && !/^https:\\/\\/passport\\.bilibili\\.com\\/x\\/passport-login\\//.test(url)) {");
   s = s.replace("headers: { 'Content-Type': 'application/x-www-form-urlencoded' },",
     "headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://passport.bilibili.com/' },");
   if (s.indexOf('erosclient-bili-http') >= 0) return s;

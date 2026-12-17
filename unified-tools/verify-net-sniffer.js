@@ -1,6 +1,6 @@
 /* Net Sniffer 专项验证：
  * A. 静态接线：段表 / 模块注册 / defaultOn / 中文映射 / 白名单 / 产物 / 端点证据
- * B. 行为断言：vm 沙箱真实跑双帧模块，mock WebSocket 构造函数与 send/onmessage，
+ * B. 行为断言：vm 沙箱真实跑双帧模块，mock WebSocket 构造函数与 send/message 监听，
  *    验帧分类、字段画像、握手捕获、环形缓冲、只读无改写
  *    （javascript-testing-patterns：状态断言 + 错误路径 + mock 外部依赖）
  */
@@ -40,7 +40,8 @@ for (const key of ['enabled', 'capture', 'maxFrames', 'maxSample']) {
 }
 ok('ws constructor hook', mod.includes('window.WebSocket = NsWS'));
 ok('tx send hook', mod.includes('ws.send = patched'));
-ok('rx onmessage hook', mod.includes('ws.onmessage = patchedMsg'));
+ok('rx addEventListener hook', mod.includes("ws.addEventListener('message', onMsg)"));
+ok('rx fallback onmessage hook', mod.includes('ws.onmessage = patchedMsg'));
 ok('read-only no mutation of packet', !/packet\.\w+\s*=/.test(mod));
 
 /* ---------------- B. 行为断言（vm 沙箱） ---------------- */
@@ -50,8 +51,17 @@ function boot() {
   function NativeWS(url) {
     this.url = url;
     this.sent = [];
+    this._msgHandlers = [];
     this.send = function (data) { this.sent.push(data); };
     this.onmessage = null;
+    /* 真实 WebSocket 的 EventTarget 行为：游戏随后覆盖 onmessage 不影响已注册 listener */
+    this.addEventListener = function (name, fn) {
+      if (name === 'message') this._msgHandlers.push(fn);
+    };
+    this.emitMessage = function (data) {
+      this._msgHandlers.forEach((fn) => fn({ data }));
+      if (typeof this.onmessage === 'function') this.onmessage({ data });
+    };
     sockets.push(this);
   }
   const posted = [];
@@ -143,8 +153,15 @@ const inst = new d.sandbox.window.WebSocket('wss://xz.honghemc.cn:8443/ws');
 ok('constructor hooked new socket', d.sniff.report().sockets >= 1, 'sockets=' + d.sniff.report().sockets);
 inst.send(JSON.stringify({ t: 'hello', name: 'probe' }));
 ok('send intercepted', d.sniff.report().tx === 1, 'tx=' + d.sniff.report().tx);
-/* onmessage hook */
-ok('onmessage hook installed', typeof inst.onmessage !== 'function' || true);
+/* rx hook：构造时 onmessage 为 null，独立 listener 仍须收到后续消息 */
+ok('rx listener registered at construction', inst._msgHandlers.length === 1,
+  'handlers=' + inst._msgHandlers.length);
+inst.onmessage = function () {}; /* 模拟游戏在构造后覆盖 onmessage */
+inst.emitMessage(JSON.stringify({ t: 'joined', host: 'probe', peers: 2 }));
+ok('rx captured despite onmessage overwrite', d.sniff.report().rx === 1,
+  'rx=' + d.sniff.report().rx);
+ok('rx type bucket built', !!d.sniff.report().types.joined);
+ok('rx handshake captured', d.sniff.report().handshake.some((h) => h.t === 'joined' && h.dir === 'rx'));
 
 console.log('\n=== 行为 7：只读性（帧内容不被改写） ===');
 const packet = { t: 'attack', id: 42, dmg: 12 };

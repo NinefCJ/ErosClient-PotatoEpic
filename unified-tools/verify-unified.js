@@ -182,7 +182,7 @@ ok('loginspoof single def', (fs.readFileSync(path.join(UNIFIED, 'src', 'ui/setti
 ok('account suite in ui bundle', (() => { const j = JSON.parse(fs.readFileSync(path.join(UNIFIED, 'tools/segments.json'), 'utf8')); return j.ui.includes('modules/Misc/AccountSuite.js'); })());
 ok('farm api backend', u.includes('farmApi') && u.includes('/api/bili/farm') && u.includes('farmViaApi'));
 ok('island inside bounds', u.includes('完整内收') && u.includes('x=clamp(x,mx,Math.max(mx,LW-w-mx))') && u.includes('ctx.rect(cx-2,y,avail,h)'));
-ok('background localhost proxy', (() => { const z = fs.readFileSync(path.join(OUT, 'ErosClient-v' + VERSION + '-chrome.zip')); const zlib = require('zlib'); for (let i = 0; i < z.length - 30; i++) { if (z[i] === 0x50 && z[i + 1] === 0x4b && z[i + 2] === 0x03 && z[i + 3] === 0x04) { const m = z.readUInt16LE(i + 8), cs = z.readUInt32LE(i + 18), nl = z.readUInt16LE(i + 26), el = z.readUInt16LE(i + 28), name = z.slice(i + 30, i + 30 + nl).toString('utf8'); if (name.endsWith('background-360.js')) { const raw = z.slice(i + 30 + nl + el, i + 30 + nl + el + cs); const t = (m === 8 ? zlib.inflateRawSync(raw) : raw).toString('utf8'); return t.includes('127.0.0.1:8844') && t.includes('Referer'); } i += 30 + nl + el + cs - 1; } } return false; })());
+ok('background localhost proxy', (() => { const z = fs.readFileSync(path.join(OUT, 'ErosClient-v' + VERSION + '-chrome.zip')); const zlib = require('zlib'); for (let i = 0; i < z.length - 30; i++) { if (z[i] === 0x50 && z[i + 1] === 0x4b && z[i + 2] === 0x03 && z[i + 3] === 0x04) { const m = z.readUInt16LE(i + 8), cs = z.readUInt32LE(i + 18), nl = z.readUInt16LE(i + 26), el = z.readUInt16LE(i + 28), name = z.slice(i + 30, i + 30 + nl).toString('utf8'); if (name.endsWith('background-360.js')) { const raw = z.slice(i + 30 + nl + el, i + 30 + nl + el + cs); const t = (m === 8 ? zlib.inflateRawSync(raw) : raw).toString('utf8'); return t.includes('8844') && t.includes('Referer') && t.includes('passport.bilibili.com'); } i += 30 + nl + el + cs - 1; } } return false; })());
 ok('recoil closed loop', u.includes("'Closed Loop'") && u.includes('st.base = p.pitch'));
 ok('recoil hold only', u.includes("'holdonly'") && u.includes('aimLocked'));
 ok('guninfo gate badge', u.includes('✓可打'));
@@ -587,6 +587,12 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   ok(v + ' cookie bridge', !!bg && read(bg).includes('erosclient-cookie-set'));
   ok(v + ' bili-http bridge', !!bg && read(bg).includes('erosclient-bili-http')
     && read(bg).includes('passport.bilibili.com'));
+  /* 背景脚本必须语法有效：\/ 少一层转义会让 // 吞掉整行，字符串匹配看不出来 */
+  const bgFiles = files.filter((p) => /background.*\.js$/.test(path.basename(p)));
+  ok(v + ' all background js syntax', bgFiles.length > 0 && bgFiles.every(checkSyntax),
+    bgFiles.map((p) => path.basename(p)).join(','));
+  ok(v + ' bridge regex intact', !!bg && read(bg).includes('/^https?:\\/\\//.test(url)')
+    && read(bg).includes('replace(/^\\.+/, \'\')'));
 
   const allCopy = path.join(TMP, 'all', 'ErosClient-v' + VERSION + '-' + v + '.zip');
   ok(v + ' all.zip identical', fs.existsSync(allCopy)

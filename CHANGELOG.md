@@ -27,6 +27,26 @@ P2P 协议信任模型漏洞挖掘与 Exploit 模块、服务端协议深入 + �
 - 新增 `verify-ui-robustness.js`（43 PASS），并用 Edge headless 实测四套皮肤右键与字号。
   全套 12 个验证脚本 FAIL 0。诊断脚本 `diag-ui-font.js` / `diag-nan.js` 留作根因复现资产。
 
+### 真实环境验证工具链（1.0.1 增量）
+
+- **Net Sniffer 收包恒 0 —— 修复**：构造 WebSocket 时 `onmessage` 尚未赋值，包裹无效；兜底扫描又因
+  `sockets.has(ws)` 提前返回，导致服务端→客户端帧一条都抓不到。改用独立 `addEventListener('message')`，
+  不受游戏覆盖 `onmessage` 影响。`verify-net-sniffer.js` 升至 46 PASS。
+- **发布产物背景桥接整段语法错误 —— 修复**：`build-unified.js` 中 `COOKIE_BRIDGE` 模板字符串与
+  `patchBackground` 普通字符串的正则少一层转义，`\/` 求值成 `/` 后 `//` 吞掉整行，
+  `background-360*.js` 语法错误，`erosclient-bili-http` / `erosclient-cookie-set` 两个 handler
+  在旧产物里从未注册。已修正转义层级。
+- **验证盲区补齐**：`verify-unified.js` 增加四种变体全部 `background*.js` 的语法断言与正则形态断言；
+  新增 `verify-bridge-runtime.js`（37 PASS），对模板求值后的真实产物在 vm 中注册 listener 并断言
+  GET/POST/非法 URL/异常路径/Cookie 写入/通道隔离。
+- **新增抓包分析器**：`analyze-net-dump.js` + `verify-net-dump-analyzer.js`（23 PASS），把游戏帧
+  `window.__erosclientNetSniff.dump()` 转成结构化判定，核对 hello/host/join 的 `ic`、P2P 定向信令、
+  客户端可控信任面与未知帧型。
+- **新增浏览器实验页**：`artifacts/browser/bridge-lab/index.html`，在扩展页内实测两个后台 handler，
+  已按真实返回契约（`text` 字段）判定。
+- 完整操作步骤见 [`1.0.1-真实环境验证指南`](erosclient-docs/1.0.1-真实环境验证指南.md)。
+  全套 14 个验证脚本 FAIL 0。
+
 ## 1.0.0
 
 统一源码重构后的首个基线版本。旧版本目录（1.9.25–1.9.28）保留作逆向参考，
