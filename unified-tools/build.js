@@ -9,7 +9,7 @@
  *   verify [name]   跑全套验证（或只跑名字含 name 的单个脚本）
  *   smoke           源码级行为冒烟（不依赖产物）
  *   gen [name]      生成 lab / 模块目录等展示产物
- *   all             一键：build → pack → verify
+ *   all, onekey     一键完整流水线：build → pack → smoke → verify → doctor → 汇总
  *   list            列出本地产物版本与状态
  *   doctor          自检：版本一致性 / 硬编码残留 / 产物完整性
  *
@@ -26,7 +26,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const TOOLS = __dirname;
-const C = require('./lib/config');
+let C = require('./lib/config');
 
 /* ---------------------------------------------------------------- 参数解析 */
 function parseArgs(argv) {
@@ -132,12 +132,34 @@ function cmdGen(version, filter) {
   return fail ? 1 : 0;
 }
 
+/* 一键完整流水线：任一环节失败即短路，最后统一汇总各阶段退出码。 */
+function summarizePipeline(steps, t0, code) {
+  console.log('\n[onekey] ===== 一键流水线汇总 =====');
+  for (const [name, c] of steps) {
+    console.log('  ' + (c === 0 ? 'OK  ' : 'FAIL') + ' ' + name + ' (exit ' + c + ')');
+  }
+  console.log('[onekey] 耗时 ' + ((Date.now() - t0) / 1000).toFixed(1) + 's, 结果 ' + (code ? 'FAIL' : 'OK'));
+  return code;
+}
+
 function cmdAll(version) {
+  const steps = [];
+  const t0 = Date.now();
   let code = cmdBuild(version);
-  if (code) return code;
+  steps.push(['build', code]);
+  if (code) return summarizePipeline(steps, t0, code);
   code = cmdPack(version);
-  if (code) return code;
-  return cmdVerify(version, null);
+  steps.push(['pack', code]);
+  if (code) return summarizePipeline(steps, t0, code);
+  code = cmdSmoke(childEnv(version));
+  steps.push(['smoke', code]);
+  if (code) return summarizePipeline(steps, t0, code);
+  code = cmdVerify(version, null);
+  steps.push(['verify', code]);
+  if (code) return summarizePipeline(steps, t0, code);
+  code = cmdDoctor();
+  steps.push(['doctor', code]);
+  return summarizePipeline(steps, t0, code);
 }
 
 function cmdList() {
@@ -195,9 +217,13 @@ function help() {
 /* ---------------------------------------------------------------- 派发 */
 function main() {
   const a = parseArgs(process.argv.slice(2));
-  // 先按 env 覆盖解析出的版本重新取配置快照供显示
+  // --version 必须在进程内生效：清缓存重载 config，使 doctor 的产物路径也跟随覆盖版本
   const env = childEnv(a.version);
-  if (a.version) process.env.EROSCLIENT_VERSION = C.normalizeVersion(a.version);
+  if (a.version) {
+    process.env.EROSCLIENT_VERSION = C.normalizeVersion(a.version);
+    delete require.cache[require.resolve('./lib/config')];
+    C = require('./lib/config');
+  }
   const V = C.normalizeVersion(a.version || C.VERSION);
   let code = 0;
   switch (a.cmd) {
@@ -206,7 +232,8 @@ function main() {
     case 'verify': code = cmdVerify(a.version, a.filter); break;
     case 'smoke': code = cmdSmoke(env); break;
     case 'gen': code = cmdGen(a.version, a.filter); break;
-    case 'all': code = cmdAll(a.version); break;
+    case 'all':
+    case 'onekey': code = cmdAll(a.version); break;
     case 'list': code = cmdList(); break;
     case 'doctor': code = cmdDoctor(); break;
     default: help(); code = 0;

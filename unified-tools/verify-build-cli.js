@@ -24,8 +24,13 @@ ok('VARIANTS 四端齐全', C.VARIANTS.join(',') === 'chrome,firefox,mobile,mv2'
 
 /* B. 统一 CLI 存在且命令齐全 */
 const cli = fs.readFileSync(path.join(TOOLS, 'build.js'), 'utf8');
-for (const cmd of ['build', 'pack', 'verify', 'smoke', 'gen', 'all', 'list', 'doctor']) {
+for (const cmd of ['build', 'pack', 'verify', 'smoke', 'gen', 'all', 'onekey', 'list', 'doctor']) {
   ok('CLI 命令 ' + cmd, new RegExp("case '" + cmd + "'").test(cli));
+}
+/* B2. all/onekey 是完整一键流水线，不再需要分步执行 */
+const allBody = (cli.match(/function cmdAll\(version\) \{[\s\S]*?\n\}/) || [''])[0];
+for (const step of ['cmdBuild', 'cmdPack', 'cmdSmoke', 'cmdVerify', 'cmdDoctor']) {
+  ok('all 串联 ' + step, allBody.includes(step));
 }
 ok('CLI 支持 --version', cli.includes("'--version'") && cli.includes('EROSCLIENT_VERSION'));
 
