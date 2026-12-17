@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'erosclient-unified/src/mods/impl-fill.js'), 'utf8');
-const BUILT = fs.readFileSync(path.join(ROOT, 'erosclient-1.0.1/ErosClient-v1.0.1.user.js'), 'utf8');
+const BUILT = fs.readFileSync(path.join(ROOT, 'erosclient-1.0.2/ErosClient-v1.0.2.user.js'), 'utf8');
 let pass = 0, fail = 0;
 const ok = (n, c) => { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n); } };
 

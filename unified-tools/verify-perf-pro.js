@@ -21,7 +21,7 @@ const core = fs.readFileSync(path.join(ROOT, 'src/ui/core.js'), 'utf8');
 const low = fs.readFileSync(path.join(ROOT, 'src/modules/Visual/LowEndBoost.js'), 'utf8');
 const pre = fs.readFileSync(path.join(ROOT, 'src/_preamble.js'), 'utf8');
 const guard = fs.readFileSync(path.join(ROOT, 'src/extension/erosclient-guard.js'), 'utf8');
-const build = fs.readFileSync(path.join(ROOT, 'erosclient-1.0.1/ErosClient-v1.0.1.user.js'), 'utf8');
+const build = fs.readFileSync(path.join(ROOT, 'erosclient-1.0.2/ErosClient-v1.0.2.user.js'), 'utf8');
 
 /* ------------------------------------------------------------------ *
  * 抽取 core.js 的剖析器 IIFE（从注释锚点到紧随其后的 })();）

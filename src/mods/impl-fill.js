@@ -265,7 +265,7 @@ try {
           hud(mod, '信息面板', [
             '画质 ' + (d && d.qualityName || 'Full') + ' / ' + (d && d.lowEnd && d.lowEnd.runtime ? d.lowEnd.runtime.fps : '?') + ' FPS',
             '画布 ' + (d && d.canvasW || W_()) + '×' + (d && d.canvasH || H_()),
-            '模块 ' + (window.__erosclientRiseModules ? 'Rise 已装载' : 'ErosClient v1.0.1')
+            '模块 ' + (window.__erosclientRiseModules ? 'Rise 已装载' : 'ErosClient v1.0.2')
           ], '#8fd0ff');
         }
       },

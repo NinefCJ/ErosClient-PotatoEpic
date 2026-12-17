@@ -171,8 +171,8 @@ ok('游戏侧上报 shots/landed/hitSeq', (() => {
 
 console.log('\n=== D. 产物级 ===');
 const SEGS = JSON.parse(read('erosclient-unified/tools/segments.json'));
-const u = read('erosclient-1.0.1/ErosClient-v1.0.1.user.js');
-const mobile = read('erosclient-1.0.1/ErosClient-v1.0.1-Mobile.user.js');
+const u = read('erosclient-1.0.2/ErosClient-v1.0.2.user.js');
+const mobile = read('erosclient-1.0.2/ErosClient-v1.0.2-Mobile.user.js');
 ok('ui 段含 settings.js', SEGS.ui.includes('ui/settings.js'));
 ok('userscript 含原语出口', u.includes('window.__erosclientDraw'));
 ok('userscript 含 9 渲染器', NAMES.every((n) => new RegExp("'" + n + "'").test(u)));

@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const OUTDIR = path.join(ROOT, 'erosclient-1.0.1');
+const OUTDIR = path.join(ROOT, 'erosclient-1.0.2');
 const MD = path.join(OUTDIR, '1.0.0-219模块中文名清单.md');
 const CSV = path.join(OUTDIR, '1.0.0-219模块中文名清单.csv');
 
@@ -111,7 +111,7 @@ const settingsTotal = rows.reduce((a, r) => a + r.sn, 0);
 const L = [];
 L.push('# ErosClient v1.0.0 · 219 个模块中文名清单');
 L.push('');
-L.push('> 本清单由真实客户端运行时导出，非手工编写：`ErosClient-v1.0.1.user.js` 注入');
+L.push('> 本清单由真实客户端运行时导出，非手工编写：`ErosClient-v1.0.2.user.js` 注入');
 L.push('> `https://www.bilibili.com/toy/potatoepic` 后执行 `sol("config save catalog")`，');
 L.push('> 读取 `localStorage["erosclient.configs"]` 得到 219 个模块；中文名取运行时');
 L.push('> `window.__erosclientModCN(name)`（源码 `CN_MODS` 表），分类取 `ErosClientKit.packs`');

@@ -25,7 +25,7 @@ const visual = read('src/mods/visual.js');
 const low = read('src/modules/Visual/LowEndBoost.js');
 const rise = read('src/modules/Visual/SkinRise.js');
 const astolfo = read('src/modules/Visual/SkinAstolfo.js');
-const build = read('erosclient-1.0.1/ErosClient-v1.0.1.user.js');
+const build = read('erosclient-1.0.2/ErosClient-v1.0.2.user.js');
 
 const CLIENT_MODS = ['ClickGui', 'Interface', 'Arraylist', 'Watermark', 'FxQuality', 'LowEndBoost',
   'HudEditor', 'Notifications', 'MusicPlayer', 'DynamicIsland', 'Keystrokes', 'HealthText'];

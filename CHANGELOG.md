@@ -5,6 +5,30 @@
 
 ---
 
+## 1.0.2（正式发版）
+
+版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.1` 升为 `1.0.2`。把此前多轮增量正式打包为一个对外版本：产物目录 `erosclient-1.0.2/`、文件名 `ErosClient-v1.0.2-*`，全部验证/工具脚本的产物路径与源码用户可见版本号同步。新建独立 tag `v1.0.2` 与 Release（不覆盖 v1.0.1）。通用 1.0.2 总览见 `erosclient-docs/1.0.2-版本总览.md`。
+
+本版汇集 1.0.1 基线之后的全部对外增量：
+
+### Client 独立分类（ClickGui 相关模块归位）
+- `CATS` 6 类扩为 7 类，末尾追加 `Client`，既有索引 0..5 不变；12 个界面类模块由 Visual 迁入。
+- 中文名/图标/Rise 客户端页/Astolfo 分类色表补齐；全皮肤兼容。详见 `1.0.1-Client分类独立列表.md`。
+
+### 性能探针增强（Profiler Pro）
+- 剖析器新增 p95/峰值/抖动/占比/瓶颈/压力/趋势/历史，修正窗口滞后缺陷；Profiler HUD 四角落可调；advice 分级；严守零降级红线。详见 `1.0.1-性能探针增强.md`。
+
+### ArrayList 字内渐变流动
+- Gradient Text/Spread 逐字彩虹流动，脏数据全兜底、零回归；Edge 真实渲染 distinct=8/8。详见 `1.0.1-ArrayList字内渐变流动.md`。
+
+### LoginSpoof 内存覆盖链加固（Cloak）
+- 网络层伪造 `/me` `/update` `/gift` 的 `took()` 同步响应，根治内存污染；真登录入口放行。详见 `1.0.1-LoginSpoof内存覆盖链加固.md`。
+
+### 验证基线
+- 全套 21 个验证脚本 FAIL 0；产物语法检查通过；Edge headless 真实 Canvas 渲染取证（Client 分类、Profiler HUD、ArrayList 渐变）均 PASS。
+
+---
+
 ## 1.0.1
 
 ### Client 分类：ClickGui 相关模块独立列表（1.0.1 增量，最新）

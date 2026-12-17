@@ -1,7 +1,7 @@
 # ErosClient for PotatoEpic
 
 > 仓库：[NinefCJ/ErosClient-PotatoEpic](https://github.com/NinefCJ/ErosClient-PotatoEpic)
-> 当前版本：**1.0.1**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
+> 当前版本：**1.0.2**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
 
 《土豆史诗》（POTATO EPIC · VOXEL SHOOTER，B 站小游戏）的浏览器客户端增强包。
 一份源码产出两种形态：**油猴脚本**（桌面 / Via / Kiwi）与**浏览器扩展**（Chrome / Firefox / Mobile / MV2）。
@@ -115,7 +115,7 @@ bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracke
 ### 油猴脚本
 
 1. 安装 Tampermonkey / Violentmonkey（手机端用 Via 的自带脚本管理）。
-2. 打开 `ErosClient-v1.0.1.user.js`（桌面）或 `ErosClient-v1.0.1-Mobile.user.js`（触屏）。
+2. 打开 `ErosClient-v1.0.2.user.js`（桌面）或 `ErosClient-v1.0.2-Mobile.user.js`（触屏）。
 3. 进入 `https://www.bilibili.com/toy/potatoepic` 游戏页。
 
 ### 浏览器扩展
@@ -125,7 +125,7 @@ bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracke
 3. Firefox：`about:debugging` → 临时载入附加组件。
 4. 工具栏图标切换面板；快捷键 `Ctrl+Shift+Y`（工具栏图标被折叠时用这个）。
 
-> 产物包 `ErosClient-v1.0.1-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
+> 产物包 `ErosClient-v1.0.2-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
 > 各文件该拿哪个、为什么包里会出现旧版本目录，见 [`erosclient-docs/交付总览.md`](erosclient-docs/交付总览.md)。
 
 ---
@@ -134,7 +134,7 @@ bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracke
 
 ```bash
 # 依赖：Node 18+、Python 3（仅用于打 zip）
-node unified-tools/build-unified.js     # 产出 erosclient-1.0.1/
+node unified-tools/build-unified.js     # 产出 erosclient-1.0.2/
 node unified-tools/verify-unified.js    # 全产物断言
 node unified-tools/smoke-unified.js     # 运行时冒烟
 node unified-tools/smoke-skins.js       # 四套移植 ClickGui 绘制冒烟（mock ctx 真实跑一帧）
@@ -236,6 +236,7 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 
 | 文档 | 内容 |
 | --- | --- |
+| [1.0.2-版本总览](erosclient-docs/1.0.2-版本总览.md) | v1.0.2 正式发版：版本固化范围、汇集增量、机械性变更与验证基线 |
 | [交付总览](erosclient-docs/交付总览.md) | 产物索引、目录说明、各轮变更 |
 | [1.0.0-说明](erosclient-docs/1.0.0-说明.md) | 全功能与设置项逐条说明 |
 | [1.0.0-接口清单](erosclient-docs/1.0.0-接口清单.md) | 游戏接口速查 |

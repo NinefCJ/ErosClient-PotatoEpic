@@ -84,7 +84,7 @@ try{
     };
 
     add('sx', function () {
-      say(this, 'ErosClient v1.0.1 · PotatoMod 桥接已就绪 · 用 /sxmods 看模块，/sxapi 看接口');
+      say(this, 'ErosClient v1.0.2 · PotatoMod 桥接已就绪 · 用 /sxmods 看模块，/sxapi 看接口');
     });
 
     add('sxmods', function () {
