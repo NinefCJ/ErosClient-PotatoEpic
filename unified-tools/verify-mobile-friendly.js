@@ -5,11 +5,12 @@
  */
 'use strict';
 const fs = require('fs');
+const C = require('./lib/config');
 const path = require('path');
 const vm = require('vm');
 const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'erosclient-unified', 'src');
-const OUT = path.join(ROOT, 'erosclient-1.0.2');
+const OUT = C.OUT;
 let fail = 0, pass = 0;
 function ok(label, cond) {
   console.log((cond ? 'PASS ' : 'FAIL ') + label);
@@ -99,8 +100,8 @@ ok('fab opacity fallback poll', /setInterval\(syncFabOpacity, 250\)/.test(fabBlo
 ok('fab no unconditional 250ms poll', !/setInterval\(\(\) => \{\s*const open = document\.documentElement/.test(fabBlock));
 
 /* ---------- 5. 产物差异化 + 语法 ---------- */
-const desk = fs.readFileSync(path.join(OUT, 'ErosClient-v1.0.2.user.js'), 'utf8');
-const mob = fs.readFileSync(path.join(OUT, 'ErosClient-v1.0.2-Mobile.user.js'), 'utf8');
+const desk = fs.readFileSync(C.USER, 'utf8');
+const mob = fs.readFileSync(C.MOBILE, 'utf8');
 ok('mobile artifact has bootstrap', mob.indexOf('data-erosmobile') >= 0);
 ok('desktop artifact has NO bootstrap', desk.indexOf('data-erosmobile') < 0);
 ok('mobile artifact viewport', mob.indexOf('width=device-width') >= 0);

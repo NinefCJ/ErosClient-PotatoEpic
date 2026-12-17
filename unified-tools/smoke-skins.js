@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
+const SRC = require('./lib/config').SRC;
 let fail = 0;
 function ok(label, cond, extra) {
   console.log((cond ? 'PASS ' : 'FAIL ') + label + (extra ? ' :: ' + extra : ''));

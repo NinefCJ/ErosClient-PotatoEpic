@@ -9,14 +9,15 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const C = require('./lib/config');
 
-const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'erosclient-unified', 'tools', 'segments.json'), 'utf8')).version || '1.0.0';
-const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, 'erosclient-' + VERSION);
-const UNIFIED = path.join(ROOT, 'erosclient-unified');
+const VERSION = C.VERSION;
+const ROOT = C.ROOT;
+const OUT = C.OUT;
+const UNIFIED = C.UNIFIED;
 const TMP = path.join(require('os').tmpdir(), 'erosclient_verify_' + VERSION.replace(/\./g, ''));
-const USER = path.join(OUT, 'ErosClient-v' + VERSION + '.user.js');
-const MOBILE = path.join(OUT, 'ErosClient-v' + VERSION + '-Mobile.user.js');
+const USER = C.USER;
+const MOBILE = C.MOBILE;
 
 let fails = 0;
 

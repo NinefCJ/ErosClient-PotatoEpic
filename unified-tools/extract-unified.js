@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = 'H:/Opencode/Workspace/1';
+const ROOT = require('./lib/config').ROOT;
 const SRC = path.join(ROOT, 'erosclient-unified', 'src');
 const OUT = path.join(ROOT, 'erosclient-unified', 'tools');
 const USER = path.join(ROOT, 'erosclient-1.9.26', 'Solstice-v1.9.26.user.js');

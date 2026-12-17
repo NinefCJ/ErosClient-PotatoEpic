@@ -13,17 +13,20 @@ const { execFileSync } = require('child_process');
 
 // 仓库根 = 本文件所在目录的上一级。以前这里写死 H:/Opencode/Workspace/1，
 // clone 到别处就构建不了，上 GitHub 必须先改掉。
-const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
-const UNIFIED = path.join(ROOT, 'erosclient-unified');
-const SRC = path.join(UNIFIED, 'src');
-const TOOLS = path.join(UNIFIED, 'tools');
+const C = require('./lib/config');
 
-const SEGS = JSON.parse(fs.readFileSync(path.join(TOOLS, 'segments.json'), 'utf8'));
+const ROOT = C.ROOT;
+const UNIFIED = C.UNIFIED;
+const SRC = C.SRC;
+const TOOLS = C.TOOLS;
 
-/* 版本号单一来源：segments.json。改版本只改一处，build/verify/smoke 一起跟。 */
-const VERSION = SEGS.version || '1.0.0';
+const SEGS = C.SEGS;
 
-const OUT = path.join(ROOT, 'erosclient-' + VERSION);
+/* 版本号单一来源：统一配置模块（segments.json，可被 EROSCLIENT_VERSION 覆盖）。
+ * 改版本只改 segments.json 一处，build/verify/smoke 一起跟。 */
+const VERSION = C.VERSION;
+
+const OUT = C.OUT;
 // 扩展骨架（manifest + 字体/纹理等二进制资源）不进仓库：
 //   EROSCLIENT_BASE 指到任意一版解包后的扩展目录即可，默认 erosclient-<base>。
 const BASE = process.env.EROSCLIENT_BASE || path.join(ROOT, 'erosclient-' + (SEGS.base || '1.9.27'));
@@ -327,9 +330,13 @@ function main() {
 
   zip(allDir, path.join(OUT, 'ErosClient-v' + VERSION + '-All.zip'));
 
-  write(path.join(UNIFIED, 'tools', 'build-manifest.json'), JSON.stringify({
-    version: VERSION, userscript: userOrder, game: gameOrder, ui: uiOrder, merged: MERGED
-  }, null, 2) + '\n');
+  /* 只有构建版本 == 版本源(segments.json)时，才更新源目录里的 build-manifest.json。
+   * 用 --version 构建测试/历史版本时不得污染这份正式版本记录。 */
+  if (VERSION === C.SEGS.version) {
+    write(path.join(UNIFIED, 'tools', 'build-manifest.json'), JSON.stringify({
+      version: VERSION, userscript: userOrder, game: gameOrder, ui: uiOrder, merged: MERGED
+    }, null, 2) + '\n');
+  }
 
   /* 文档放进产物目录：OUT 每次构建都会重建，所以文档的正本放在 erosclient-docs/，
      这里每次拷一份过去，避免改完文档又被下一次构建删掉。 */

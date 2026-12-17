@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = 'H:/Opencode/Workspace/1';
+const ROOT = require('./lib/config').ROOT;
 const SRC = path.join(ROOT, 'erosclient-unified/src');
 const TOOLS = path.join(ROOT, 'erosclient-unified/tools');
 const BACK = path.join(ROOT, 'erosclient-unified/_src-backup-1.9.28');

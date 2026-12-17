@@ -10,6 +10,7 @@
  */
 'use strict';
 const fs = require('fs');
+const C = require('./lib/config');
 const path = require('path');
 const vm = require('vm');
 const { execFileSync } = require('child_process');
@@ -121,14 +122,14 @@ console.log('\n=== C. 兜底与边界 ===');
 }
 
 console.log('\n=== D. 产物级 ===');
-const U = read('erosclient-1.0.2/ErosClient-v1.0.2.user.js');
-const M = read('erosclient-1.0.2/ErosClient-v1.0.2-Mobile.user.js');
+const U = read(C.USER_REL);
+const M = read(C.MOBILE_REL);
 ok('user.js 含渐变函数', U.includes('function alGradientText('));
 ok('user.js 含渐变设置', U.includes('"Gradient Text"') || U.includes("'Gradient Text'") || U.includes('Gradient Text'));
 ok('Mobile 含渐变函数', M.includes('function alGradientText('));
 ok('Mobile 含渐变设置', M.includes('Gradient Text'));
 let syntaxOk = true;
-try { execFileSync(process.execPath, ['--check', path.join(ROOT, 'erosclient-1.0.2/ErosClient-v1.0.2.user.js')], { stdio: 'ignore' }); }
+try { execFileSync(process.execPath, ['--check', C.USER], { stdio: 'ignore' }); }
 catch (_) { syntaxOk = false; }
 ok('user.js 语法有效', syntaxOk);
 

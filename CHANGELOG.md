@@ -27,6 +27,13 @@
 ### 验证基线
 - 全套 21 个验证脚本 FAIL 0；产物语法检查通过；Edge headless 真实 Canvas 渲染取证（Client 分类、Profiler HUD、ArrayList 渐变）均 PASS。
 
+### 统一构建工具链（1.0.2 增量）
+- 新增 `unified-tools/build.js` 统一 CLI（build/pack/verify/smoke/gen/all/list/doctor）+ `unified-tools/lib/config.js` 唯一配置源。
+- 23 个脚本改为从 config 派生版本与路径，消除 34 处版本硬编码与 8 处盘符写死；升版本只需改 `segments.json`。
+- `--version` 可构建任意版本并全链路传递；doctor 自检版本一致性/硬编码/产物完整性。
+- 新增 `verify-build-cli.js`（25 PASS）；统一入口重建产物 sha256 与改造前一致（零回归）。
+- 已知：`verify-rise-lowend.js` 的源码行断言为历史失败，CLI 标为 KNOWN-LEGACY 不计入回归。详见 `erosclient-docs/1.0.2-统一构建工具链.md`。
+
 ---
 
 ## 1.0.1

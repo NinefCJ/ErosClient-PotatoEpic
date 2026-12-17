@@ -3,6 +3,7 @@
  * 覆盖 javascript-testing-patterns：AAA、状态断言、错误路径、边界值。 */
 'use strict';
 const fs = require('fs');
+const C = require('./lib/config');
 const path = require('path');
 const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
@@ -104,7 +105,7 @@ ok('easing p NaN 守卫', /!Number\.isFinite\(e\.p\)\)\s*e\.p=0/.test(main));
 ok('inScale NaN 守卫', /!Number\.isFinite\(inScale\)\)\s*inScale=1/.test(main));
 
 console.log('\n=== 7. 产物级：构建后包含修复 ===');
-const builtPath = 'erosclient-1.0.2/ErosClient-v1.0.2.user.js';
+const builtPath = C.USER_REL;
 if (fs.existsSync(path.join(ROOT, builtPath))) {
   const b = read(builtPath);
   ok('产物含 clampN', b.includes('const clampN='));

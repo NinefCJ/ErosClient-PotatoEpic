@@ -5,6 +5,7 @@
  */
 'use strict';
 const fs = require('fs');
+const C = require('./lib/config');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 let fails = 0, passes = 0;
@@ -18,7 +19,7 @@ const SEGS = JSON.parse(read('erosclient-unified/tools/segments.json'));
 const hud = read('erosclient-unified/src/modules/Visual/RiseHud.js');
 const bridge = read('erosclient-unified/src/extension/potato-game-bridge.js');
 const pre = read('erosclient-unified/src/_preamble.js');
-const built = read('erosclient-1.0.2/ErosClient-v1.0.2.user.js');
+const built = read(C.USER_REL);
 
 /* 1. 接线 */
 ok('hud in userscript segments', SEGS.userscript.includes('modules/Visual/RiseHud.js'));

@@ -12,10 +12,11 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
-const UNIFIED = path.join(ROOT, 'erosclient-unified');
-const VERSION = JSON.parse(fs.readFileSync(path.join(UNIFIED, 'tools', 'segments.json'), 'utf8')).version;
-const OUT = path.join(ROOT, 'erosclient-' + VERSION);
+const C = require('./lib/config');
+
+const ROOT = C.ROOT;
+const VERSION = C.VERSION;
+const OUT = C.OUT;
 const STAGE = path.join(require('os').tmpdir(), 'erosclient_allplugins_' + VERSION.replace(/\./g, ''));
 const PY = process.env.PYTHON || 'python';
 const ZIPPY = path.join(ROOT, 'zip-erosclient-1926.py');

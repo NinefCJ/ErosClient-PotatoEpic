@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const root = 'H:/Opencode/Workspace/1/erosclient-unified/src';
+const root = require('./lib/config').SRC;
 
 function walk(dir, out = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {

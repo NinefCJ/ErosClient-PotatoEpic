@@ -6,8 +6,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
-const OUT = 'H:/Opencode/Workspace/1/artifacts/browser/gui-lab';
+const C = require('./lib/config');
+const SRC = C.SRC;
+const OUT = path.join(C.ROOT, 'artifacts', 'browser', 'gui-lab');
 fs.mkdirSync(OUT, { recursive: true });
 
 function moduleBody(file) {

@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
+const SRC = require('./lib/config').SRC;
 let fail = 0;
 function eq(label, a, b) {
   const ok = JSON.stringify(a) === JSON.stringify(b);

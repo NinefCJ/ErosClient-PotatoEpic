@@ -7,6 +7,7 @@
  */
 'use strict';
 const fs = require('fs');
+const C = require('./lib/config');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 let fails = 0, passes = 0;
@@ -110,7 +111,7 @@ ok('build copies vendor rise', build.includes("const riseVendor = path.join(UNIF
 ok('themes data 39', JSON.parse(read('erosclient-unified/vendor/rise/data/themes695.json')).length === 39);
 
 /* 6. 产物核验 */
-const userscript = read('erosclient-1.0.2/ErosClient-v1.0.2.user.js');
+const userscript = read(C.USER_REL);
 ok('built userscript has Rise skin', userscript.includes('drawRiseClickGui'));
 ok('built userscript has Rise modules', userscript.includes('__erosclientRiseModules'));
 ok('built userscript has Rise-extra modules', userscript.includes('__erosclientRiseExtra')

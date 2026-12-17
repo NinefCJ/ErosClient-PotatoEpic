@@ -134,6 +134,14 @@ bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracke
 
 ```bash
 # 依赖：Node 18+、Python 3（仅用于打 zip）
+# 统一入口（推荐）：一个脚本构建/验证/打包所有版本
+node unified-tools/build.js build                   # 构建当前版本（erosclient-1.0.2/）
+node unified-tools/build.js build --version 1.0.1   # 构建任意指定版本
+node unified-tools/build.js all                     # 一键 build → pack → verify
+node unified-tools/build.js verify                  # 全套验证（26 脚本）
+node unified-tools/build.js doctor                  # 版本一致性/硬编码/产物完整性自检
+node unified-tools/build.js list                    # 列出本地版本产物
+# 也可单独调用（均从 lib/config.js 派生版本，无硬编码）：
 node unified-tools/build-unified.js     # 产出 erosclient-1.0.2/
 node unified-tools/verify-unified.js    # 全产物断言
 node unified-tools/smoke-unified.js     # 运行时冒烟
@@ -153,6 +161,7 @@ node unified-tools/verify-visual-extra.js # 9个空壳视觉模块真实绘制�
 node unified-tools/verify-ui-robustness.js # UI 健壮性：字号/NaN 自愈/右键兜底/坐标守卫（43 PASS）
 node unified-tools/verify-net-dump-analyzer.js # 抓包结果分析器判定回归（23 PASS）
 node unified-tools/verify-bridge-runtime.js # 后台桥接产物语法 + handler 运行时（37 PASS）
+node unified-tools/verify-build-cli.js # 统一工具链：单一版本源/CLI/无硬编码/env 覆盖（25 PASS）
 node unified-tools/audit-dups.js        # 重名/同 id 审计
 node unified-tools/pack-all-plugins.js  # 打根目录 All-Plugins 包
 ```
@@ -237,6 +246,7 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 | 文档 | 内容 |
 | --- | --- |
 | [1.0.2-版本总览](erosclient-docs/1.0.2-版本总览.md) | v1.0.2 正式发版：版本固化范围、汇集增量、机械性变更与验证基线 |
+| [1.0.2-统一构建工具链](erosclient-docs/1.0.2-统一构建工具链.md) | 一个脚本构建所有版本：统一 CLI + 单一配置源、34 处硬编码消除、doctor 自检 |
 | [交付总览](erosclient-docs/交付总览.md) | 产物索引、目录说明、各轮变更 |
 | [1.0.0-说明](erosclient-docs/1.0.0-说明.md) | 全功能与设置项逐条说明 |
 | [1.0.0-接口清单](erosclient-docs/1.0.0-接口清单.md) | 游戏接口速查 |

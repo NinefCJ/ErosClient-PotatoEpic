@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const GOLDEN = 'C:/Users/Admin/AppData/Local/Temp/golden';
-const SRC = 'H:/Opencode/Workspace/1/erosclient-unified/src';
+const SRC = require('./lib/config').SRC;
 
 const FILES = [
   'extension/potato-game-bridge.js',
