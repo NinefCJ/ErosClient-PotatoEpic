@@ -7,7 +7,19 @@
 
 ## 1.0.1
 
-### LoginSpoof 内存覆盖链加固（1.0.1 增量，最新）
+### ArrayList 字内渐变流动（1.0.1 增量，最新）
+
+- 视觉与 UI 增强：ArrayList 新增 **Gradient Text**（默认开）与 **Gradient Spread**（默认 3）。
+  每行文字改为逐字按 `themed(seed+i*spread)` 上色，配合主题内置时间偏移形成"彩虹沿文字流动"，
+  与 Interface 7 套主题及 Rise 主题联动。
+- 零回归：只上色不改字体/字号/量宽，命中 rect 仍用整串 `tw()`；关闭时完全回退单行
+  `fillText`；字号 13px 下限未动；脏数据（NaN alpha/seed/spread/x/y、`themed` 结果含 NaN）
+  内部兜底，绝不吐 NaN 颜色破坏整帧。
+- 新增 `verify-al-gradient.js`（27 PASS）+ `artifacts/browser/al-gradient-lab.html`；
+  Edge headless 真实渲染取证 `distinct=8/8`。全套 19 个验证脚本 FAIL 0。
+  文档：`erosclient-docs/1.0.1-ArrayList字内渐变流动.md`。
+
+### LoginSpoof 内存覆盖链加固（1.0.1 增量）
 
 - **"伪装仍失效"的根因层修复**：`Account.took()` 先用服务端 account 覆盖内存 `Account.data`
   再 `save()`，`has()`/`loggedIn` 读的是内存，旧的 `Storage.setItem` 护栏挡不住内存污染。

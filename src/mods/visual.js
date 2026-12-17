@@ -5747,6 +5747,31 @@ function modDisplayText(m){
   if(namingStyle()<=1) v=v.toLowerCase();
   return v;
 }
+/* ── ArrayList 字内渐变流动（Gradient Text）──────────────────────────────
+ * 现代客户端的招牌效果：每个字符按主题色逐字上色，配合 themed() 内置的时间
+ * 偏移形成"颜色沿文字流动"。实现要点：
+ *  - 只上色不改字体/字号/量宽，命中 rect 仍用整串 tw()，绝不破坏点击与排版；
+ *  - 关闭时 (grad=false) 完全回退到单行 fillText，零视觉/性能回归；
+ *  - 逐字符 x 用 tw() 累加，与量宽同源，字符不会挤位或错位；
+ *  - 全部颜色经 rgb()/themed() 的既有兜底，非有限值不会吐出 NaN 颜色。
+ * ─────────────────────────────────────────────────────────────────────── */
+function alGradientText(text,x,y,fs,alpha,seed,spread){
+  if(!text) return;
+  let cursor=Number.isFinite(x)?x:0;
+  const a=clampN(alpha,0,1,1);
+  const sd=Number.isFinite(seed)?seed:0;
+  const sp=clamp(Number.isFinite(spread)&&spread>0?spread:3,0.5,24);
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    let c=themed(sd+i*sp);
+    /* themed() 理论上总返回有限三元组，但主题色配置被改脏时兜底成浅灰，
+     * 绝不让 NaN 流进 rgba()（NaN 颜色会让整帧绘制静默失败）。 */
+    if(!c||!Number.isFinite(c[0])||!Number.isFinite(c[1])||!Number.isFinite(c[2])) c=[220,220,220];
+    ctx.fillStyle=rgb(c,a);
+    ctx.fillText(ch,cursor,Number.isFinite(y)?y:0);
+    cursor+=tw(ch,fs,true);
+  }
+}
 /* 单向截断：超宽就往回砍字符，末尾补省略号，保证手机窄屏也读得到名字 */
 function alFit(text,maxW,fs){
   if(!text) return '';
@@ -5786,7 +5811,8 @@ function drawArrayList(dt){
         glS=alSet('Glow',cfg), gstS=alSet('Glow Strength',cfg),
         scS=alSet('Scale',cfg), opS=alSet('Opacity',cfg),
         oxS=alSet('Offset X',cfg), oyS=alSet('Offset Y',cfg), mrS=alSet('Max Rows',cfg),
-        sortS=alSet('Sort By',cfg), cntS=alSet('Show Count',cfg), alignS=alSet('Align',cfg);
+        sortS=alSet('Sort By',cfg), cntS=alSet('Show Count',cfg), alignS=alSet('Align',cfg),
+        gradS=alSet('Gradient Text',cfg), gradSpreadS=alSet('Gradient Spread',cfg);
   const enumVal=(s,fb)=>s&&s.vals?(s.vals[s.v]||fb):fb;
   const mode=enumVal(dispS,'Split');
   const bound=enumVal(visS,'All')==='Bound';
@@ -5805,6 +5831,9 @@ function drawArrayList(dt){
   const sortMode=enumVal(sortS,'Width');
   const showCount=cntS?!!cntS.v:false;
   const align=enumVal(alignS,'Right');
+  /* 字内渐变：默认开；spread 兜底 3，非有限/≤0 回退 3。关闭时走单行 fillText。 */
+  const grad=gradS?!!gradS.v:true;
+  const gradSpread=clampN(gradSpreadS?Number(gradSpreadS.v):3,0.5,24,3);
   const MOBILE=!!window.EROSCLIENT_MOBILE;
   /* 字号硬下限 13px：即使 Scale 被拖到最小 0.2，也不能塌到 5px 看不清。
    * 宽度量算与绘制共用同一个 FS，命中/排版不会错位。 */
@@ -5897,8 +5926,14 @@ function drawArrayList(dt){
       ctx.shadowBlur=Math.min(18,glowStrength*0.16);
     }
     setFont(FS,true);
-    ctx.fillStyle=rgb(r.color,r.anim);
-    ctx.fillText(r.name,r.tx,r.y);
+    if(grad && r.name){
+      /* 字内彩虹流动：seed 用行序号 i*3.7，逐字按 gradSpread 递增相位。
+       * 量宽/命中 rect 仍用整串 tw()（见 ④），这里只是分字符上色，不位移。 */
+      alGradientText(r.name,r.tx,r.y,FS,r.anim,i*3.7,gradSpread);
+    }else{
+      ctx.fillStyle=rgb(r.color,r.anim);
+      ctx.fillText(r.name,r.tx,r.y);
+    }
     if(r.suff){
       ctx.fillStyle=rgb([229,229,229],r.anim);
       ctx.fillText(r.suff,r.tx+r.nameW,r.y);
@@ -5973,6 +6008,8 @@ register({
     {t:"b",n:"Glow",d:"Enables glow",v:1},
     {t:"n",n:"Glow Strength",d:"The strength of the glow",v:1.0,min:0.5,max:1.0,step:0.1},
     {t:"n",n:"Scale",d:"List size (1.0 = 25px 字号)",v:0.85,min:0.2,max:2.0,step:0.05},
+    {t:"b",n:"Gradient Text",d:"逐字彩虹流动（字内渐变，随主题色流动）",v:1},
+    {t:"n",n:"Gradient Spread",d:"相邻字符的色相差（越大过渡越快）",v:3.0,min:0.5,max:24.0,step:0.5},
     {t:"n",n:"Opacity",d:"List opacity",v:1.0,min:0.0,max:1.0,step:0.05},
     {t:"n",n:"Offset X",d:"Shift left (-) / right (+)",v:0,min:-200,max:200,step:1},
     {t:"n",n:"Offset Y",d:"Shift up (-) / down (+)",v:0,min:-300,max:300,step:1},

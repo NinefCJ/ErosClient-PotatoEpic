@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>waiting</title></head><body>
+<canvas id="c" width="480" height="120"></canvas>
+<script>
+/* 真实 Canvas 渲染 ArrayList 字内渐变，采样首字与末字像素，确认颜色流动生效。
+ * 逻辑与 src/mods/visual.js 的 alGradientText + themed + rgb 保持一致。 */
+function hsv2rgb(h,s,v){const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),t=v*(1-(1-f)*s);let r,g,b;switch(i%6){case 0:r=v;g=t;b=p;break;case 1:r=q;g=v;b=p;break;case 2:r=p;g=v;b=t;break;case 3:r=p;g=q;b=v;break;case 4:r=t;g=p;b=v;break;default:r=v;g=p;b=q;}return[r*255,g*255,b*255];}
+const COLS=[[91,206,250],[245,169,184],[255,255,255],[245,169,184]];
+function lerpC(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t);}
+function themed(index){const time=10000/3,angle=(index%Math.floor(time)),seg=time/COLS.length,si=Math.floor(angle/seg),f=angle/seg-si;return lerpC(COLS[si%COLS.length],COLS[(si+1)%COLS.length],f);}
+const ctx=document.getElementById('c').getContext('2d');
+ctx.clearRect(0,0,480,120);
+const text='KILLAURA';
+const fs=28, seed=7, spread=14;
+ctx.font='bold '+fs+'px sans-serif';ctx.textBaseline='top';
+const cw=18;let x=10;const colors=[];
+for(let i=0;i<text.length;i++){
+  const c=themed(seed+i*spread);
+  ctx.fillStyle='rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+',1)';
+  ctx.fillText(text[i],x,30);
+  colors.push(ctx.fillStyle);
+  x+=cw;
+}
+/* 采样：在首字与末字的笔画区域各取一块像素，求主色 */
+function sample(x0,y0,w,h){const d=ctx.getImageData(x0,y0,w,h).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4){if(d[i+3]>128){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}}return n?[Math.round(r/n),Math.round(g/n),Math.round(b/n),n]:[0,0,0,0];}
+const first=sample(12,32,14,24);
+const last=sample(10+cw*(text.length-1)+2,32,14,24);
+const distinct=new Set(colors).size;
+const diff=Math.abs(first[0]-last[0])+Math.abs(first[1]-last[1])+Math.abs(first[2]-last[2]);
+document.title='GRADIENT distinct='+distinct+'/'+text.length+' first='+first.join(',')+' last='+last.join(',')+' diff='+diff;
+document.body.innerHTML='<pre>'+document.title+'\ncolors='+JSON.stringify(colors)+'</pre>';
+</script>
+</body></html>
