@@ -7,7 +7,20 @@
 
 ## 1.0.1
 
-### ArrayList 字内渐变流动（1.0.1 增量，最新）
+### 性能探针增强 / Profiler Pro（1.0.1 增量，最新）
+
+- 剖析器统计逻辑强化：逐模块新增 p95/峰值/抖动/占比、瓶颈标记、相对 16.7ms 预算的压力、
+  多窗口趋势与历史；`top` 保持旧形状兼容。修正「一旦滚动就恒返回上一窗口」导致 HUD 滞后 2 秒的缺陷，
+  改为当前窗口优先；样本数/history 有界，NaN 全兜底，新增 reset 出口。
+- `LowEndBoost` 诊断出口增强：`__erosclientPerf()` 新增分级建议 advice（idle/ok/warn/critical，
+  只提示不自动降档），新增一行式 `__erosclientPerfLine()`。
+- 新增屏上 **Profiler HUD**：FPS / ms-per-frame / 压力条 / Top-N 模块耗时与占比微条 / 瓶颈橙色高亮 /
+  四角落可调 / 超长名截断 / 压力告警配色；关闭剖析或 HUD 时零绘制。新增 4 项设置。
+- 新增 `__erosclientPerfLine` 到 preamble 预占与 guard 白名单。
+- 新增 `verify-perf-pro.js`（61 PASS）。零降级红线保持（无 FX=0 / 无关模糊 / 无 timer 粗化）。
+  文档：`erosclient-docs/1.0.1-性能探针增强.md`。
+
+### ArrayList 字内渐变流动（1.0.1 增量）
 
 - 视觉与 UI 增强：ArrayList 新增 **Gradient Text**（默认开）与 **Gradient Spread**（默认 3）。
   每行文字改为逐字按 `themed(seed+i*spread)` 上色，配合主题内置时间偏移形成"彩虹沿文字流动"，

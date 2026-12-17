@@ -1151,41 +1151,123 @@ function settingsHeight(mod){
 /* ===== 可选模块耗时剖析 =====
  * 默认关闭；开启后每个 RENDER_MODS.onRender 记一次耗时，按 2 秒窗口滚动。
  * 目的：把「优化」从猜（关阴影/降分辨率）变成看数据——先知道哪个模块真的慢。
+ *
+ * 增强（逻辑强化，仍默认关、关闭零开销）：
+ *  - 逐模块记录 count/sum/max 与近期样本，report 除均值 msPerFrame 外还给出
+ *    p95 / peak / share(占比) / count / jitter，识别「偶发尖峰」还是「持续慢」；
+ *  - 多窗口趋势：保留最近若干窗口的 totalMsPerFrame，report 给出 trendPct 与
+ *    pressure(相对 16.7ms 预算的占用)，并标记 bottleneck 瓶颈模块；
+ *  - 全部数值 NaN 兜底；关闭时不调用 sample，仅 render 循环多读一个布尔值。
+ * 兼容：msPerFrame / totalMsPerFrame / frames / sampleMs / top[].name 全部保留。
  */
 (() => {
   const P = window.__erosclientProfile || (window.__erosclientProfile = { on: false });
-  let acc = Object.create(null);
+  const nowFn = () => (typeof performance !== 'undefined' && performance && performance.now ? performance.now() : Date.now());
+  const WINDOW_MS = 2000;
+  const HISTORY_MAX = 8;
+  const SAMPLE_MAX = 240; // 每模块每窗口最多留 240 个样本，避免长会话内存增长
+  const num = (v, fb) => (typeof v === 'number' && isFinite(v)) ? v : fb;
+  const pct = (v) => Math.round(num(v, 0) * 1000) / 1000;
+
+  let acc = Object.create(null);      // name -> {sum, count, max, samples:[]}
   let frames = 0;
-  let windowStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  let windowStart = nowFn();
   let last = Object.create(null);
   let lastFrames = 0;
+  let history = [];                   // 已完成窗口的 totalMsPerFrame
+
+  function slot(bucket, name) {
+    let e = bucket[name];
+    if (!e) e = bucket[name] = { sum: 0, count: 0, max: 0, samples: [] };
+    return e;
+  }
+  function totalOf(bucket) {
+    let t = 0;
+    for (const k in bucket) {
+      if (!Object.prototype.hasOwnProperty.call(bucket, k)) continue;
+      t += num(bucket[k].sum, 0);
+    }
+    return t;
+  }
+  function rowsOf(bucket, n) {
+    const rows = [];
+    const total = totalOf(bucket);
+    for (const k in bucket) {
+      if (!Object.prototype.hasOwnProperty.call(bucket, k)) continue;
+      const e = bucket[k];
+      const c = Math.max(1, num(e.count, 0));
+      const avg = num(e.sum, 0) / c;
+      const peak = num(e.max, avg);
+      const samples = Array.isArray(e.samples) && e.samples.length ? e.samples.slice().sort((a, b) => a - b) : [avg];
+      const p95 = samples[Math.min(samples.length - 1, Math.floor(samples.length * 0.95))];
+      rows.push({
+        name: k,
+        msPerFrame: pct(avg),
+        p95: pct(num(p95, avg)),
+        peak: pct(peak),
+        jitter: pct(peak - avg),
+        share: total > 0 ? pct((num(e.sum, 0) / total) * 100) : 0,
+        count: c
+      });
+    }
+    rows.sort((a, b) => b.msPerFrame - a.msPerFrame);
+    return { rows, total: pct(total / Math.max(1, n)) };
+  }
+
   P.begin = function () {
-    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    if (now - windowStart >= 2000) {
+    const t = nowFn();
+    if (t - windowStart >= WINDOW_MS) {
+      const completed = pct(totalOf(acc) / Math.max(1, frames));
+      history.push(completed);
+      if (history.length > HISTORY_MAX) history.shift();
       last = acc; lastFrames = frames;
-      acc = Object.create(null); frames = 0; windowStart = now;
+      acc = Object.create(null); frames = 0; windowStart = t;
     }
   };
   P.sample = function (name, ms) {
     if (!name) return;
-    acc[name] = (acc[name] || 0) + ms;
+    const v = num(ms, null);
+    if (v === null || v < 0) return;
+    const e = slot(acc, String(name));
+    e.sum += v; e.count += 1;
+    if (v > e.max) e.max = v;
+    if (e.samples.length < SAMPLE_MAX) e.samples.push(v);
   };
   P.end = function () { frames += 1; };
+  P.reset = function () {
+    acc = Object.create(null); frames = 0; last = Object.create(null);
+    lastFrames = 0; history = []; windowStart = nowFn();
+  };
   P.report = function () {
-    // 不足 2 秒时用当前窗口，避免刚打开探针时报告为空
-    const src = lastFrames > 0 ? last : acc;
-    const n = Math.max(1, lastFrames > 0 ? lastFrames : frames);
-    const rows = [];
-    for (const k in src) {
-      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
-      rows.push({ name: k, msPerFrame: Math.round((src[k] / n) * 1000) / 1000 });
+    // 始终优先展示「正在积累的当前窗口」，让 HUD 实时反映最近帧；
+    // 仅在刚滚动完、当前窗口尚无样本时才回退到上一完整窗口，避免报告为空。
+    // （原实现一旦滚动过就永远返回 last，导致 HUD 滞后一整个窗口，已修正。）
+    const useLast = frames === 0 && lastFrames > 0;
+    const src = useLast ? last : acc;
+    const n = Math.max(1, useLast ? lastFrames : frames);
+    const { rows, total } = rowsOf(src, n);
+    const elapsed = Math.max(1, nowFn() - windowStart);
+    // 趋势：当前窗口 total 相对最近一个已完成窗口的变化率（正=耗时上升=更慢）。
+    // 用「当前 vs 上一完整窗口」而非「两个完整窗口」，滚动后无需再等 2 秒才有趋势。
+    let trendPct = 0;
+    if (history.length >= 1) {
+      const prev = num(history[history.length - 1], 0);
+      if (prev > 0) trendPct = pct(((total - prev) / prev) * 100);
     }
-    rows.sort((a, b) => b.msPerFrame - a.msPerFrame);
+    const cpuMs = total;
     return {
-      sampleMs: Math.round(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - windowStart)),
+      sampleMs: Math.round(elapsed),
       frames: n,
-      top: rows.slice(0, 12),
-      totalMsPerFrame: Math.round(rows.reduce((s, r) => s + r.msPerFrame, 0) * 1000) / 1000
+      top: rows.slice(0, 12).map(r => ({ name: r.name, msPerFrame: r.msPerFrame })),
+      totalMsPerFrame: total,
+      // ---- 增强字段（top 保持旧形状，明细放 stats）----
+      stats: rows.slice(0, 12),
+      bottleneck: rows.length ? rows[0].name : null,
+      bottleneckShare: rows.length ? rows[0].share : 0,
+      peakMsPerFrame: pct(rows.reduce((m, r) => Math.max(m, r.peak), 0)),
+      trendPct,
+      pressure: pct((cpuMs / 16.7) * 100),   // 相对 60FPS 预算的占用百分比
+      history: history.slice()
     };
   };
 })();

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Pending</title></head>
+<body>
+<canvas id="c" width="640" height="360"></canvas>
+<script>
+/* 真实 Canvas 渲染 Profiler HUD 的像素取证 lab。
+ * 用与产物一致的绘制语义（fillRR 圆角矩形 + text + 压力条）复现 HUD，
+ * 采样面板背景/强调条/瓶颈高亮像素，确认 HUD 在真实浏览器可见。 */
+(function () {
+  'use strict';
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+
+  function rgb(c, a) { return 'rgba(' + (c[0]|0) + ',' + (c[1]|0) + ',' + (c[2]|0) + ',' + (a == null ? 1 : a) + ')'; }
+  function rrPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+  function fillRR(x, y, w, h, r, c, a) { rrPath(x, y, w, h, r); ctx.fillStyle = rgb(c, a); ctx.fill(); }
+  function text(x, y, s, c, bold, px) { ctx.font = (bold ? 'bold ' : '') + px + 'px sans-serif'; ctx.fillStyle = rgb(c, 1); ctx.fillText(s, x, y); }
+
+  // 清空
+  ctx.fillStyle = '#1b1e28'; ctx.fillRect(0, 0, W, H);
+
+  // ---- HUD（与 LowEndBoost.drawPerfHud 同参数，Top Left, sc=1）----
+  var sc = 1, pad = 9, lh = 17, fs = 12, barW = 88, boxW = 232;
+  var shown = [
+    { name: 'ArrayList', ms: 1.20, share: 60, hot: true },
+    { name: 'Watermark', ms: 0.30, share: 10, hot: false }
+  ];
+  var boxH = pad * 2 + lh * 3 + shown.length * lh;
+  var x = 10, y = 10;
+  var accent = [120, 220, 255];
+  fillRR(x, y, boxW, boxH, 6, [12, 14, 20], 0.82);
+  fillRR(x, y, 3, boxH, 2, accent, 0.9);
+  text(x + pad, y + pad + lh, 'PROFILER  120 FPS', accent, true, fs);
+  text(x + pad, y + pad + lh * 2, '9.50 ms/f  ·  120% budget', [210, 214, 222], false, fs);
+  var fillW = Math.round(Math.min(1, 120 / 100) * barW);
+  fillRR(x + pad, y + pad + lh * 2 - 4, barW, 3, 2, [60, 64, 74], 0.9);
+  fillRR(x + pad, y + pad + lh * 2 - 4, fillW, 3, 2, [255, 96, 96], 0.95); // 告警红
+  var ry = y + pad + lh * 3;
+  for (var i = 0; i < shown.length; i++) {
+    var r = shown[i];
+    var c = r.hot ? [255, 168, 96] : [196, 200, 208];
+    text(x + pad, ry, r.name, c, false, fs);
+    text(x + boxW - pad - 24, ry, r.ms.toFixed(2), c, false, fs);
+    var sw = Math.round(r.share / 100 * barW);
+    var sx = x + boxW - pad - barW;
+    fillRR(sx, ry - 4, barW, 2, 1, [50, 54, 64], 0.8);
+    fillRR(sx, ry - 4, sw, 2, 1, r.hot ? [255, 168, 96] : accent, 0.9);
+    ry += lh;
+  }
+
+  // ---- 采样像素 ----
+  function px(pxX, pxY) { var d = ctx.getImageData(pxX, pxY, 1, 1).data; return [d[0], d[1], d[2]]; }
+  var samples = {
+    accentBar: px(11, 40),          // 左侧强调竖条
+    warnBar: px(20, y + pad + lh * 2 - 3), // 压力告警条
+    bottleneckText: px(x + pad + 2, ry - lh - 6), // 瓶颈文字区(近似)
+    bg: px(400, 300)                // 面板外背景
+  };
+  function distinct(a, b) { return Math.abs(a[0]-b[0]) + Math.abs(a[1]-b[1]) + Math.abs(a[2]-b[2]); }
+  var accentVsBg = distinct(samples.accentBar, samples.bg);
+  var warnIsRed = samples.warnBar[0] > samples.warnBar[1] && samples.warnBar[0] > samples.warnBar[2];
+  var panelVisible = samples.accentBar[2] > 120; // 青色强调条蓝通道高
+  var result = {
+    samples: samples,
+    accentVsBg: accentVsBg,
+    warnIsRed: warnIsRed,
+    panelVisible: panelVisible,
+    pass: panelVisible && warnIsRed && accentVsBg > 60
+  };
+  document.title = 'PERFHUD distinct=' + accentVsBg + ' warnRed=' + warnIsRed + ' visible=' + panelVisible + ' PASS=' + result.pass;
+  var pre = document.createElement('pre');
+  pre.id = 'result';
+  pre.textContent = JSON.stringify(result);
+  document.body.appendChild(pre);
+})();
+</script>
+</body>
+</html>

@@ -103,7 +103,7 @@ new Function('window', 'document', 'register', 'getMod', 'CustomEvent', '__SX_ER
 );
 eq('module registered', def && def.name, 'LowEndBoost');
 eq('profiler off by default', def.defaultOn, false);
-eq('only profiler setting', def.settings.map(s => s.n), ['Profile Render']);
+eq('settings extended', def.settings.map(s => s.n), ['Profile Render', 'Show HUD', 'HUD Corner', 'Max Rows', 'Warn Pressure']);
 def.onInit(def);
 eq('fx settings untouched', fx.settings.map(s => s.v), [0, 60, 0, 1]);
 eq('blur untouched', cg.settings[0].v, 7);

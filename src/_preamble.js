@@ -100,7 +100,7 @@
     '__erosclientRelay', '__erosclientRelayProbe', '__erosclientRelayRescan',
     '__erosclientRelayout', '__erosclientSetCat', '__erosclientTeams',
     '__erosclientToggleAudio', '__erosclientUiFont', '__erosclientUiTeams',
-    '__erosclientLowEnd', '__erosclientLowEndHardware', '__erosclientLowEndReport', '__erosclientModCN', '__erosclientPerf', '__erosclientProfile',
+    '__erosclientLowEnd', '__erosclientLowEndHardware', '__erosclientLowEndReport', '__erosclientModCN', '__erosclientPerf', '__erosclientPerfLine', '__erosclientProfile',
     '__erosclientRise', '__erosclientRiseModules', '__erosRiseScrollBy', '__erosRiseDragBusy', '__erosRiseStyle', '__riseErr',
     '__erosclientRiseHud', '__erosclientRiseExtra', '__erosclientRiseState', '__erosclientP2P', '__erosclientNetSniff',
 
