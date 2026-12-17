@@ -7,7 +7,19 @@
 
 ## 1.0.1
 
-### 性能探针增强 / Profiler Pro（1.0.1 增量，最新）
+### Client 分类：ClickGui 相关模块独立列表（1.0.1 增量，最新）
+
+- `CATS` 由 6 类扩为 7 类：末尾追加 `Client`（客户端），既有分类数字索引 0..5 不变。
+- 12 个界面类模块由 Visual 迁入 Client：ClickGui / Interface / Arraylist / Watermark / HudEditor /
+  Notifications / FxQuality / LowEndBoost / MusicPlayer / DynamicIsland / Keystrokes / HealthText。
+  ESP / Tracers / 战斗移动玩家类模块保持原分类。
+- 中文名（`Client:'客户端'`）、Modern/Fatality 图标、Rise 客户端页、Astolfo 分类色表全部补齐；
+  Moon/Krs/Astolfo 按全局 CATS 动态循环自动支持，Samsara 沿用其固有 5 类布局。
+- 同步 5 处验证/展示脚本的分类数组。新增 `verify-client-cat.js`（42 PASS）+
+  `artifacts/browser/client-cat-lab.html`（Edge headless 真实渲染 cats=7/mods=12/PASS=true）。
+  全套 21 个验证脚本 FAIL 0。文档：`erosclient-docs/1.0.1-Client分类独立列表.md`。
+
+### 性能探针增强 / Profiler Pro（1.0.1 增量）
 
 - 剖析器统计逻辑强化：逐模块新增 p95/峰值/抖动/占比、瓶颈标记、相对 16.7ms 预算的压力、
   多窗口趋势与历史；`top` 保持旧形状兼容。修正「一旦滚动就恒返回上一窗口」导致 HUD 滞后 2 秒的缺陷，

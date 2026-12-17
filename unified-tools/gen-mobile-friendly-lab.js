@@ -55,7 +55,7 @@ const hud=document.createElement('canvas'); hud.id='hud'; hud.width=800; hud.hei
 window.__erosclientCore={toggle(){window.__toggle=(window.__toggle||0)+1},setOpen(v){
   document.documentElement.toggleAttribute('data-erosclient-open',!!v)}};
 window.__erosclientRelayout=()=>{};
-window.__erosclientCatNames=()=>['战斗','移动','玩家','视觉','杂项','沙盒'];
+window.__erosclientCatNames=()=>['战斗','移动','玩家','视觉','杂项','沙盒','客户端'];
 window.__erosclientSetCat=(i)=>{window.__cat=i};
 window.__erosclientActiveCat=()=>window.__cat||0;
 let _fs=null;

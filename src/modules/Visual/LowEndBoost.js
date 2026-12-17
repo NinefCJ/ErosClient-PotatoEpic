@@ -192,7 +192,7 @@ try{
   register({
     name: 'LowEndBoost',
     desc: '性能探针 + Profiler HUD：报告硬件/帧时间，剖析逐模块耗时瓶颈；不改任何画质或功能。',
-    cat: 'Visual',
+    cat: "Client",
     nm: { l: 'lowendboost', ls: 'low end boost', n: 'LowEndBoost', ns: 'Perf' },
     disp: 'Profiler',
     settings: [

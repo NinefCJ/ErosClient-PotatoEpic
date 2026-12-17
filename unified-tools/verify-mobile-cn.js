@@ -34,7 +34,8 @@ ok('CN map has >180 entries', Object.keys(CN).length > 180);
 ['Aura', 'TriggerBot', 'SilentAim', 'Arraylist', 'Interface', 'Watermark', 'ClickGui', 'LowEndBoost',
   'ACEvasion', 'InfAmmo', 'CustomServer', 'UIDSpoof', 'CreativeInv', 'LevelInfo', 'ClickGui'
 ].forEach((k) => ok('CN has ' + k, typeof CN[k] === 'string' && /[\u4e00-\u9fa5]/.test(CN[k])));
-eq('CATS all chinese', Object.keys(CATS).map(k => /[\u4e00-\u9fa5]/.test(CATS[k])), [true, true, true, true, true, true]);
+eq('CATS all chinese', Object.keys(CATS).map(k => /[\u4e00-\u9fa5]/.test(CATS[k])), [true, true, true, true, true, true, true]);
+eq('Client category chinese', CATS.Client, '客户端');
 eq('every CN value contains chinese', Object.keys(CN).filter(k => !/[\u4e00-\u9fa5]/.test(CN[k])), []);
 
 /* modName 优先返回中文：静态断言函数体含中文表查找且在前 */

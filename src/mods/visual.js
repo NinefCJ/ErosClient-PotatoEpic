@@ -87,7 +87,7 @@ const CN_MODS={
   Wallbang:'穿墙射击',WallRun:'爬墙',Watermark:'水印',WaterWalk:'水上行走',
   'Windows Background':'窗口背景','World Time':'世界时间'
 };
-const CN_CATS={Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒'};
+const CN_CATS={Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒',Client:'客户端'};
 function cnNorm(s){ return String(s==null?'':s).toLowerCase().replace(/[\s_\-.]/g,''); }
 const CN_MODS_N=Object.create(null);
 for (const _k in CN_MODS) if (Object.prototype.hasOwnProperty.call(CN_MODS,_k)) CN_MODS_N[cnNorm(_k)]=CN_MODS[_k];
@@ -187,7 +187,7 @@ function uiFont(){
 register({
   name:"Interface",
   desc:"Customize the visuals!",
-  cat:"Visual",
+  cat: "Client",
   nm:{l:"interface",ls:"interface",n:"Interface",ns:"Interface"},
   disp:"",
   settings:[
@@ -1208,7 +1208,7 @@ function drawClickGui(dt){
     const cRectCentreY=catRect.y+((catRect.h-catRect.y)-TH)/2;
     const cRectCentreX=catRect.x+((CAT_W)-tw(catName,20.7,true))/2;
 
-    const ICONS={Combat:'c',Movement:'f',Visual:'d',Player:'e',Misc:'a'};
+    const ICONS={Combat:'c',Movement:'f',Visual:'d',Player:'e',Misc:'a',Client:'g'};
     text(catRect.x+10,cRectCentreY,ICONS[CATS[i]]||'B',[255,255,255],a,true,false,20.7,true);
     text(cRectCentreX,cRectCentreY,catName,[255,255,255],a,true,true,20.7);
 
@@ -1316,7 +1316,7 @@ function drawPicker(a,dt){
 register({
   name:"ClickGui",
   desc:"A customizable GUI for toggling modules.",
-  cat:"Visual",
+  cat: "Client",
   nm:{l:"clickgui",ls:"click gui",n:"ClickGui",ns:"Click Gui"},
   disp:"Style",
   settings:[
@@ -1369,7 +1369,7 @@ const FTC = {
   accent:[255,97,90], accentDim:[138,58,54], sideText:[102,102,102], sideTextEnabled:[156,156,156], sideTextActive:[237,237,237]
 };
 
-const FT_ICONS = { Combat: 'c', Movement: 'f', Visual: 'd', Player: 'e', Misc: 'a' };
+const FT_ICONS = { Combat: 'c', Movement: 'f', Visual: 'd', Player: 'e', Misc: 'a', Client: 'g' };
 
 const FT_STATE = {
   cat: 0,
@@ -3007,7 +3007,7 @@ function wmGlow(){const s=getMod('Watermark').settings.find(x=>x.n==='Glow');ret
 register({
   name:"Watermark",
   desc:"Displays a watermark on the screen",
-  cat:"Visual",
+  cat: "Client",
   nm:{l:"watermark",ls:"watermark",n:"Watermark",ns:"Watermark"},
   disp:"Style",
   settings:[
@@ -3994,7 +3994,7 @@ function mpHandlePointer(dt){
 register({
   name:'MusicPlayer',
   desc:'Alt opens the built-in music player',
-  cat:'Visual',
+  cat: "Client",
   nm:{l:'musicplayer',ls:'musicplayer',n:'MusicPlayer',ns:'MusicPlayer'},
   disp:'Style',
   settings:[
@@ -5225,7 +5225,7 @@ function idHandlePointer(cfg,g){
 register({
   name:'DynamicIsland',
   desc:'Harmonia-style dynamic island: target, music, toggles',
-  cat:'Visual',
+  cat: "Client",
   nm:{l:'dynamicisland',ls:'dynamicisland',n:'DynamicIsland',ns:'DynamicIsland'},
   disp:'Style',
   settings:[
@@ -5454,7 +5454,7 @@ try{
   register({
     name: 'FxQuality',
     desc: '性能档位：满特效 / 半档 / 低档 / 自动，运行中随时切。',
-    cat: 'Visual',
+    cat: "Client",
     nm: { l: 'fxquality', ls: 'fxq', n: 'FxQuality', ns: 'FxQ' },
     disp: 'Quality',
     settings: [
@@ -5692,7 +5692,7 @@ try{
   register({
     name: 'HudEditor',
     desc: 'Shows the hud editor on screen',
-    cat: 'Visual',
+    cat: "Client",
     nm: { l: 'hudeditor', ls: 'hud editor', n: 'HudEditor', ns: 'Hud Editor' },
     disp: '',
     settings: [],
@@ -5997,7 +5997,7 @@ function drawArrayList(dt){
 register({
   name:"Arraylist",
   desc:"Displays a list of modules",
-  cat:"Visual",
+  cat: "Client",
   nm:{l:"arraylist",ls:"array list",n:"Arraylist",ns:"Array List"},
   disp:"Display",
   settings:[
@@ -6643,7 +6643,7 @@ try{
   register({
     name: 'HealthText',
     desc: 'Numeric health beside players',
-    cat: 'Visual',
+    cat: "Client",
     nm: { l: 'healthtext', ls: 'healthtext', n: 'HealthText', ns: 'HealthText' },
     disp: '',
     settings: COMMON.concat([
@@ -6851,7 +6851,7 @@ try{
   register({
     name: 'Keystrokes',
     desc: 'Shows keystrokes on screen',
-    cat: 'Visual',
+    cat: "Client",
     nm: { l: 'keystrokes', ls: 'keystrokes', n: 'Keystrokes', ns: 'Keystrokes' },
     disp: '',
     settings: [
@@ -7024,7 +7024,7 @@ try{
   register({
     name: 'Notifications',
     desc: 'Shows notifications on module toggle and other events',
-    cat: 'Visual',
+    cat: "Client",
     nm: { l: 'notifications', ls: 'notifications', n: 'Notifications', ns: 'Notifications' },
     disp: 'Style',
     settings: [

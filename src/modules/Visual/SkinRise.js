@@ -79,9 +79,10 @@ const RISE_CATS=[
   {key:'Sandbox',label:'沙盒',ic:'☽'},
   {key:'SCRIPT',label:'脚本',ic:'≡'},
   {key:'THEME',label:'主题',ic:'◐'},
-  {key:'LANGUAGE',label:'语言',ic:'文'}
+  {key:'LANGUAGE',label:'语言',ic:'文'},
+  {key:'Client',label:'客户端',ic:'▤'}
 ];
-const CAT_CN={Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒'};
+const CAT_CN={Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒',Client:'客户端'};
 const RISE_MODES=['Modern','Wurst','Classic','Creida'];
 const MODE_CN={Modern:'现代',Wurst:'Wurst',Classic:'经典',Creida:'Creida'};
 const RISE_LANGS=[

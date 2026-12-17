@@ -325,7 +325,10 @@ function rgb2hsv(r,g,b){
   if(d){ if(mx===r) h=((g-b)/d+(g<b?6:0)); else if(mx===g) h=(b-r)/d+2; else h=(r-g)/d+4; }
   return [h/6, mx?d/mx:0, mx];
 }
-const CATS=["Combat","Movement","Player","Visual","Misc","Sandbox"];
+/* Client = ClickGui 专属列表：GUI 本体、界面呈现与界面性能优化模块集中在此，
+ * 与游戏内功能（Combat/Movement/Player）和世界视觉（Visual）分开，便于查找。
+ * 放在末尾追加，保证既有分类的数字索引 0..5 不变（皮肤/外壳按索引消费）。 */
+const CATS=["Combat","Movement","Player","Visual","Misc","Sandbox","Client"];
 /*
  * Legacy 分层：这些模块从 Minecraft 客户端继承而来，游戏侧（erosclient-game.js
  * 的 STEPS / STEPS_EXTRA / flag/num 消费表）没有任何实现。点开它们不会有任何

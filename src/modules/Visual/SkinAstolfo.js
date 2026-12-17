@@ -22,7 +22,7 @@ try {
    EXPLOIT 3398D9 / MISC F29D11 / RENDER 3601CE / TARGETS yellow.brighter() */
 const AST_COLORS = {
   Combat:[230,77,58], Movement:[46,205,111], Player:[142,69,174],
-  Visual:[230,95,0], Misc:[242,157,17], Sandbox:[51,152,217],
+  Visual:[230,95,0], Misc:[242,157,17], Sandbox:[51,152,217], Client:[54,1,206],
   /* 兜底：多出来的分类按序取色 */
   Render:[54,1,206], Targets:[255,235,59]
 };

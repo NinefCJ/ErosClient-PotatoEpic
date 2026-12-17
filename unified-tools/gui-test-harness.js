@@ -88,7 +88,7 @@ const html = `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
 var W=1200,H=800,CX=600,CY=400,K=1;
 var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
 var S={inScale:1,mx:800,my:700,clicked:[false,false,false],down:[false,false,false],wheel:0,longClick:false,longClickAt:0,picker:null,dragSetting:null,open:true,anim:1};
-var CATS=['Combat','Movement','Player','Visual','Misc'];
+var CATS=['Combat','Movement','Player','Visual','Misc','Sandbox','Client'];
 function mkMod(name,on){return {name:name,on:on,cat:'Combat',nm:{l:name.toLowerCase(),ls:name,n:name,ns:name},settings:[{t:'b',n:'Enabled',v:1},{t:'n',n:'Range',v:3,min:1,max:10,step:0.5},{t:'e',n:'Mode',v:0,vals:['A','B','C']},{t:'c',n:'Color',v:[255,0,0]}]};}
 var MODS=[mkMod('Aura',true),mkMod('ESP',false),mkMod('AimBot',true),mkMod('TriggerBot',false),mkMod('ClickGui',true),mkMod('Hud',true),mkMod('Arraylist',true),mkMod('DynamicIsland',true),mkMod('TargetHUD',true)];
 /* BY_CAT 必须与真实 core.js 一致：CATS.map(...) 得到的数组，键是数字索引。

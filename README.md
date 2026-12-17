@@ -147,6 +147,7 @@ node unified-tools/verify-loginspoof-hardening.js # 401 回填/服务端覆盖�
 node unified-tools/verify-loginspoof-cloak.js # 内存覆盖链：/me /update /gift 同步响应伪造，真登录入口放行（33 PASS）
 node unified-tools/verify-al-gradient.js # ArrayList 字内渐变流动：逐字上色/兜底/产物级（27 PASS）
 node unified-tools/verify-perf-pro.js # 性能探针增强：p95/峰值/占比/趋势/压力/瓶颈/advice/HUD 四角落（61 PASS）
+node unified-tools/verify-client-cat.js # Client 分类：7 类/12 模块归位/中文名图标/皮肤兼容/产物（42 PASS）
 node unified-tools/verify-lowend.js # 零降级红线：不关功能/不改画质/不改轮询
 node unified-tools/verify-visual-extra.js # 9个空壳视觉模块真实绘制接线（58 PASS）
 node unified-tools/verify-ui-robustness.js # UI 健壮性：字号/NaN 自愈/右键兜底/坐标守卫（43 PASS）
@@ -258,6 +259,7 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 | [1.0.1-LoginSpoof与视觉增强](erosclient-docs/1.0.1-LoginSpoof与视觉增强.md) | 两模式失效四根因与权威存储修复；9 个空壳视觉模块接真实绘制 |
 | [1.0.1-LoginSpoof深度加固](erosclient-docs/1.0.1-LoginSpoof深度加固.md) | 401 清空/服务端覆盖/gate 空转三条覆盖链；响应伪造、护栏与重载 |
 | [1.0.1-LoginSpoof内存覆盖链加固](erosclient-docs/1.0.1-LoginSpoof内存覆盖链加固.md) | took() 内存污染根因；/me /update /gift 网络层 Cloak、身份保真、真登录不受影响 |
+| [1.0.1-Client分类独立列表](erosclient-docs/1.0.1-Client分类独立列表.md) | Client（客户端）列表：12 个 ClickGui/界面模块归位、中文名图标与皮肤兼容 |
 | [1.0.1-性能探针增强](erosclient-docs/1.0.1-性能探针增强.md) | 剖析器 p95/峰值/占比/趋势/压力/瓶颈、HUD 四角落、advice 分级、零降级红线 |
 | [1.0.1-ArrayList字内渐变流动](erosclient-docs/1.0.1-ArrayList字内渐变流动.md) | Gradient Text/Spread 逐字彩虹流动、零回归约束、Edge 真实渲染取证 |
 

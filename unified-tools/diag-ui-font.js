@@ -60,7 +60,7 @@ function bootSkin(file, extra) {
   const W = 1920, H = 1080, CX = 960, CY = 540, K = 1;
   const S = { inScale: 1, mx: 1200, my: 800, clicked: [false, false, false], down: [false, false, false],
     wheel: 0, open: true, anim: 1, picker: null, dragSetting: null, longClick: false };
-  const CATS = ['Combat', 'Movement', 'Player', 'Visual', 'Misc', 'Sandbox'];
+  const CATS = ['Combat', 'Movement', 'Player', 'Visual', 'Misc', 'Sandbox', 'Client'];
   function mkMod(name, on) { return { name, on, cat: 'Combat', nm: { l: name.toLowerCase(), ls: name, n: name, ns: name },
     settings: [{ t: 'b', n: 'Enabled', v: 1 }, { t: 'n', n: 'Range', v: 3, min: 1, max: 10, step: 0.5 },
       { t: 'e', n: 'Mode', v: 0, vals: ['A', 'B', 'C'] }, { t: 'c', n: 'Color', v: [255, 0, 0] }] }; }

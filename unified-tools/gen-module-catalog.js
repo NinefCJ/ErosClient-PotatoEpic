@@ -60,13 +60,13 @@ for (const f of walk(SRC)) {
   let m;
   while ((m = re.exec(s))) {
     if (catMap.has(m[1])) continue;
-    const c = /\bcat\s*:\s*['"](Combat|Movement|Player|Visual|Misc|Sandbox)['"]/.exec(s.slice(m.index, m.index + 1200));
+    const c = /\bcat\s*:\s*['"](Combat|Movement|Player|Visual|Misc|Sandbox|Client)['"]/.exec(s.slice(m.index, m.index + 1200));
     if (c) catMap.set(m[1], c[1]);
   }
 }
 const CATS = [
   ['Combat', '战斗'], ['Movement', '移动'], ['Player', '玩家'],
-  ['Visual', '视觉'], ['Misc', '杂项'], ['Sandbox', '沙盒']
+  ['Visual', '视觉'], ['Misc', '杂项'], ['Sandbox', '沙盒'], ['Client', '客户端']
 ];
 const CAT_CN = Object.fromEntries(CATS);
 

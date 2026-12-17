@@ -76,7 +76,7 @@ const THEMES = [
 
 function makeSandbox(t, ctx, S, MODS) {
   const BY_NAME = {}; MODS.forEach(m => { BY_NAME[m.name] = m; });
-  const CATS = ['Combat', 'Movement', 'Player', 'Visual', 'Misc', 'Sandbox'];
+  const CATS = ['Combat', 'Movement', 'Player', 'Visual', 'Misc', 'Sandbox', 'Client'];
   const BY_CAT = CATS.map(() => []);
   BY_CAT[0] = MODS.slice();
   BY_NAME.ClickGui = { name: 'ClickGui', on: true, settings: [

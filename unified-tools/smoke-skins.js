@@ -72,7 +72,7 @@ const S = {
   inScale: 1, mx: 600, my: 400, clicked: [false, false, false], down: [false, false, false],
   wheel: 0, longClick: false, picker: null, dragSetting: null, open: true
 };
-const CATS = ['Combat', 'Movement', 'Player', 'Visual', 'Misc'];
+const CATS = ['Combat', 'Movement', 'Player', 'Visual', 'Misc', 'Sandbox', 'Client'];
 const mkMod = (name, on) => ({
   name: name, on: on, cat: 'Combat',
   nm: { l: name.toLowerCase(), ls: name, n: name, ns: name },

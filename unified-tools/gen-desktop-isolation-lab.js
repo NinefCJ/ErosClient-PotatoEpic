@@ -21,7 +21,7 @@ const html = `<!DOCTYPE html>
 /* 桌面环境桩：isMobile=false，UMD 全部对外接口就绪，但移动端分支不该走 */
 window.EROSCLIENT_MOBILE = false;
 window.__erosclientIsMobile = () => false;
-window.__erosclientCatNames = () => ['战斗','移动','玩家','视觉','杂项','沙盒'];
+window.__erosclientCatNames = () => ['战斗','移动','玩家','视觉','杂项','沙盒','客户端'];
 window.__erosclientActiveCat = () => 0;
 window.__erosclientSetCat = () => {};
 window.__erosclientRelayout = () => {};

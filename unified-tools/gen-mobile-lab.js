@@ -35,16 +35,16 @@ core.appendChild(hud); document.body.appendChild(core);
 
 const shell = document.createElement('div'); shell.id='erosclient-mobile-shell';
 shell.style.cssText='position:fixed;left:0;top:0;width:100%;height:46px;background:#123;z-index:2147483000';
-shell.textContent='战斗 移动 玩家 视觉 杂项 沙盒'; document.body.appendChild(shell);
+shell.textContent='战斗 移动 玩家 视觉 杂项 沙盒 客户端'; document.body.appendChild(shell);
 
 window.EROSCLIENT_MOBILE = true;
 window.__erosclientIsMobile = () => true;
 let toggleCount = 0;
 window.__erosclientCore = { toggle(){ toggleCount++; window.__toggled = toggleCount; } };
 window.__erosclientRelayout = () => {};
-window.__erosclientCatNames = () => ['战斗','移动','玩家','视觉','杂项','沙盒'];
+window.__erosclientCatNames = () => ['战斗','移动','玩家','视觉','杂项','沙盒','客户端'];
 window.__erosclientMobileShell = { paint(){} };
-window.__erosclientCatCN = (e)=>({Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒'}[e]||e);
+window.__erosclientCatCN = (e)=>({Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒',Client:'客户端'}[e]||e);
 /* 模拟 gun/plus hud 宿主 */
 const gh=document.createElement('div'); gh.id='erosclient-gun-hud'; document.body.appendChild(gh);
 const ph=document.createElement('div'); ph.id='erosclient-plus-hud'; document.body.appendChild(ph);

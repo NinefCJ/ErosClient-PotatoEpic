@@ -46,7 +46,7 @@ const MODS=[
   {name:'UnGrab',desc:'Releases pointer capture',on:false,cat:'Misc',settings:[]},
   {name:'Sandbox',desc:'Sandbox utilities',on:false,cat:'Sandbox',settings:[]}
 ];
-const CATS=['Combat','Movement','Player','Visual','Misc','Sandbox'];
+const CATS=['Combat','Movement','Player','Visual','Misc','Sandbox','Client'];
 const BY_CAT=CATS.map(c=>MODS.filter(m=>m.cat===c));
 const CN={'Aura':'光环','AimBot':'自动瞄准','KillAura':'静默光环','Velocity':'防击退','Speed':'速度','Flight':'飞行',
   'NoFall':'防摔落','ESP':'透视','ClickGui':'点击界面','NameTags':'名牌','Fullbright':'夜视','AutoLogin':'自动登录',
@@ -56,7 +56,7 @@ function getMod(n){return MODS.find(m=>m.name===n)||null;}
 function setModuleOn(m,v){m.on=!!v;}
 function uiSetOpen(){}
 const EROSCLIENT_MOBILE=false;
-window.__erosclientCatCN=(c)=>({Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒'}[c]||c);
+window.__erosclientCatCN=(c)=>({Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒',Client:'客户端'}[c]||c);
 window.__erosclientFPS=60;
 window.__SX_FAIL=[];
 function _solLong(){return false;}

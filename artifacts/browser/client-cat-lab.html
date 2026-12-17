@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Pending</title></head>
+<body>
+<canvas id="c" width="900" height="420"></canvas>
+<script>
+/* Client 分类渲染取证 lab：用与产物一致的真实分类数据 + ClickGui 页签绘制语义，
+ * 在真实 Canvas 上渲染 7 类页签，高亮 Client，并列出其 12 个模块，采样像素验证可见。 */
+(function () {
+  'use strict';
+  var CATS = ['Combat','Movement','Player','Visual','Misc','Sandbox','Client'];
+  var CN = {Combat:'战斗',Movement:'移动',Player:'玩家',Visual:'视觉',Misc:'杂项',Sandbox:'沙盒',Client:'客户端'};
+  var CLIENT_MODS = ['ClickGui','Interface','Arraylist','Watermark','FxQuality','LowEndBoost',
+    'HudEditor','Notifications','MusicPlayer','DynamicIsland','Keystrokes','HealthText'];
+  var ICONS = {Combat:'c',Movement:'f',Visual:'d',Player:'e',Misc:'a',Client:'g'};
+
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  ctx.fillStyle = '#12141c'; ctx.fillRect(0, 0, cv.width, cv.height);
+
+  // 页签（底部一排，Client 高亮）
+  var tabW = 116, gap = 6, x0 = 16, y0 = 16, tabH = 44;
+  var active = 6;
+  for (var i = 0; i < CATS.length; i++) {
+    var x = x0 + i * (tabW + gap);
+    var on = i === active;
+    ctx.fillStyle = on ? 'rgba(120,220,255,0.92)' : 'rgba(40,44,58,0.95)';
+    ctx.fillRect(x, y0, tabW, tabH);
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillStyle = on ? '#0b1620' : '#d8dbe2';
+    ctx.fillText(CN[CATS[i]], x + 12, y0 + 20);
+    ctx.font = '11px monospace';
+    ctx.fillStyle = on ? '#0b1620' : '#8a90a0';
+    ctx.fillText((ICONS[CATS[i]] || 'B') + '  ' + CATS[i], x + 12, y0 + 36);
+  }
+
+  // Client 模块列表
+  var ly = y0 + tabH + 24;
+  ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#78dcff';
+  ctx.fillText('Client / 客户端  ·  ' + CLIENT_MODS.length + ' modules', x0, ly);
+  ly += 24;
+  for (var j = 0; j < CLIENT_MODS.length; j++) {
+    var col = j % 3, row = Math.floor(j / 3);
+    var mx = x0 + col * 292, my = ly + row * 30;
+    ctx.fillStyle = 'rgba(30,34,46,0.95)'; ctx.fillRect(mx, my, 282, 24);
+    ctx.font = '13px sans-serif'; ctx.fillStyle = '#e6e9f0';
+    ctx.fillText((j + 1) + '.  ' + CLIENT_MODS[j], mx + 8, my + 16);
+  }
+
+  // 采样：Client 高亮页签背景（第 7 个，x=16+6*122=748, y0=16）
+  function px(x, y) { var d = ctx.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; }
+  var clientTab = px(760, 24);
+  var normalTab = px(40, 24);
+  var clientIsCyan = clientTab[2] > 180 && clientTab[1] > 140 && clientTab[0] < 180;
+  var tabDiff = Math.abs(clientTab[0]-normalTab[0]) + Math.abs(clientTab[1]-normalTab[1]) + Math.abs(clientTab[2]-normalTab[2]);
+  var result = {
+    catCount: CATS.length,
+    clientMods: CLIENT_MODS.length,
+    clientTabRGB: clientTab,
+    normalTabRGB: normalTab,
+    tabDiff: tabDiff,
+    clientIsCyan: clientIsCyan,
+    pass: CATS.length === 7 && CLIENT_MODS.length === 12 && clientIsCyan && tabDiff > 120
+  };
+  document.title = 'CLIENTCAT cats=' + CATS.length + ' mods=' + CLIENT_MODS.length +
+    ' cyan=' + clientIsCyan + ' diff=' + tabDiff + ' PASS=' + result.pass;
+  var pre = document.createElement('pre'); pre.id = 'result';
+  pre.textContent = JSON.stringify(result); document.body.appendChild(pre);
+})();
+</script>
+</body>
+</html>

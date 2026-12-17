@@ -26,7 +26,7 @@ const MODS=[
   {name:'Speed',desc:'Increases movement speed',on:false,cat:'Movement',settings:[{n:'Multiplier',t:'n',v:2,min:1,max:10,step:0.1}]},
   {name:' creativity ',desc:'Test module',on:false,cat:'Misc',settings:[]}
 ];
-const CATS=['Combat','Movement','Player','Visual','Misc','Sandbox'];
+const CATS=['Combat','Movement','Player','Visual','Misc','Sandbox','Client'];
 const BY_CAT=CATS.map((c,i)=>MODS.filter(m=>m.cat===c));
 function modName(m){const CN={Aura:'光环',AimBot:'自动瞄准',ESP:'透视',Speed:'速度'};return CN[m.name]||m.name;}
 function getMod(n){return MODS.find(m=>m.name===n)||null;}
