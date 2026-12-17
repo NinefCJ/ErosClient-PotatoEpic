@@ -143,6 +143,7 @@ node unified-tools/verify-p2p-exploit.js # P2P 信任模型漏洞利用模块（
 node unified-tools/verify-net-sniffer.js # WebSocket 发包/收包嗅探模块（只读，vm 沙箱行为断言）
 node unified-tools/verify-account-suite.js # 小号机/LoginSpoof 面板与双模式回归（vm 沙箱 + DOM mock）
 node unified-tools/verify-loginspoof-fix.js # 游戏帧权威存储/9项配置下发/三模式（43 PASS）
+node unified-tools/verify-loginspoof-hardening.js # 401 回填/服务端覆盖保真/gate 与 unlocks 响应伪造/重载（31 PASS）
 node unified-tools/verify-visual-extra.js # 9个空壳视觉模块真实绘制接线（58 PASS）
 node unified-tools/verify-ui-robustness.js # UI 健壮性：字号/NaN 自愈/右键兜底/坐标守卫（43 PASS）
 node unified-tools/verify-net-dump-analyzer.js # 抓包结果分析器判定回归（23 PASS）
@@ -170,7 +171,7 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 # 浏览器内实测后台桥接：artifacts/browser/bridge-lab/index.html（需放进扩展目录后加载）
 ```
 
-**当前基线**：`verify FAILURES 0`、`smoke SMOKE FAILURES 0`、16 个验证脚本全 FAIL 0。
+**当前基线**：`verify FAILURES 0`、`smoke SMOKE FAILURES 0`、17 个验证脚本全 FAIL 0。
 真机联网抓包与扩展后台实测的操作步骤见
 [`1.0.1-真实环境验证指南`](erosclient-docs/1.0.1-真实环境验证指南.md)。
 
@@ -251,6 +252,7 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 | [1.0.1-UI健壮性修复](erosclient-docs/1.0.1-UI健壮性修复.md) | 字号塌陷/数值项 NaN 根治/右键失效兜底，NaN 无法自愈的根因分析 |
 | [1.0.1-真实环境验证指南](erosclient-docs/1.0.1-真实环境验证指南.md) | 抓包分析器 / 后台桥接实验页操作手册，含收包 hook 与产物语法两处修复 |
 | [1.0.1-LoginSpoof与视觉增强](erosclient-docs/1.0.1-LoginSpoof与视觉增强.md) | 两模式失效四根因与权威存储修复；9 个空壳视觉模块接真实绘制 |
+| [1.0.1-LoginSpoof深度加固](erosclient-docs/1.0.1-LoginSpoof深度加固.md) | 401 清空/服务端覆盖/gate 空转三条覆盖链；响应伪造、护栏与重载 |
 
 ---
 

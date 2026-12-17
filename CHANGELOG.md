@@ -64,6 +64,14 @@ P2P 协议信任模型漏洞挖掘与 Exploit 模块、服务端协议深入 + �
 - 修正 `verify-unified.js` 触摸点击断言：改用点击兑现之后的 RENDER_MODS 循环定位，
   避免皮肤文件的同名 `m.onRender` 造成误判。
   全套 16 个验证脚本 FAIL 0。详见 [`1.0.1-LoginSpoof与视觉增强`](erosclient-docs/1.0.1-LoginSpoof与视觉增强.md)。
+- **LoginSpoof 深度加固**：继续逆向确认三条覆盖链 —— `api()` 401 清空 `token/data`、
+  `took()` 用服务端 account 覆盖伪装字段、gate 伪造只写游戏不读的旁通道。新增 Storage
+  写入护栏（401 回填 + 服务端字段保真注入）、fetch/XHR 双路径伪造 `/api/gate` 与
+  `/api/account/unlocks`、游戏帧 `config-request` 与父帧回推、`Reload To Apply` 设置与
+  「应用并重载游戏」面板按钮，解决 `Account.load()` 已执行导致的内存态不同步。
+  修复解锁字段合并顺序（服务端显式 false 曾盖掉伪装值）。
+  新增 `verify-loginspoof-hardening.js`（31 PASS）。全套 17 个验证脚本 FAIL 0。
+  详见 [`1.0.1-LoginSpoof深度加固`](erosclient-docs/1.0.1-LoginSpoof深度加固.md)。
 
 ## 1.0.0
 

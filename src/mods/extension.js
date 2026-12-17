@@ -2634,6 +2634,8 @@ try{
           { t: 'b', n: 'Restore On Disable', k: 'restore', v: true },
           { t: 'b', n: 'Forge Server Replies', k: 'forge', v: true },
           { t: 'b', n: 'Inject Privileged Fields', k: 'inject', v: true },
+          { t: 'b', n: 'Guard Account Store', k: 'guard', d: '守护 mcjs-account：抵御 401 清空与服务端 account 覆盖', v: 1 },
+          { t: 'b', n: 'Reload To Apply', k: 'reload', d: '启用时重载游戏帧，让 Account.load() 立即读取伪装登录态', v: 0 },
           { t: 'e', n: 'Relay Endpoint', k: 'relay', v: 'Off', vals: ['Off', 'Local 8787', 'Local 8788', 'Custom'] },
           { t: 'e', n: 'Transport', k: 'transport', d: 'Direct=页面直连；Background=扩展后台代理', v: 0, vals: ['Direct', 'Background'] },
           { t: 'b', n: 'Save Token', k: 'saveToken', d: '注册结果写入 localStorage', v: 1 },

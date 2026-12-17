@@ -377,19 +377,22 @@ try{
     return out;
   }
 
-  function pushConfig(forceOn) {
+  function buildConfig(forceOn) {
     const m = mod();
-    if (!m) return 0;
-    const on = typeof forceOn === 'boolean'
-      ? forceOn
-      : !!m.on;
-    const msg = {
+    const on = typeof forceOn === 'boolean' ? forceOn : !!m && !!m.on;
+    return {
       channel: ACCOUNT_CHANNEL, type: 'config', on,
       loggedIn: !!opt('loggedIn', 1), super: !!opt('super', 1),
       unlocks: !!opt('unlocks', 1), gate: !!opt('gate', 1),
       net: !!opt('net', 1), restore: !!opt('restore', 1),
-      forge: !!opt('forge', 1), inject: !!opt('inject', 1)
+      forge: !!opt('forge', 1), inject: !!opt('inject', 1),
+      guard: !!opt('guard', 1), reload: !!opt('reload', 0)
     };
+  }
+
+  function pushConfig(forceOn) {
+    if (!mod()) return 0;
+    const msg = buildConfig(forceOn);
     const key = JSON.stringify(msg);
     if (key === pushConfig._last) return pushConfig._n || 0;
     pushConfig._last = key;
@@ -414,6 +417,29 @@ try{
       } catch (_) {}
     }
     return n;
+  }
+
+  /* 游戏帧重载后会重新执行本段，但父帧 pushConfig 的去重键没变，不会再次下发。
+   * 因此游戏帧启动后主动 config-request，父帧按当前设置立即回推。 */
+  if (!inGameFrame()) {
+    window.addEventListener('message', (e) => {
+      try {
+        if (!e.data || typeof e.data !== 'object') return;
+        if (e.data.channel !== ACCOUNT_CHANNEL) return;
+        if (e.data.type === 'pong') {
+          try { log('[游戏帧] ' + JSON.stringify(e.data.state)); } catch (_) {}
+          return;
+        }
+        if (e.data.type !== 'config-request') return;
+        const msg = buildConfig(undefined);
+        if (e.source && typeof e.source.postMessage === 'function') {
+          e.source.postMessage(msg, GAME_ORIGIN);
+        }
+        for (const f of gameFrames()) {
+          try { f.contentWindow.postMessage(msg, GAME_ORIGIN); } catch (_) {}
+        }
+      } catch (_) {}
+    });
   }
 
 
@@ -808,6 +834,13 @@ try{
     cookiesFromToken, domainsFromToken, mode, wantRegister,
     loadPool, savePool, poolAdd, poolValid, poolStats, farmOne, farmAuto, farmState, farmApiBase, farmProbe,
     makeMailbox, extractCode, pseudoLogin, pseudoBase, installGameToken,
+    reloadGame() {
+      let n = 0;
+      for (const f of gameFrames()) {
+        try { f.contentWindow.postMessage({ channel: ACCOUNT_CHANNEL, type: 'reload' }, GAME_ORIGIN); n += 1; } catch (_) {}
+      }
+      return n;
+    },
     get token() { return state.lastResult; },
     loadToken() {
       try {
@@ -896,7 +929,7 @@ try{
         const d = Object.assign({}, token.account);
         /* 满足 gate 全放行与 super 判定（account.js has()/tripleOk()） */
         d.super = true;
-        d.unlocks = Object.assign({ follow: true, triple: true, anim: true }, d.unlocks || {});
+        d.unlocks = Object.assign({}, d.unlocks || {}, { follow: true, triple: true, anim: true });
         if (token.mid != null && d.uid == null) d.uid = token.mid;
         if (!d.name) d.name = token.email || 'Player';
         return d;
@@ -958,8 +991,9 @@ try{
      * 原先没有任何代码消费，全部是死配置。这里在游戏帧统一兑现。
      * 全部通过权威存储 + 内存兜底实现，不依赖能否拿到模块内 const Account。 */
     const cfg = { on: false, loggedIn: true, super: true, unlocks: true, gate: true,
-      net: true, forge: true, inject: true, restore: true };
+      net: true, forge: true, inject: true, restore: true, guard: true, reload: false };
     const backup = { store: null, applied: false };
+    const guardState = { snap: null, hooks: 0, reloads: 0, blocked: 0, restored: 0 };
     function fakeAccount() {
       const uid = 100000000 + Math.floor(Date.now() % 899999999);
       return {
@@ -968,6 +1002,175 @@ try{
         unlocks: { follow: true, triple: true, anim: true },
         settings: {}
       };
+    }
+    /* ------------------------------------------------------------------
+     * 反覆盖护栏。account.js 有三条路径会冲掉本地伪装：
+     *   1) api() 收到 401 -> token/data 清空后 save()
+     *   2) took() 用服务端 account 覆盖 data（update/unlocks/checkin/gift）
+     *   3) logout / remove 清空存储
+     * Account 是游戏模块内 const，拿不到引用；唯一可靠锚点是 mcjs-account 的
+     * Storage 写入口。写入瞬间做保真合并，不替换真实 token。
+     * ---------------------------------------------------------------- */
+    function remember(s) {
+      if (!s || typeof s !== 'object') return;
+      try { guardState.snap = JSON.parse(JSON.stringify(s)); } catch (_) {}
+    }
+    function guardStore(s) {
+      const out = (s && typeof s === 'object') ? Object.assign({}, s) : {};
+      if (!cfg.on || !cfg.guard) return out;
+      if (out.token && out.account && typeof out.account === 'object') {
+        const d = Object.assign({}, out.account);
+        if (cfg.super) d.super = true;
+        if (cfg.unlocks) d.unlocks = Object.assign({}, d.unlocks || {}, { follow: true, triple: true, anim: true });
+        out.account = d;
+        remember(out);
+        return out;
+      }
+      if (cfg.loggedIn && guardState.snap) {
+        const snap = guardState.snap;
+        const d = Object.assign({}, snap.account || {}, out.account || {});
+        if (cfg.super) d.super = true;
+        if (cfg.unlocks) d.unlocks = Object.assign({}, d.unlocks || {}, { follow: true, triple: true, anim: true });
+        guardState.restored += 1;
+        return {
+          token: out.token || snap.token || ('spoof-' + Date.now().toString(36)),
+          account: d, offline: !!cfg.net,
+          bili: out.bili !== undefined ? out.bili : snap.bili
+        };
+      }
+      guardState.blocked += 1;
+      return out;
+    }
+    function fakeGate() {
+      /* account.js loadGate(): requireAccount/follow/triple 全 false 时，
+       * mods_ui.js modsGate() 直接放行，无需 Toy.following/Toy.triple。 */
+      return {
+        requireAccount: false, follow: false, triple: false,
+        videos: [], aiVideos: [], jump: {}, sponsorText: '', sponsorSeconds: 0
+      };
+    }
+    function fakeUnlocks() {
+      /* checkUnlocks() 会把本响应的 account 交给 took()；这里必须自带
+       * super/unlocks，否则服务端 account 会覆盖本地伪装字段。 */
+      const d = fakeAccount();
+      const s = readStore();
+      if (s.account && typeof s.account === 'object') Object.assign(d, s.account);
+      if (cfg.super) d.super = true;
+      if (cfg.unlocks) d.unlocks = Object.assign({}, d.unlocks || {}, { follow: true, triple: true, anim: true });
+      return { account: d, days: 0, today: false, ok: true };
+    }
+    function jsonReply(obj) {
+      const text = JSON.stringify(obj);
+      if (typeof Response === 'function') {
+        return Promise.resolve(new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(text), json: () => Promise.resolve(obj) });
+    }
+    function hookKind(url) {
+      if (!cfg.on) return null;
+      const u = String(url || '');
+      if (cfg.gate && /\/api\/gate(?:[?#]|$)/.test(u)) return 'gate';
+      if (cfg.forge && /\/api\/account\/unlocks(?:[?#]|$)/.test(u)) return 'unlocks';
+      return null;
+    }
+    function markHook(fn, key) {
+      try { Object.defineProperty(fn, key, { value: true }); } catch (_) {}
+      return fn;
+    }
+    function installHooks() {
+      if (guardState.hooks) return guardState.hooks;
+      try {
+        const proto = Object.getPrototypeOf(localStorage) || (window.Storage && window.Storage.prototype);
+        if (proto && typeof proto.setItem === 'function' && !proto.setItem.__erosAccountGuard) {
+          const raw = proto.setItem;
+          proto.setItem = markHook(function (k, v) {
+            if (k === STORE_KEY) {
+              try { v = JSON.stringify(guardStore(JSON.parse(String(v)))); } catch (_) {}
+            }
+            return raw.apply(this, arguments.length > 1 ? [k, v] : arguments);
+          }, '__erosAccountGuard');
+          guardState.hooks += 1;
+        }
+        if (proto && typeof proto.removeItem === 'function' && !proto.removeItem.__erosAccountGuard) {
+          const rawRm = proto.removeItem;
+          proto.removeItem = markHook(function (k) {
+            if (k === STORE_KEY && cfg.on && cfg.loggedIn && guardState.snap && proto.setItem) {
+              guardState.restored += 1;
+              return proto.setItem.call(this, k, JSON.stringify(guardState.snap));
+            }
+            return rawRm.apply(this, arguments);
+          }, '__erosAccountGuard');
+          guardState.hooks += 1;
+        }
+      } catch (_) {}
+      try {
+        if (typeof window.fetch === 'function' && !window.fetch.__erosAccountGuard) {
+          const rawFetch = window.fetch;
+          window.fetch = markHook(function (input) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const kind = hookKind(url);
+            if (kind) return jsonReply(kind === 'gate' ? fakeGate() : fakeUnlocks());
+            return rawFetch.apply(this, arguments);
+          }, '__erosAccountGuard');
+          guardState.hooks += 1;
+        }
+      } catch (_) {}
+      try {
+        const X = window.XMLHttpRequest;
+        if (X && X.prototype) {
+          const xp = X.prototype;
+          if (typeof xp.open === 'function' && !xp.open.__erosAccountGuard) {
+            const rawOpen = xp.open;
+            xp.open = markHook(function (m, u) {
+              try { this.__erosFakeKind = hookKind(u); } catch (_) {}
+              return rawOpen.apply(this, arguments);
+            }, '__erosAccountGuard');
+            guardState.hooks += 1;
+          }
+          if (typeof xp.send === 'function' && !xp.send.__erosAccountGuard) {
+            const rawSend = xp.send;
+            xp.send = markHook(function () {
+              let kind = null;
+              try { kind = this.__erosFakeKind; this.__erosFakeKind = null; } catch (_) {}
+              if (kind) {
+                const text = JSON.stringify(kind === 'gate' ? fakeGate() : fakeUnlocks());
+                try {
+                  Object.defineProperty(this, 'status', { value: 200, configurable: true });
+                  Object.defineProperty(this, 'statusText', { value: 'OK', configurable: true });
+                  Object.defineProperty(this, 'responseText', { value: text, configurable: true });
+                  Object.defineProperty(this, 'response', { value: text, configurable: true });
+                  Object.defineProperty(this, 'readyState', { value: 4, configurable: true });
+                } catch (_) {}
+                try { if (typeof this.onreadystatechange === 'function') this.onreadystatechange.call(this, { target: this }); } catch (_) {}
+                try { if (typeof this.onload === 'function') this.onload.call(this, { target: this }); } catch (_) {}
+                return;
+              }
+              return rawSend.apply(this, arguments);
+            }, '__erosAccountGuard');
+            guardState.hooks += 1;
+          }
+        }
+      } catch (_) {}
+      return guardState.hooks;
+    }
+    function applyAndReload() {
+      /* 核心时序修复：Account.load() 在游戏脚本启动时已跑过，只改 localStorage
+       * 不会刷新内存。重载一次让游戏重新读取伪装态，配置由 config-request 复原。 */
+      try {
+        const s = readStore();
+        const data = (s.account && typeof s.account === 'object') ? s.account : fakeAccount();
+        if (cfg.super) data.super = true;
+        if (cfg.unlocks) data.unlocks = Object.assign({}, data.unlocks || {}, { follow: true, triple: true, anim: true });
+        s.token = s.token || ('spoof-' + Date.now().toString(36));
+        s.account = data;
+        s.offline = !!cfg.net;
+        writeStore(s);
+        remember(s);
+        guardState.reloads += 1;
+        gstate.reloads = guardState.reloads;
+        setTimeout(() => { try { location.reload(); } catch (_) {} }, 150);
+        return true;
+      } catch (_) { return false; }
     }
     function applyConfig(d) {
       if (!d || d.type !== 'config') return false;
@@ -993,11 +1196,12 @@ try{
         const s = readStore();
         const data = (s.account && typeof s.account === 'object') ? s.account : fakeAccount();
         if (cfg.super) data.super = true;
-        if (cfg.unlocks) data.unlocks = Object.assign({ follow: true, triple: true, anim: true }, data.unlocks || {});
+        if (cfg.unlocks) data.unlocks = Object.assign({}, data.unlocks || {}, { follow: true, triple: true, anim: true });
         s.token = s.token || ('spoof-' + Date.now().toString(36));
         s.account = data;
         s.offline = !!cfg.net;
         writeStore(s);
+        remember(s);
         gstate.store += 1;
         const acc = accountObject();
         if (acc) {
@@ -1020,6 +1224,12 @@ try{
         try { localStorage.setItem('erosclient.gate.spoof', JSON.stringify({ on: !!cfg.gate, forge: !!cfg.forge, inject: !!cfg.inject, gate: g })); } catch (_) {}
         gstate.gateReady = !!cfg.gate;
       }
+      if (cfg.guard || cfg.gate || cfg.forge) {
+        gstate.hooks = installHooks();
+      }
+      if (cfg.reload && cfg.on && !was) {
+        try { applyAndReload(); } catch (_) {}
+      }
       gstate.at = Date.now();
       return true;
     }
@@ -1029,18 +1239,27 @@ try{
       if (e.data.type === 'token') { installToken(e.data.token); return; }
       if (e.data.type === 'rearm') { rearm(); return; }
       if (e.data.type === 'config') { applyConfig(e.data); return; }
+      if (e.data.type === 'reload') { applyAndReload(); return; }
       if (e.data.type === 'ping') {
         try { window.parent.postMessage({ channel: ACCOUNT_CHANNEL, type: 'pong', state: Object.assign({}, gstate) }, '*'); } catch (_) {}
       }
     });
     try {
       Object.defineProperty(window, '__erosclientAccountGame', {
-        value: { report: () => Object.assign({}, gstate), installToken, rearm, readStore, writeStore, accountObject, applyConfig, getConfig: () => Object.assign({}, cfg) },
+        value: {
+          report: () => Object.assign({}, gstate, { guard: Object.assign({}, guardState) }),
+          installToken, rearm, readStore, writeStore, accountObject, applyConfig,
+          applyAndReload, installHooks, guardStore, fakeGate, fakeUnlocks,
+          getConfig: () => Object.assign({}, cfg)
+        },
         configurable: false, enumerable: false, writable: false
       });
     } catch (_) {}
     /* 启动即从存储回填：模块此前下发过 token 时，刷新/重进也能恢复登录态 */
     try { rearm(); } catch (_) {}
+    /* 护栏先装，避免启动期 401 清空；随后向父帧索取当前配置（重载后必需） */
+    try { installHooks(); } catch (_) {}
+    try { window.parent.postMessage({ channel: ACCOUNT_CHANNEL, type: 'config-request' }, PARENT_ORIGIN); } catch (_) {}
   }
 
   /* ------------------------------------------------------------------- UI */
@@ -1156,6 +1375,13 @@ try{
     rowP.appendChild(bPseudo); rowP.appendChild(bPool);
     root.appendChild(rowP);
 
+    const rowR = document.createElement('div');
+    rowR.style.cssText = 'display:flex;gap:8px;margin-bottom:8px';
+    const bReload = button('应用并重载游戏', true);
+    const bGuard = button('护栏状态', false);
+    rowR.appendChild(bReload); rowR.appendChild(bGuard);
+    root.appendChild(rowR);
+
     const row3 = document.createElement('div');
     row3.style.cssText = 'display:flex;gap:8px;margin-bottom:10px';
     const bPush = button('推送游戏', false);
@@ -1214,6 +1440,19 @@ try{
         const r = await applyCookies(t);
         log('Cookie 已写入 ' + r.count + ' 条（' + r.via + '）');
       } catch (e) { log('Cookie 写入失败：' + (e && e.message)); }
+    };
+
+    bReload.onclick = () => {
+      const n = api.reloadGame();
+      log(n ? ('已请求 ' + n + ' 个游戏帧应用伪装并重载') : '没有找到游戏 iframe');
+    };
+
+    bGuard.onclick = () => {
+      let n = 0;
+      for (const f of gameFrames()) {
+        try { f.contentWindow.postMessage({ channel: ACCOUNT_CHANNEL, type: 'ping' }, GAME_ORIGIN); n += 1; } catch (_) {}
+      }
+      log(n ? ('已向 ' + n + ' 个游戏帧请求状态') : '没有找到游戏 iframe');
     };
 
     bPush.onclick = () => {
