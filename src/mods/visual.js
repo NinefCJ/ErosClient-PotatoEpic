@@ -5755,12 +5755,37 @@ function modDisplayText(m){
  *  - 逐字符 x 用 tw() 累加，与量宽同源，字符不会挤位或错位；
  *  - 全部颜色经 rgb()/themed() 的既有兜底，非有限值不会吐出 NaN 颜色。
  * ─────────────────────────────────────────────────────────────────────── */
+/* 逐字 advance 缓存：渐变每帧对整串逐字填充，旧实现每个字符调用两次 tw(prefix)
+ * （构造前缀字符串 + 拼 Map key + 查表），20 字模块名 = 40 次查表/帧；更糟的是
+ * 每帧新前缀 key 会把 core 的 measureCache 撑到 4000 上限触发 clear，下一帧全部
+ * 重新 measureText —— 这是 ArrayList 成为最耗时模块的主因。
+ * 现在按 text|fs|字体 缓存整串的逐字 advance 数组，首次按「前缀差」生成（与整串
+ * tw() 同源、kern 字体下不错位），命中后整串零 measure、零字符串分配。
+ * 模块名固定、字号/字体变化时 key 自然变化，不会读到陈旧宽度。 */
+const alAdvCache=new Map();
+function alAdvances(text,fs){
+  const key=fs+'|'+sxFontName()+'|'+text;
+  let a=alAdvCache.get(key);
+  if(a) return a;
+  a=new Float64Array(text.length);
+  let prev=0;
+  for(let i=0;i<text.length;i++){
+    const w=tw(text.slice(0,i+1),fs,true);
+    a[i]=w-prev;  // 前缀差 = 该字符在此处的真实 advance（含 kern）
+    prev=w;
+  }
+  if(alAdvCache.size>600) alAdvCache.clear();
+  alAdvCache.set(key,a);
+  return a;
+}
 function alGradientText(text,x,y,fs,alpha,seed,spread){
   if(!text) return;
   let cursor=Number.isFinite(x)?x:0;
   const a=clampN(alpha,0,1,1);
   const sd=Number.isFinite(seed)?seed:0;
   const sp=clamp(Number.isFinite(spread)&&spread>0?spread:3,0.5,24);
+  const yv=Number.isFinite(y)?y:0;
+  const adv=alAdvances(text,fs);
   for(let i=0;i<text.length;i++){
     const ch=text[i];
     let c=themed(sd+i*sp);
@@ -5768,10 +5793,9 @@ function alGradientText(text,x,y,fs,alpha,seed,spread){
      * 绝不让 NaN 流进 rgba()（NaN 颜色会让整帧绘制静默失败）。 */
     if(!c||!Number.isFinite(c[0])||!Number.isFinite(c[1])||!Number.isFinite(c[2])) c=[220,220,220];
     ctx.fillStyle=rgb(c,a);
-    ctx.fillText(ch,cursor,Number.isFinite(y)?y:0);
-    /* 用整串前缀宽度差推进光标，与调用处 tw(p.name,FS,true) 的整串量宽同源。
-     * 旧版 tw(ch) 单字符累加在 kern 字体下与整串宽不等，彩虹字会与命中 rect 错位。 */
-    cursor+=tw(text.slice(0,i+1),fs,true)-tw(text.slice(0,i),fs,true);
+    ctx.fillText(ch,cursor,yv);
+    /* 光标用缓存好的逐字 advance 推进，等价于原前缀差，与整串 tw() 同源。 */
+    cursor+=adv[i];
   }
 }
 /* 单向截断：超宽就往回砍字符，末尾补省略号，保证手机窄屏也读得到名字 */
@@ -5883,19 +5907,24 @@ function drawArrayList(dt){
     const raw=modName(m)||m.name||'';
     const dTxt=renderMode?modDisplayText(m):'';
     let name=raw, suff=dTxt?(' '+dTxt):'';
-    let w=tw(name,FS,true)+(suff?tw(suff,FS,true):0);
+    let nameW=tw(name,FS,true);
+    let suffW=suff?tw(suff,FS,true):0;
+    let w=nameW+suffW;
     if(w>maxTextW){
-      const nw=tw(name,FS,true);
-      if(suff&&nw<maxTextW){
+      if(suff&&nameW<maxTextW){
         let s=suff;
         while(s.length>2&&tw(name+s,FS,true)>maxTextW) s=s.slice(0,-1);
         suff=s+'\u2026';
-        w=tw(name+suff,FS,true);
+        suffW=tw(suff,FS,true);
+        w=nameW+suffW;
       }else{
-        name=alFit(name,maxTextW,FS); suff=''; w=tw(name,FS,true);
+        name=alFit(name,maxTextW,FS); suff='';
+        nameW=tw(name,FS,true); suffW=0; w=nameW;
       }
     }
-    return {m:m,name:name,suff:suff,w:w};
+    /* 量宽结果缓存到 prepared，排位阶段直接复用；排序按名字长度也预存 nl，
+     * 避免比较器里对每个比较都重算 String(...).length。 */
+    return {m:m,name:name,suff:suff,w:w,nameW:nameW,suffW:suffW,nl:raw.length};
   });
 
   /* ③ 先排序再截断。5 种排列方式：
@@ -5903,14 +5932,13 @@ function drawArrayList(dt){
    *   Width = 像素宽度降序；Name = 字母序；Recent = 最近启用优先；
    *   Category = 按分类分组、组内按名称长度。
    * Bound 模式下已绑键模块置顶，只影响顺序，不再删行。 */
-  const nameLen=p=>String((p.m&&p.m.name)||p.name||'').length;
   prepared.sort((a,b)=>{
     if(bound&&((a.m.key!==0)?1:0)!==((b.m.key!==0)?1:0)) return (b.m.key!==0)?1:-1;
     if(sortMode==='Name') return String(a.name).localeCompare(String(b.name));
-    if(sortMode==='Recent') return ((b.m.__alOnAt||0)-(a.m.__alOnAt||0))||(nameLen(b)-nameLen(a));
-    if(sortMode==='Category') return String(a.m.cat||'').localeCompare(String(b.m.cat||''))||(nameLen(b)-nameLen(a));
+    if(sortMode==='Recent') return ((b.m.__alOnAt||0)-(a.m.__alOnAt||0))||(b.nl-a.nl);
+    if(sortMode==='Category') return String(a.m.cat||'').localeCompare(String(b.m.cat||''))||(b.nl-a.nl);
     if(sortMode==='Width') return b.w-a.w;
-    return nameLen(b)-nameLen(a)||(b.w-a.w);
+    return b.nl-a.nl||(b.w-a.w);
   });
   if(prepared.length>maxRows) prepared.length=maxRows;
 
@@ -5923,8 +5951,8 @@ function drawArrayList(dt){
     const a=clamp(p.m.animList,0,1);
     if(a<=0.004) continue;
     const color=themed(y*2);
-    const nameW=tw(p.name,FS,true);
-    const suffW=p.suff?tw(p.suff,FS,true):0;
+    /* 宽度在 prepared 阶段已量过，直接复用，排位阶段零 measureText */
+    const nameW=p.nameW, suffW=p.suffW;
     /* 左对齐时从左缘滑入，右对齐时从右缘滑入；两种都用同一个 a */
     const tx=align==='Left'
       ? lerp(-nameW-suffW-14,10,a)
@@ -5937,17 +5965,19 @@ function drawArrayList(dt){
     y+=LH;
   }
 
-  /* ⑤ 画 */
+  /* ⑤ 画：两个模糊半径与行无关，提到循环外只算一次 */
+  const shadowBlurBase=fxBlur(10);
+  const glowBlur=Math.min(18,glowStrength*0.16);
   for(let i=0;i<rows.length;i++){
     const r=rows[i], rect=r.rect;
     if(mode==='Outline') fillRR(rect.x,rect.y,rect.w-rect.x,rect.h-rect.y,0,[0,0,0],0.4*r.anim,0);
 
     ctx.save();
     ctx.shadowColor='rgba(0,0,0,'+(0.55*r.anim)+')';
-    ctx.shadowBlur=fxBlur(10);
+    ctx.shadowBlur=shadowBlurBase;
     if(glow&&mode!=='Bar'&&mode!=='Split'){
       ctx.shadowColor=rgb(r.color,0.5*r.anim);
-      ctx.shadowBlur=Math.min(18,glowStrength*0.16);
+      ctx.shadowBlur=glowBlur;
     }
     setFont(FS,true);
     if(grad && r.name){
@@ -5970,7 +6000,7 @@ function drawArrayList(dt){
       if(glow){
         ctx.save();
         ctx.shadowColor=rgb(r.color,0.7*r.anim);
-        ctx.shadowBlur=Math.min(18,glowStrength*0.16);
+        ctx.shadowBlur=glowBlur;
         fillRR(lx,ly,4,lh,3,r.color,r.anim,0);
         ctx.restore();
       }

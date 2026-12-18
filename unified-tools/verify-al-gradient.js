@@ -32,7 +32,7 @@ ok('spread NaN 兜底', /const gradSpread=clampN\(gradSpreadS\?Number\(gradSprea
 ok('绘制分支存在', /if\(grad && r\.name\)/.test(visual) && /alGradientText\(r\.name,r\.tx,r\.y,FS,r\.anim,i\*3\.7,gradSpread\)/.test(visual));
 ok('关闭回退单行 fillText', /\}else\{\s*ctx\.fillStyle=rgb\(r\.color,r\.anim\);\s*ctx\.fillText\(r\.name,r\.tx,r\.y\);/.test(visual));
 ok('字号按屏幕像素补偿 K', /const SCREEN_FS=clamp\(25\*scale,16,48\)/.test(visual) && /const FS=SCREEN_FS\/KSAFE/.test(visual));
-ok('命中 rect 仍用整串量宽', /const nameW=tw\(p\.name,FS,true\)/.test(visual) && /w=tw\(name,FS,true\)/.test(visual));
+ok('命中 rect 仍用整串量宽', /let nameW=tw\(name,FS,true\)/.test(visual) && /const nameW=p\.nameW, suffW=p\.suffW;/.test(visual));
 ok('渐变辅助函数存在', /function alGradientText\(text,x,y,fs,alpha,seed,spread\)/.test(visual));
 
 /* ---------------- 提取 alGradientText 源码 ---------------- */
@@ -49,6 +49,9 @@ function extractFn(src, name) {
   return src.slice(i, close + 1);
 }
 const fnSrc = extractFn(visual, 'alGradientText');
+/* alGradientText 现在依赖 alAdvances(text,fs) 缓存逐字 advance；
+ * 把该函数也抽进沙箱，保持行为测试针对真实源码。 */
+const advSrc = extractFn(visual, 'alAdvances');
 
 function bootAl() {
   const fills = []; // {ch,x,color}
@@ -67,14 +70,16 @@ function bootAl() {
   const rgb = (c, a) => 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + (Number.isFinite(a) ? a : 'NaN') + ')';
   const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
   const clampN = (v, a, b, f) => Number.isFinite(v) ? clamp(v, a, b) : (f === undefined ? a : f);
+  const sxFontName = () => 'TestFont';
   const sandbox = {
-    console, Math, Number, String, Array, Object,
-    ctx, themed, tw, rgb, clamp, clampN,
+    console, Math, Number, String, Array, Object, Map, Float64Array,
+    ctx, themed, tw, rgb, clamp, clampN, sxFontName,
+    alAdvCache: new Map(),
     _themedCalls: () => themedCalls, _fills: () => fills
   };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(fnSrc + '\nthis.__fn = alGradientText;', sandbox, { filename: 'alGradientText.js' });
+  vm.runInContext(advSrc + '\n' + fnSrc + '\nthis.__fn = alGradientText;', sandbox, { filename: 'alGradientText.js' });
   return sandbox;
 }
 

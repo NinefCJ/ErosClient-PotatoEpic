@@ -44,7 +44,7 @@ ok('Bound 仅置顶排序', /if\(bound&&\(\(a\.m\.key!==0\)\?1:0\)/.test(visual)
 console.log('\n=== C. 排序与行数 ===');
 ok('Sort By 五种值', /vals:\["Length","Width","Name","Recent","Category"\]/.test(visual));
 ok('Length 为默认', /n:"Sort By"[^}]*v:0,vals:\["Length"/.test(visual));
-ok('名称长度排序实现', /nameLen\(b\)-nameLen\(a\)\|\|\(b\.w-a\.w\)/.test(visual));
+ok('名称长度排序实现', /return b\.nl-a\.nl\|\|\(b\.w-a\.w\)/.test(visual));
 ok('Max Rows 默认 64', /n:"Max Rows"[^}]*v:64,min:0/.test(visual));
 ok('Max Rows 0 = 不限', /_mr===0\)\?Infinity/.test(visual));
 
@@ -60,7 +60,7 @@ ok('core 去重多余 canvas', /querySelectorAll\('canvas\.erosclient-hud'\)/.te
 ok('dup canvas 移出文档', /dup\.parentNode\.removeChild\(dup\)/.test(core));
 
 console.log('\n=== E. 渐变量宽一致性 ===');
-ok('逐字用整串前缀差', /cursor\+=tw\(text\.slice\(0,i\+1\),fs,true\)-tw\(text\.slice\(0,i\),fs,true\)/.test(visual));
+ok('逐字用缓存前缀差 advance', /a\[i\]=w-prev;/.test(visual) && /cursor\+=adv\[i\];/.test(visual));
 ok('已移除单字符 tw(ch)', !/cursor\+=tw\(ch,fs,true\)/.test(visual));
 
 console.log('\n=== F. 产物级 ===');
