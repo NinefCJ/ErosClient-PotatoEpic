@@ -1320,7 +1320,7 @@ register({
   nm:{l:"clickgui",ls:"click gui",n:"ClickGui",ns:"Click Gui"},
   disp:"Style",
   settings:[
-    {t:"e",n:"Style",d:"The style of the ClickGui.",v:3,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]},
+    {t:"e",n:"Style",d:"The style of the ClickGui.",v:1,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]},
     {t:"e",n:"Opai Color",d:"Samsara 配色（Lavender / Light Pink）。",v:0,vals:["Lavender","Light Pink"]},
     {t:"e",n:"Moon Color",d:"Moon 配色种子（Material 3 / HCT）。",v:0,vals:["Seed1","Seed2","Seed3","Seed4","Seed5","Seed6"]},
     {t:"e",n:"Animation",d:"The animation of the ClickGui.",v:1,vals:["Zoom","Bounce"]},

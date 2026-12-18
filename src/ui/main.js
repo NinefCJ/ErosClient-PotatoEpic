@@ -1016,7 +1016,19 @@ requestAnimationFrame(frame);
     };
   }
 
-  function applySetting(setting, entry) {
+  /* ClickGui 默认主题从 Vesper(v:3) 改为 Fatality(v:1) 的一次性迁移标记。
+   * 存档按主题名字符串恢复，老用户的 "Vesper" 会覆盖新默认值；首次加载时把它
+   * 纠到 Fatality 并打标，之后完全不干预 —— 用户主动切到任意主题（含 Vesper）
+   * 都会保留。localStorage 不可用时视为已迁移，避免反复尝试。 */
+  const CG_STYLE_MIG_KEY = 'erosclient.cg.fatality.default';
+  function cgStyleMigrated() {
+    try { return localStorage.getItem(CG_STYLE_MIG_KEY) === '1'; } catch (_) { return true; }
+  }
+  function markCgStyleMigrated() {
+    try { localStorage.setItem(CG_STYLE_MIG_KEY, '1'); } catch (_) {}
+  }
+
+  function applySetting(setting, entry, modName) {
     if (!setting || !entry) {
       return;
     }
@@ -1026,6 +1038,14 @@ requestAnimationFrame(frame);
 
       if (typeof entry.value === 'string' && Array.isArray(setting.vals)) {
         index = setting.vals.indexOf(entry.value);
+        /* 历史默认主题 Vesper → Fatality：仅首次加载、仅 ClickGui Style、仅当读到
+         * 的正是历史默认 "Vesper" 时迁移；用户自选的其他主题一律原样恢复。 */
+        if (modName === 'ClickGui' && setting.n === 'Style'
+          && index >= 0 && setting.vals[index] === 'Vesper' && !cgStyleMigrated()) {
+          const fi = setting.vals.indexOf('Fatality');
+          if (fi >= 0) index = fi;
+          markCgStyleMigrated();
+        }
       }
 
       if (Number.isInteger(index) && index >= 0 && index < setting.vals.length) {
@@ -1062,7 +1082,7 @@ requestAnimationFrame(frame);
 
       if (Array.isArray(entry.settings)) {
         for (const stored of entry.settings) {
-          applySetting(mod.settings.find((setting) => setting.n === stored.name), stored);
+          applySetting(mod.settings.find((setting) => setting.n === stored.name), stored, mod.name);
         }
       }
 
