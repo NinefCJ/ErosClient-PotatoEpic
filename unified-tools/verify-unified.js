@@ -148,7 +148,7 @@ ok('touch click same-frame dispatch', (() => {
 })());
 ok('module row single click', (u.match(/setModuleOn\(mod,!mod\.on\)/g) || []).length >= 1 && !u.includes('cfgArmed(mod.name,function(){ setModuleOn'));
 ok('vesper single click', u.includes('vsSetOn(m, !m.on)'));
-ok('arraylist scale default', u.includes('v:0.85,min:0.2,max:2.0'));
+ok('arraylist scale default', u.includes('v:1.0,min:0.2,max:2.0'));
 ok('hint kept on touch', u.includes('if(!coarse) setTimeout(killHint,11000)'));
 /* 视觉尺寸可调：每个视觉模块都要有自己的 Scale/Size，且运行时真的读它 */
 const scalable = [
@@ -196,13 +196,14 @@ ok('background localhost proxy', (() => { const z = fs.readFileSync(path.join(OU
 ok('recoil closed loop', u.includes("'Closed Loop'") && u.includes('st.base = p.pitch'));
 ok('recoil hold only', u.includes("'holdonly'") && u.includes('aimLocked'));
 ok('guninfo gate badge', u.includes('✓可打'));
-ok('arraylist scale improved', u.includes('v:0.85,min:0.2,max:2.0'));
+ok('arraylist scale improved', u.includes('v:1.0,min:0.2,max:2.0'));
 /* 第十二轮：ArrayList 空列表根因 + 灵动岛开关/视觉增强 */
 ok('setting filter keeps bare nums', u.includes('const OK_T={b:1,n:1,s:1,e:1,c:1};')
   && u.includes("s.t!=='e'||(Array.isArray(s.vals)&&s.vals.length>0)"));
 ok('arraylist truthy visible', u.includes('function modVisible(m){ return !!(m && m.settings && m.settings[0] && m.settings[0].v); }'));
-ok('arraylist bound fallback', u.includes('boundLive.length?boundLive:allLive'));
-ok('arraylist sort align count', u.includes('"Sort By",d:"Width') && u.includes('"Align",d:"列表贴左') && u.includes('"Show Count"'));
+ok('arraylist open-equals-show (no anim/visible/bound filter)',
+  !u.includes('if(m.animList<=0.004) continue;') && !u.includes('if(!modVisible(m)) continue;') && !u.includes('if(bound&&m.key===0) continue;'));
+ok('arraylist sort align count', u.includes('"Sort By",d:"Length') && u.includes('"Align",d:"列表贴左') && u.includes('"Show Count"'));
 ok('arraylist snapshot api', u.includes('window.__erosArrayList=') && u.includes('window.__erosALRows=rows.slice()'));
 ok('island toggle passes module object', u.includes('setModuleOn(tm,!tm.on)') && u.includes('setModuleOn(cm,!cm.on)')
   && !u.includes('setModuleOn(t.id,!t.on)'));

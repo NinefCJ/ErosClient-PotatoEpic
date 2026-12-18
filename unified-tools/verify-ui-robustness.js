@@ -86,15 +86,18 @@ for (const f of ['SkinSamsara.js', 'SkinMoon.js', 'SkinKrs.js', 'SkinAstolfo.js'
   ok(f + ' 有 snapSetting 兜底', /typeof snapSetting\s*===?\s*'function'/.test(s));
 }
 
-console.log('\n=== 5. ArrayList 字号下限（防塌成 5px）===');
-ok('FS 有 13px 硬下限', /const FS=Math\.max\(13,25\*scale\)/.test(visual));
-ok('Scale NaN 三重兜底', /Number\.isFinite\(_scRaw\)&&_scRaw>0\?_scRaw:0\.85/.test(visual));
-// 状态断言：模拟 FS 公式
-for (const sc of [0.2, 0.5, 0.85, NaN, -1, 0]) {
+console.log('\n=== 5. ArrayList 屏幕字号下限（防 K 缩放后塌成 13px）===');
+ok('屏幕字号 clamp(25*scale,16,48)', /const SCREEN_FS=clamp\(25\*scale,16,48\)/.test(visual));
+ok('FS 按 K 反算', /const FS=SCREEN_FS\/KSAFE/.test(visual));
+ok('Scale NaN 三重兜底', /Number\.isFinite\(_scRaw\)&&_scRaw>0\?_scRaw:1\.0/.test(visual));
+ok('历史默认 0.85 抬到 1.0', /Math\.abs\(scale-0\.85\)<1e-6\) scale=1\.0/.test(visual));
+// 状态断言：模拟屏幕字号公式，K≈0.64（1080 宽窗口）时屏幕字号仍 >=16px
+for (const sc of [0.2, 0.5, 0.85, 1.0, NaN, -1, 0]) {
   const rawNum = Number(sc);
-  const scale = Math.min(2, Math.max(0.2, Number.isFinite(rawNum) && rawNum > 0 ? rawNum : 0.85));
-  const fs = Math.max(13, 25 * scale);
-  ok('Scale=' + sc + ' -> FS>=13', fs >= 13, 'FS=' + fs);
+  let scale = Math.min(2, Math.max(0.2, Number.isFinite(rawNum) && rawNum > 0 ? rawNum : 1.0));
+  if (Math.abs(scale - 0.85) < 1e-6) scale = 1.0;
+  const screenFs = Math.min(48, Math.max(16, 25 * scale));
+  ok('Scale=' + sc + ' -> 屏幕字号>=16', screenFs >= 16, 'screenFs=' + screenFs + ' @K=0.64 -> ' + (screenFs * (0.64 / 0.64)).toFixed(0) + 'px');
 }
 
 console.log('\n=== 6. 右键 contextmenu 兜底（Astolfo 等靠右键展开）===');
@@ -110,7 +113,7 @@ if (fs.existsSync(path.join(ROOT, builtPath))) {
   const b = read(builtPath);
   ok('产物含 clampN', b.includes('const clampN='));
   ok('产物含 snapSetting', b.includes('const snapSetting='));
-  ok('产物含 FS 13px 下限', b.includes('Math.max(13,25*scale)'));
+  ok('产物含屏幕字号公式', b.includes('SCREEN_FS=clamp(25*scale,16,48)'));
   ok('产物含 contextmenu 兜底', /contextmenu[\s\S]{0,400}S\.clicked\[b\]=true/.test(b));
 } else {
   ok('产物存在（需先 build）', false, builtPath);

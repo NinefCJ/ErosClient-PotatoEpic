@@ -615,9 +615,23 @@ function ensureHudCanvas(){
   let el=null;
   // 先按稳定 class 找，再退回 id（老页面/未改名场景）
   try{ el=document.querySelector('#erosclient-root>canvas.erosclient-hud'); }catch(_){ el=null; }
+  /* 单套 HUD 兜底：脚本重复注入 / 两个来源各建一块 canvas 时，
+   * 画面会叠出两套 ArrayList。保留 DOM 顺序里的第一块作为唯一绘制宿主，
+   * 其余全部移出文档（不是 display:none —— 留着还会被 guard 扫到当覆盖层）。 */
+  try{
+    const all=document.querySelectorAll('canvas.erosclient-hud');
+    if(all&&all.length>1){
+      for(let i=all.length-1;i>=0;i--){
+        if(i===0) continue;
+        const dup=all[i];
+        if(dup.parentNode) dup.parentNode.removeChild(dup);
+      }
+    }
+  }catch(_){}
   if(!el){ try{ el=document.getElementById('hud'); }catch(_){ el=null; } }
   if(el){
     try{ el.classList.add('erosclient-hud'); }catch(_){ }
+    if(!el.parentNode){ try{ (document.getElementById('erosclient-root')||document.body).appendChild(el); }catch(_){} }
     return el;
   }
   try{

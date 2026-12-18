@@ -5769,7 +5769,9 @@ function alGradientText(text,x,y,fs,alpha,seed,spread){
     if(!c||!Number.isFinite(c[0])||!Number.isFinite(c[1])||!Number.isFinite(c[2])) c=[220,220,220];
     ctx.fillStyle=rgb(c,a);
     ctx.fillText(ch,cursor,Number.isFinite(y)?y:0);
-    cursor+=tw(ch,fs,true);
+    /* 用整串前缀宽度差推进光标，与调用处 tw(p.name,FS,true) 的整串量宽同源。
+     * 旧版 tw(ch) 单字符累加在 kern 字体下与整串宽不等，彩虹字会与命中 rect 错位。 */
+    cursor+=tw(text.slice(0,i+1),fs,true)-tw(text.slice(0,i),fs,true);
   }
 }
 /* 单向截断：超宽就往回砍字符，末尾补省略号，保证手机窄屏也读得到名字 */
@@ -5793,8 +5795,9 @@ function alMigrateScale(){
     const s=alSet('Scale');
     if(s){
       const v=Number(s.v);
-      // 0.8 是更早的旧默认，0.5 是上一版的默认；两个都当成"没动过"，抬到 0.85
-      if(!Number.isFinite(v)||v<=0||Math.abs(v-0.8)<1e-6||Math.abs(v-0.5)<1e-6) s.v=0.85;
+      /* 0.5 / 0.8 / 0.85 都是历史默认（那几版字号在新算法下偏小），
+       * 当成"没动过"一次性抬到 1.0（屏幕目标 25px）；用户手动调过的值保留。 */
+      if(!Number.isFinite(v)||v<=0||Math.abs(v-0.8)<1e-6||Math.abs(v-0.5)<1e-6||Math.abs(v-0.85)<1e-6) s.v=1.0;
     }
     try{ localStorage.setItem('erosclient.al.v3','1'); }catch(_){}
   }catch(_){}
@@ -5819,48 +5822,59 @@ function drawArrayList(dt){
   const renderMode=rmS?!!rmS.v:true;
   const glow=glS?!!glS.v:true;
   const glowStrength=Number(gstS?gstS.v:1)*100;
-  /* Scale 读值三重兜底：NaN / <=0 / 非有限都回默认 0.85。
-   * 以前 Number(NaN)||0.85 侥幸能兜住 NaN，但负数/0 会滑到 clamp 下界 0.2，
-   * FS=25*0.2=5px —— 就是用户看到的「ArrayList 字号特别小」。 */
-  const _scRaw=Number(scS?scS.v:0.85);
-  const scale=clamp(Number.isFinite(_scRaw)&&_scRaw>0?_scRaw:0.85,0.2,2);
+  /* Scale 读值三重兜底：NaN / <=0 / 非有限都回默认 1.0。
+   * 以前 Number(NaN)||0.85 侥幸能兜住 NaN，但负数/0 会滑到 clamp 下界 0.2；
+   * 更关键的是 FS 算在 ctx.scale(K,K) 之前的逻辑坐标里，1080 宽窗口 K≈0.64，
+   * 于是 21px 逻辑字在屏幕上只剩 13px —— 就是用户看到的「字号特别小」。 */
+  const _scRaw=Number(scS?scS.v:1.0);
+  let scale=clamp(Number.isFinite(_scRaw)&&_scRaw>0?_scRaw:1.0,0.2,2);
+  /* 0.85 是上一版默认，老存档即使已跑过旧迁移也会停在 0.85（屏幕 ~21px）。
+   * 这里在读取层再兜一次：历史默认值一律按新默认 1.0（屏幕 25px）处理，
+   * 不写回存储，用户之后手动调到任意值都不受影响。 */
+  if(Math.abs(scale-0.85)<1e-6) scale=1.0;
   /* 0% 不透明度会让整列消失，看着跟"模块显示不了"一模一样；保底留 5% */
   const alpha=clampN(opS?Number(opS.v):1,0.05,1,1);
   const ox=Number(oxS?oxS.v:0)||0, oy=Number(oyS?oyS.v:0)||0;
-  const maxRows=Math.max(1,Math.round(Number(mrS?mrS.v:12)||12));
-  const sortMode=enumVal(sortS,'Width');
+  /* 0 = 不限行。默认 64，避免"开了 20 个模块只显示 12 个"的旧症状。 */
+  const _mr=Number(mrS?mrS.v:64);
+  const maxRows=(Number.isFinite(_mr)&&_mr===0)?Infinity:Math.max(1,Math.round(Number.isFinite(_mr)&&_mr>0?_mr:64));
+  const sortMode=enumVal(sortS,'Length');
   const showCount=cntS?!!cntS.v:false;
   const align=enumVal(alignS,'Right');
   /* 字内渐变：默认开；spread 兜底 3，非有限/≤0 回退 3。关闭时走单行 fillText。 */
   const grad=gradS?!!gradS.v:true;
   const gradSpread=clampN(gradSpreadS?Number(gradSpreadS.v):3,0.5,24,3);
   const MOBILE=!!window.EROSCLIENT_MOBILE;
-  /* 字号硬下限 13px：即使 Scale 被拖到最小 0.2，也不能塌到 5px 看不清。
-   * 宽度量算与绘制共用同一个 FS，命中/排版不会错位。 */
-  const FS=Math.max(13,25*scale);
+  /* 字号按屏幕 CSS 像素给定，再除以 K 换算回逻辑坐标：
+   * 绘制在 ctx.scale(K,K) 里进行，屏幕实际字号 = FS × K。
+   * 旧代码 FS=max(13,25*scale) 是逻辑值，K≈0.64 时屏幕只剩 ~13px（用户实测 15px）。
+   * 现在屏幕目标字号 SCREEN_FS=clamp(25*scale,16,48)：
+   *   scale 默认 1.0 → 屏幕 25px；最大 2.0 → 48px；Scale 拖到最小也不低于 16px。
+   * FS 仍用于量宽/绘制/命中，三者同源，不会错位。 */
+  const KSAFE=(Number.isFinite(K)&&K>0.05)?K:1;
+  const SCREEN_FS=clamp(25*scale,16,48);
+  const FS=SCREEN_FS/KSAFE;
   const LH=MOBILE?Math.max(FS+2,Math.round(FS*1.12)):Math.max(FS+1,Math.round(FS*1.06));
 
   ctx.save(); ctx.scale(K,K); ctx.translate(ox,oy); ctx.globalAlpha=alpha;
   const AW=W/K, gmx=S.mx/K, gmy=S.my/K;
 
-  /* ① 先筛「启用 + 可见」，这一步以前在截断之后，所以列表全被未启用模块占死 */
-  const live=[], boundLive=[], allLive=[];
+  /* ① 唯一筛选条件：模块 on。用户明确要求「只要打开了就显示」。
+   * 删掉了三处造成漏显的旧过滤：
+   *   - animList<=0.004：刚开启的模块要等好几帧淡入才进列表，看着像"开了没反应"；
+   *   - modVisible(m)：老存档 Visible=0/false 就把模块藏掉，与"开即显示"冲突；
+   *   - bound && key===0：没绑键的模块被 Visibility=Bound 排除。
+   * Bound 现在只影响排序优先级（已绑定置顶），不再删行。 */
+  const live=[], boundLive=[];
   const now=Date.now();
   for(let i=0;i<MODS.length;i++){
     const m=MODS[i];
     if(m.on&&!m.__alWasOn) m.__alOnAt=now;
     m.__alWasOn=m.on;
     if(!m.on) continue;
-    if(m.animList<=0.004) continue;
-    if(!modVisible(m)) continue;
-    allLive.push(m);
-    if(m.key!==0) boundLive.push(m);
-    if(bound&&m.key===0) continue;
     live.push(m);
+    if(m.key!==0) boundLive.push(m);
   }
-  /* Bound 模式下没绑任何键却开着列表：回退到 All / 已绑定模块。
-     以前这里直接空列表，用户看到的就是"ArrayList 显示不了模块"。 */
-  if(bound&&!live.length) for(const m of (boundLive.length?boundLive:allLive)) live.push(m);
 
   /* ② 量宽 + 截断 */
   const rightPad=(mode==='Bar'||mode==='Split')?7:0;
@@ -5884,10 +5898,20 @@ function drawArrayList(dt){
     return {m:m,name:name,suff:suff,w:w};
   });
 
-  /* ③ 先排序再截断，保证进榜的都是真在跑的模块 */
-  if(sortMode==='Name') prepared.sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  else if(sortMode==='Recent') prepared.sort((a,b)=>((b.m.__alOnAt||0)-(a.m.__alOnAt||0))||(b.w-a.w));
-  else prepared.sort((a,b)=>b.w-a.w);
+  /* ③ 先排序再截断。5 种排列方式：
+   *   Length（默认）= 模块名称字符数降序，即用户要的「按名称长度排列」；
+   *   Width = 像素宽度降序；Name = 字母序；Recent = 最近启用优先；
+   *   Category = 按分类分组、组内按名称长度。
+   * Bound 模式下已绑键模块置顶，只影响顺序，不再删行。 */
+  const nameLen=p=>String((p.m&&p.m.name)||p.name||'').length;
+  prepared.sort((a,b)=>{
+    if(bound&&((a.m.key!==0)?1:0)!==((b.m.key!==0)?1:0)) return (b.m.key!==0)?1:-1;
+    if(sortMode==='Name') return String(a.name).localeCompare(String(b.name));
+    if(sortMode==='Recent') return ((b.m.__alOnAt||0)-(a.m.__alOnAt||0))||(nameLen(b)-nameLen(a));
+    if(sortMode==='Category') return String(a.m.cat||'').localeCompare(String(b.m.cat||''))||(nameLen(b)-nameLen(a));
+    if(sortMode==='Width') return b.w-a.w;
+    return nameLen(b)-nameLen(a)||(b.w-a.w);
+  });
   if(prepared.length>maxRows) prepared.length=maxRows;
 
   /* ④ 排位：固定行距，动画只影响透明度与横向入场 */
@@ -6003,18 +6027,18 @@ register({
   settings:[
     {t:"n",n:"Blur Strength",d:"The strength of the blur.",v:0.0,min:0.0,max:10.0,step:0.1},
     {t:"e",n:"Display",d:"Outline style",v:2,vals:["Outline","Bar","Split","None"]},
-    {t:"e",n:"Visibility",d:"Module visibility",v:0,vals:["All","Bound"]},
+    {t:"e",n:"Visibility",d:"Bound 仅把已绑键模块置顶；不再隐藏任何开启的模块",v:0,vals:["All","Bound"]},
     {t:"b",n:"Render Mode",d:"Renders the module mode next to the module name",v:1},
     {t:"b",n:"Glow",d:"Enables glow",v:1},
     {t:"n",n:"Glow Strength",d:"The strength of the glow",v:1.0,min:0.5,max:1.0,step:0.1},
-    {t:"n",n:"Scale",d:"List size (1.0 = 25px 字号)",v:0.85,min:0.2,max:2.0,step:0.05},
+    {t:"n",n:"Scale",d:"列表字号（屏幕像素，1.0 = 25px，下限 16px）",v:1.0,min:0.2,max:2.0,step:0.05},
     {t:"b",n:"Gradient Text",d:"逐字彩虹流动（字内渐变，随主题色流动）",v:1},
     {t:"n",n:"Gradient Spread",d:"相邻字符的色相差（越大过渡越快）",v:3.0,min:0.5,max:24.0,step:0.5},
     {t:"n",n:"Opacity",d:"List opacity",v:1.0,min:0.0,max:1.0,step:0.05},
     {t:"n",n:"Offset X",d:"Shift left (-) / right (+)",v:0,min:-200,max:200,step:1},
     {t:"n",n:"Offset Y",d:"Shift up (-) / down (+)",v:0,min:-300,max:300,step:1},
-    {t:"n",n:"Max Rows",d:"How many modules are listed",v:12,min:1,max:40,step:1},
-    {t:"e",n:"Sort By",d:"Width 按名字宽度 / Name 按名称 / Recent 最近启用优先",v:0,vals:["Width","Name","Recent"]},
+    {t:"n",n:"Max Rows",d:"最多显示行数（0 = 不限）",v:64,min:0,max:200,step:1},
+    {t:"e",n:"Sort By",d:"Length 按名称长度 / Width 按像素宽 / Name 按字母 / Recent 最近启用 / Category 按分类",v:0,vals:["Length","Width","Name","Recent","Category"]},
     {t:"e",n:"Align",d:"列表贴左还是贴右",v:0,vals:["Right","Left"]},
     {t:"b",n:"Show Count",d:"列表底部显示 启用数/模块总数",v:0}
   ],
