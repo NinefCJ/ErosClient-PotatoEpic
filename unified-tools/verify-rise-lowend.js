@@ -20,7 +20,10 @@ function read(p) { return fs.readFileSync(path.join(SRC, p), 'utf8'); }
 /* ------------------------------------------------ 1. 源码优化标记 */
 const hud = read('modules/Visual/RiseHud.js');
 const bridge = read('extension/potato-game-bridge.js');
-ok('RiseHud settings snapshot', hud.includes('function syncSettings()') && hud.includes('syncSettings();\n    RNOW'));
+/* 断言对换行符敏感：源码是 CRLF（Git 自动转换），旧断言写死 \n 导致永远失败。
+ * 统一把 \r\n 归一为 \n 再比对，兼容 CRLF/LF 两种检出，消除脆弱空白断言。 */
+const hudN = hud.replace(/\r\n/g, '\n');
+ok('RiseHud settings snapshot', hudN.includes('function syncSettings()') && hudN.includes('syncSettings();\n    RNOW'));
 ok('RiseHud snapshot dirty-check', hud.includes('if (!changed) return;'));
 ok('RiseHud text width cache', hud.includes('const TW_CACHE = new Map()') && hud.includes('const hit=TW_CACHE.get(k)'));
 ok('RiseHud frame clock/theme cache', hud.includes('RNOW = performance.now(); TC = null;') && hud.includes('function themeCached()'));

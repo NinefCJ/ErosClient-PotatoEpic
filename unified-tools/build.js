@@ -66,7 +66,7 @@ const VERIFY = [
   'verify-loginspoof-hardening.js', 'verify-loginspoof-cloak.js',
   'verify-visual-extra.js', 'verify-ui-robustness.js', 'verify-al-gradient.js',
   'verify-arraylist-visible.js', 'verify-arraylist-perf.js', 'verify-clickgui-default.js',
-  'verify-al-scale-rebound.js',
+  'verify-al-scale-rebound.js', 'verify-storage-guard.js',
   'verify-perf-pro.js', 'verify-client-cat.js', 'verify-p2p-exploit.js',
   'verify-net-sniffer.js', 'verify-net-dump-analyzer.js', 'verify-bridge-runtime.js',
   'verify-rise-lowend.js', 'verify-vesper-geom.js', 'verify-impl-fill.js',
@@ -89,9 +89,10 @@ function cmdPack(version) {
   return run('pack-all-plugins.js', [], childEnv(version));
 }
 
-/* 已知历史失败：断言对源码行/空白敏感，自转轴起即失败，与统一化改造无关。
- * 仍会执行并打印，但不计入回归失败；如需修源码可将其从本清单移除。 */
-const KNOWN_LEGACY_FAIL = new Set(['verify-rise-lowend.js']);
+/* 已知历史失败清单：断言对源码行/空白敏感的历史遗留项。
+ * verify-rise-lowend.js 的 CRLF/LF 脆弱断言已修复（归一换行符后比对），
+ * 现已全通过，故从清单移除，恢复验证完整性。当前无 known-legacy 项。 */
+const KNOWN_LEGACY_FAIL = new Set([]);
 
 function verifyScript(script, env) {
   const r = spawnSync(process.execPath, [path.join(TOOLS, script)], {

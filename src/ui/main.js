@@ -737,6 +737,35 @@ requestAnimationFrame(frame);
     }
   }
 
+  /* 纯文本配置键的安全读写：DEFAULT_KEY 等标量键原先直接访问 localStorage，
+   * 在隐私模式 / 禁用第三方存储 / 跨域 iframe 下 getItem 会抛 SecurityError，
+   * 导致启动路径（1351 行 loadDefaultConfig）整条链崩溃、界面打不开。
+   * 统一走 try 兜底：读失败返回默认、写失败静默忽略，绝不让存储异常中断功能。 */
+  function readText(key, fallback = '') {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null || v === undefined ? fallback : v;
+    } catch (_) {
+      return fallback;
+    }
+  }
+  function writeText(key, value) {
+    try {
+      localStorage.setItem(key, String(value));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  function removeText(key) {
+    try {
+      localStorage.removeItem(key);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function commandInfo(name) {
     const lower = String(name || '').toLowerCase();
     return COMMANDS.find((command) => command.name === lower || command.aliases.includes(lower));
@@ -1160,7 +1189,7 @@ requestAnimationFrame(frame);
   function listConfigs() {
     const configs = readConfigs();
     const names = Object.keys(configs).sort();
-    const defaultName = localStorage.getItem(DEFAULT_KEY) || '';
+    const defaultName = readText(DEFAULT_KEY);
 
     if (names.length === 0) {
       log('No configurations.');
@@ -1185,8 +1214,8 @@ requestAnimationFrame(frame);
     delete configs[name];
     writeConfigs(configs);
 
-    if (localStorage.getItem(DEFAULT_KEY) === name) {
-      localStorage.removeItem(DEFAULT_KEY);
+    if (readText(DEFAULT_KEY) === name) {
+      removeText(DEFAULT_KEY);
     }
 
     log(`Deleted configuration ${name}.`);
@@ -1194,7 +1223,7 @@ requestAnimationFrame(frame);
 
   function setDefaultConfig(name) {
     if (!name) {
-      localStorage.removeItem(DEFAULT_KEY);
+      removeText(DEFAULT_KEY);
       log('Cleared the default configuration.');
       return;
     }
@@ -1204,7 +1233,7 @@ requestAnimationFrame(frame);
       return;
     }
 
-    localStorage.setItem(DEFAULT_KEY, name);
+    writeText(DEFAULT_KEY, name);
     log(`Set the default configuration to ${name}.`);
   }
 
@@ -1348,7 +1377,7 @@ requestAnimationFrame(frame);
 
   loadBinds();
 
-  const defaultConfig = localStorage.getItem(DEFAULT_KEY);
+  const defaultConfig = readText(DEFAULT_KEY);
 
   if (defaultConfig && readConfigs()[defaultConfig]) {
     loadConfig(defaultConfig, true);
