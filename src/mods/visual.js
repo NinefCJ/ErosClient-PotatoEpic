@@ -5807,23 +5807,28 @@ function alFit(text,maxW,fs){
   return s+'\u2026';
 }
 
-/* Scale 默认值迁移：老存档里被写成旧默认 0.8 的一次性改到 0.5，用户自己调过的不动 */
+/* Scale 历史默认值判定：0.5 / 0.8 / 0.85 都是过去几版的默认值。
+ * 这两个层级（迁移 + 每帧读取）必须用同一判据，否则 migrate 打过标后
+ * 存档里的历史值会在 loadConfig 时被重新写回，字号又塌回下限（用户实测 15px）。
+ * 写成共享谓词，彻底消除"迁移打标就再也不纠"的单次失效窗口。 */
+function alIsLegacyScale(v){
+  const n=Number(v);
+  return !Number.isFinite(n)||n<=0
+    ||Math.abs(n-0.5)<1e-6||Math.abs(n-0.8)<1e-6||Math.abs(n-0.85)<1e-6;
+}
+/* Scale 默认值迁移：老存档里是历史默认的一次性改到 1.0，用户自己调过的不动。
+ * 标记升级到 v4：v3 老标记对应用户早已置位，若继续用 v3，历史值永远不会再被纠正。 */
 let _alScaleMig=null;
 function alMigrateScale(){
   if(_alScaleMig!==null) return;
   _alScaleMig=false;
   try{
     let done=false;
-    try{ done=localStorage.getItem('erosclient.al.v3')==='1'; }catch(_){}
+    try{ done=localStorage.getItem('erosclient.al.v4')==='1'; }catch(_){}
     if(done) return;
     const s=alSet('Scale');
-    if(s){
-      const v=Number(s.v);
-      /* 0.5 / 0.8 / 0.85 都是历史默认（那几版字号在新算法下偏小），
-       * 当成"没动过"一次性抬到 1.0（屏幕目标 25px）；用户手动调过的值保留。 */
-      if(!Number.isFinite(v)||v<=0||Math.abs(v-0.8)<1e-6||Math.abs(v-0.5)<1e-6||Math.abs(v-0.85)<1e-6) s.v=1.0;
-    }
-    try{ localStorage.setItem('erosclient.al.v3','1'); }catch(_){}
+    if(s&&alIsLegacyScale(s.v)) s.v=1.0;
+    try{ localStorage.setItem('erosclient.al.v4','1'); }catch(_){}
   }catch(_){}
 }
 
@@ -5852,10 +5857,12 @@ function drawArrayList(dt){
    * 于是 21px 逻辑字在屏幕上只剩 13px —— 就是用户看到的「字号特别小」。 */
   const _scRaw=Number(scS?scS.v:1.0);
   let scale=clamp(Number.isFinite(_scRaw)&&_scRaw>0?_scRaw:1.0,0.2,2);
-  /* 0.85 是上一版默认，老存档即使已跑过旧迁移也会停在 0.85（屏幕 ~21px）。
-   * 这里在读取层再兜一次：历史默认值一律按新默认 1.0（屏幕 25px）处理，
-   * 不写回存储，用户之后手动调到任意值都不受影响。 */
-  if(Math.abs(scale-0.85)<1e-6) scale=1.0;
+  /* 关键修复：历史默认值必须每帧在读取层归一，不能只依赖 alMigrateScale 的一次性标记。
+   * 老用户的 al.v3 标记早已置位，迁移不会再跑；存档里的 0.5/0.8 每次 loadConfig
+   * 被写回 setting.v，若读取层只兜 0.85，0.5 会走到 clamp 下界 → 屏幕 16px（实测 15px）。
+   * 这里用共享判据覆盖 0.5/0.8/0.85/NaN/<=0，一律按新默认 1.0（屏幕 25px）处理。
+   * 用户手动调到任意非历史值（如 1.3、0.7）不受影响，逐帧照常生效。 */
+  if(alIsLegacyScale(scale)) scale=1.0;
   /* 0% 不透明度会让整列消失，看着跟"模块显示不了"一模一样；保底留 5% */
   const alpha=clampN(opS?Number(opS.v):1,0.05,1,1);
   const ox=Number(oxS?oxS.v:0)||0, oy=Number(oyS?oyS.v:0)||0;
@@ -5870,13 +5877,14 @@ function drawArrayList(dt){
   const gradSpread=clampN(gradSpreadS?Number(gradSpreadS.v):3,0.5,24,3);
   const MOBILE=!!window.EROSCLIENT_MOBILE;
   /* 字号按屏幕 CSS 像素给定，再除以 K 换算回逻辑坐标：
-   * 绘制在 ctx.scale(K,K) 里进行，屏幕实际字号 = FS × K。
+   * 绘制在 ctx.scale(K,K) 里进行，屏幕实际字号 = FS × K ≈ SCREEN_FS。
    * 旧代码 FS=max(13,25*scale) 是逻辑值，K≈0.64 时屏幕只剩 ~13px（用户实测 15px）。
-   * 现在屏幕目标字号 SCREEN_FS=clamp(25*scale,16,48)：
-   *   scale 默认 1.0 → 屏幕 25px；最大 2.0 → 48px；Scale 拖到最小也不低于 16px。
+   * 现在屏幕目标字号 SCREEN_FS=clamp(25*scale,20,48)：
+   *   scale 默认 1.0 → 屏幕 25px；最大 2.0 → 48px；下限 20px（从 16 抬高，
+   *   给 K 取整/钳位留安全余量，历史值即便漏归也算 20px，绝不再回到 15px）。
    * FS 仍用于量宽/绘制/命中，三者同源，不会错位。 */
   const KSAFE=(Number.isFinite(K)&&K>0.05)?K:1;
-  const SCREEN_FS=clamp(25*scale,16,48);
+  const SCREEN_FS=clamp(25*scale,20,48);
   const FS=SCREEN_FS/KSAFE;
   const LH=MOBILE?Math.max(FS+2,Math.round(FS*1.12)):Math.max(FS+1,Math.round(FS*1.06));
 
@@ -6061,7 +6069,7 @@ register({
     {t:"b",n:"Render Mode",d:"Renders the module mode next to the module name",v:1},
     {t:"b",n:"Glow",d:"Enables glow",v:1},
     {t:"n",n:"Glow Strength",d:"The strength of the glow",v:1.0,min:0.5,max:1.0,step:0.1},
-    {t:"n",n:"Scale",d:"列表字号（屏幕像素，1.0 = 25px，下限 16px）",v:1.0,min:0.2,max:2.0,step:0.05},
+    {t:"n",n:"Scale",d:"列表字号（屏幕像素，1.0 = 25px，下限 20px）",v:1.0,min:0.2,max:2.0,step:0.05},
     {t:"b",n:"Gradient Text",d:"逐字彩虹流动（字内渐变，随主题色流动）",v:1},
     {t:"n",n:"Gradient Spread",d:"相邻字符的色相差（越大过渡越快）",v:3.0,min:0.5,max:24.0,step:0.5},
     {t:"n",n:"Opacity",d:"List opacity",v:1.0,min:0.0,max:1.0,step:0.05},
