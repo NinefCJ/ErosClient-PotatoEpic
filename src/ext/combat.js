@@ -695,11 +695,11 @@
    * 所以这里往 state 里写字段就能真的生效，且与 GunTweaks 共用、互不覆盖。
    */
   function stepNoSpread(g) {
-    const want = on('nospread');
+    const want = on('nospread') && flag('nospread', 'enabled', false);
 
     if (!want) {
-      /* 关掉时把位清回去。只在已经创建过 state 时清，绝不在这里新建：
-         训练场原版作弊面板走的是 XZ.cheat 原实现，不该被我们覆盖成恒 false。 */
+      /* 关掉时只清 nospread 位；norecoil 由上面的 patchGuns 统一管理，
+         不能在这里一并清掉，否则"只开 No Recoil"会被每帧擦回。 */
       try {
         const XZ0 = XZ();
         const bag0 = XZ0 && XZ0.__erosclientCheat;
@@ -741,9 +741,7 @@
 
     state.nospread = true;
 
-    if (flag('nospread', 'recoil', true)) {
-      state.norecoil = true;
-    }
+    // norecoil 由 patchGuns 统一裁决（NoSpread / GunTweaks / 关闭还原三路合一）
   }
 
   /* ─────────────────────────────────────────────────────────── 注册 */

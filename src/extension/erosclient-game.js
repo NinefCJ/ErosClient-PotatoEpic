@@ -977,33 +977,52 @@
     window.__erosclientCheat = ensureCheatState;
   } catch (_) {}
 
+  function nsRows() {
+    const row = S.nospread || {};
+    return {
+      spread: Boolean(row.enabled),
+      recoil: flag('nospread', 'recoil', true)
+    };
+  }
+
   function patchGuns() {
-    if (!on('guntweaks')) {
-      return;
-    }
-
+    const gt = on('guntweaks');
     const state = ensureCheatState();
+    const XZ = self.XZ || (typeof window !== 'undefined' ? window.XZ : null);
+    const ns = nsRows();
 
-    if (!state) {
-      return;
+    if (state) {
+      state.inf = gt ? Boolean(flag('guntweaks', 'inf', true)) : false;
+      state.norecoil = (gt && Boolean(flag('guntweaks', 'recoil', true))) || (on('nospread') && ns.recoil);
+      state.nospread = (gt && Boolean(flag('guntweaks', 'spread', true))) || (on('nospread') && ns.spread);
+      state.oneshot = gt ? Boolean(flag('guntweaks', 'oneshot', false)) : false;
     }
-
-    state.inf = Boolean(flag('guntweaks', 'inf', true));
-    state.norecoil = Boolean(flag('guntweaks', 'recoil', true)) || on('nospread');
-    state.nospread = Boolean(flag('guntweaks', 'spread', true)) || on('nospread');
-    state.oneshot = Boolean(flag('guntweaks', 'oneshot', false));
 
     /* kick 是"把后坐累加进去"的唯一入口，置空即无后坐；
        关掉时要还原，否则关了模块后坐力也回不来 */
-    const XZ = self.XZ;
-
     if (XZ) {
       const bag = XZ.__erosclientCheat;
 
-      if (state.norecoil) {
+      if (state && state.norecoil) {
         XZ.kick = function () {};
       } else if (bag && typeof bag.kick === 'function' && XZ.kick !== bag.kick) {
         XZ.kick = bag.kick;
+      }
+
+      /* Unlock Attachments：引擎若提供 attMul（配件衰减倍率），开启后取消负向惩罚，
+         关闭时按原指针还原；不碰配件库存与网络请求。 */
+      if (gt && flag('guntweaks', 'attachments', false)) {
+        if (typeof XZ.attMul === 'function' && !XZ.__erosclientAttMul) {
+          const rawAtt = XZ.attMul;
+          XZ.__erosclientAttMul = rawAtt;
+          XZ.attMul = function () {
+            const v = rawAtt.apply(this, arguments);
+            return Number.isFinite(Number(v)) ? Math.max(1, Number(v)) : v;
+          };
+        }
+      } else if (XZ.__erosclientAttMul) {
+        XZ.attMul = XZ.__erosclientAttMul;
+        delete XZ.__erosclientAttMul;
       }
     }
   }
@@ -2003,22 +2022,50 @@
   }
 
   function stepCriticals(g) {
+    const st = store.crit || (store.crit = {});
+    const p = g && g.player;
+
     if (!on('criticals')) {
+      if (st.velBackup && p && p.vel && flag('criticals', 'restore', true)) {
+        p.vel[1] = st.velBackup;
+      }
+      st.velBackup = null;
       return;
     }
-
-    const p = g.player;
 
     if (!p || !p.vel) {
       return;
     }
 
     if (flag('criticals', 'onlyTarget', true) && !g.targetEntity) {
+      if (st.velBackup !== null && st.velBackup !== undefined && flag('criticals', 'restore', true)) {
+        p.vel[1] = st.velBackup;
+        st.velBackup = null;
+      }
       return;
     }
 
-    if (Number(p.vel[1]) > -0.06) {
-      p.vel[1] = -num('criticals', 'strength', 0.12);
+    const rawMode = num('criticals', 'mode', 0);
+    const mode = ['Packet', 'Jump', 'Fall'][Math.round(rawMode)] || 'Packet';
+
+    if (mode === 'Fall') {
+      if (st.velBackup === null || st.velBackup === undefined) {
+        st.velBackup = p.vel[1];
+      }
+      if (Number(p.vel[1]) > -0.06) {
+        p.vel[1] = -num('criticals', 'strength', 0.12);
+      }
+    } else if (mode === 'Jump') {
+      if (p.onGround) {
+        keys(g).Space = true;
+      }
+    } else {
+      if (st.velBackup !== null && st.velBackup !== undefined && flag('criticals', 'restore', true)) {
+        p.vel[1] = st.velBackup;
+        st.velBackup = null;
+      }
+      // Packet：不改本地速度，避免污染服务端位移校验，只标记暴击模式供攻击链读取
+      store.critMode = 'packet';
     }
   }
 
@@ -2042,12 +2089,52 @@
   }
 
   function stepBackTrack(g) {
+    const st = store.bt || (store.bt = { trail: [] });
+
     if (!on('backtrack')) {
+      store.backtrack = null;
+      st.trail.length = 0;
       return;
     }
 
-    // 位置历史由 track() 维护，这里只对外暴露快照，供 ForwardTrack / 显示使用
-    store.backtrack = { delay: num('backtrack', 'delay', 150), at: performance.now() };
+    const aimOnly = flag('backtrack', 'aiming', false);
+
+    if (aimOnly && !(g.mouseBtn && g.mouseBtn[2]) && !g.mouseClicked2) {
+      store.backtrack = null;
+      return;
+    }
+
+    const delay = Math.max(50, num('backtrack', 'delay', 150));
+    const range = Math.max(2, num('backtrack', 'range', 5));
+    const now = performance.now();
+    const list = targets(g, range);
+
+    if (flag('backtrack', 'trail', true)) {
+      for (let i = 0; i < list.length; i += 1) {
+        const e = list[i];
+        if (!e.pos) continue;
+        const last = st.trail.length ? st.trail[st.trail.length - 1] : null;
+        if (!last || last.e !== e || now - last.at > 80) {
+          st.trail.push({ e, at: now, pos: [e.pos[0], e.pos[1], e.pos[2]] });
+        }
+      }
+      while (st.trail.length && now - st.trail[0].at > delay * 3) {
+        st.trail.shift();
+      }
+      if (st.trail.length > 120) {
+        st.trail.splice(0, st.trail.length - 120);
+      }
+    } else {
+      st.trail.length = 0;
+    }
+
+    // 位置历史由 track() 维护，这里对外暴露当前范围内的快照供回防/显示使用
+    store.backtrack = {
+      delay,
+      range,
+      at: now,
+      trail: flag('backtrack', 'trail', true) ? st.trail : null
+    };
   }
 
   function stepForwardTrack(g, dt) {
@@ -2085,7 +2172,9 @@
     }
 
     if (best && flag('forwardtrack', 'aim', true)) {
-      aimTowards(p, [best[0], best[1] + 1.5, best[2]], num('forwardtrack', 'smooth', 8), dt);
+      const pt = num('forwardtrack', 'point', 0);
+      const yOff = pt === 1 ? 0.9 : pt === 2 ? 0.1 : 1.5;
+      aimTowards(p, [best[0], best[1] + yOff, best[2]], num('forwardtrack', 'smooth', 8), dt);
     }
   }
 
@@ -2095,9 +2184,23 @@
       return;
     }
 
+    const st = store.bp || (store.bp = { at: 0 });
+    const interval = 1000 / Math.max(1, num('bulletpredict', 'cps', 12));
+    const now = performance.now();
+
+    if (now - st.at < interval) {
+      return;
+    }
+
+    st.at = now;
+
     const lead = num('bulletpredict', 'lead', 120) / 1000;
     const maxLead = num('bulletpredict', 'maxLead', 3);
     const vertical = flag('bulletpredict', 'vertical', true);
+    const walls = flag('bulletpredict', 'walls', false);
+    const draw = flag('bulletpredict', 'draw', true);
+    const marker = flag('bulletpredict', 'marker', true);
+    const eye = eyeOf(g.player);
     const list = targets(g, num('bulletpredict', 'range', 16));
     const marks = [];
 
@@ -2106,6 +2209,10 @@
       const v = velocityOf(e);
 
       if (!v) {
+        continue;
+      }
+
+      if (!walls && eye && !clearLine(g, eye, [e.pos[0], e.pos[1] + 1, e.pos[2]], true)) {
         continue;
       }
 
@@ -2134,10 +2241,12 @@
       }
 
       e.pos = [e.__bpBase[0] + lx, e.__bpBase[1] + ly, e.__bpBase[2] + lz];
-      marks.push([e.__bpBase[0] + lx, e.__bpBase[1] + ly + 1, e.__bpBase[2] + lz]);
+      if (draw && marker) {
+        marks.push([e.__bpBase[0] + lx, e.__bpBase[1] + ly + 1, e.__bpBase[2] + lz]);
+      }
     }
 
-    store.predict = marks;
+    store.predict = draw ? marks : null;
     restorePredict(g);
   }
 
@@ -2183,6 +2292,10 @@
       }
 
       if (flag('antibot', 'ignoreInvisible', true) && e.invisible) {
+        continue;
+      }
+
+      if (flag('antibot', 'ignoreNamed', false) && typeof e.name === 'string' && e.name.trim()) {
         continue;
       }
 
@@ -8721,10 +8834,83 @@
       num('nametags', 'range', 64),
       num('tracers', 'range', 64),
       num('skeleton', 'range', 64),
+      num('headcircle', 'range', 64),
       num('healthtext', 'range', 64)
     );
 
     const pool = targets(g, range);
+
+    /* ── 2D ESP（Rise 移植）：10 项参数由 riseSync('esp2d') 下发并合入 S.esp2d。
+       全部只在拿到真实血量 / 护甲 / 实体类型后才绘制，不产出占位数字。 */
+    const e2On = on('esp2d');
+    const e2Raw = S.esp2d || {};
+    /* 两条下发通道的键名不同：ui-bridge 快照发 riseEsp*（枚举已转下标），
+       riseSync 发短键（枚举为字符串）。这里统一取值并兼容数字/字符串枚举。 */
+    const e2 = (k, riseKey, fb) => {
+      const v = e2Raw[k] !== undefined && e2Raw[k] !== null ? e2Raw[k] : e2Raw[riseKey];
+      return v === undefined || v === null ? fb : v;
+    };
+    const e2Enum = (k, riseKey, vals, fb) => {
+      const v = e2(k, riseKey, fb);
+
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        return vals[v] !== undefined ? vals[v] : fb;
+      }
+
+      const s = String(v);
+
+      return vals.indexOf(s) >= 0 ? s : fb;
+    };
+    const e2Box = e2Enum('box', 'riseEspBox', ['Normal', 'CS', 'None'], 'Normal');
+    const e2Hp = e2Enum('health', 'riseEspHp', ['Health', 'Standard', 'Gradient', 'None'], 'Health');
+    const e2Armor = Boolean(e2('armor', 'riseEspArmor', false));
+    const e2OnlyTarget = Boolean(e2('targets', 'riseEspTargets', false));
+    const e2Glow = Boolean(e2('glow', 'riseEspGlow', false));
+    const e2Player = Boolean(e2('player', 'riseEspPlayer', true));
+    const e2Invis = Boolean(e2('invisibles', 'riseEspInvis', false));
+    const e2Animals = Boolean(e2('animals', 'riseEspAnimals', false));
+    const e2Mobs = Boolean(e2('mobs', 'riseEspMobs', false));
+    const e2Team = Boolean(e2('teammates', 'riseEspTeam', true));
+    let e2Focus = null;
+
+    try {
+      e2Focus = g.targetEntity || (window.ErosClientAuraTarget && window.ErosClientAuraTarget.ent) || null;
+    } catch (_) {}
+
+    const e2Allow = (e, ally) => {
+      if (!e2On) {
+        return false;
+      }
+
+      if (e2OnlyTarget && (!e2Focus || e2Focus !== e)) {
+        return false;
+      }
+
+      if (ally && !e2Team) {
+        return false;
+      }
+
+      if (!ally && isPlayer(e, p) && !e2Player) {
+        return false;
+      }
+
+      if (e.invisible === true && !e2Invis) {
+        return false;
+      }
+
+      const kind = String(e.kind || e.type || e.mobType || '').toLowerCase();
+
+      if (kind && /animal|pig|cow|sheep|chicken|wolf|horse/.test(kind) && !e2Animals) {
+        return false;
+      }
+
+      if (kind && /mob|zombie|skeleton|creep|monster/.test(kind) && !e2Mobs) {
+        return false;
+      }
+
+      return true;
+    };
+
     const eye = eyeOf(p);
     const probe = { x: 0, y: 0 };
     const parts = [];
@@ -8829,6 +9015,68 @@
               + `top:${(top - 22).toFixed(0)}px;transform:translateX(-50%);white-space:nowrap;`
               + `font:10px Consolas,monospace;color:#FFC46B;text-shadow:0 0 2px #000">`
               + `${bits.join(' · ')}</div>`);
+          }
+        }
+      }
+
+      // —— 2D ESP（Rise 风格血条 / 护甲条 / CS 角框）
+      if (e2Allow(e, ally) && e2Box !== 'None') {
+        const glow = e2Glow ? 'box-shadow:0 0 8px ' + color + ';' : '';
+        const bw = Math.max(1, Math.min(2, Math.round(dhw / 28)));
+
+        if (e2Box === 'CS') {
+          const seg = Math.max(4, Math.min(14, dhw * 0.25));
+          const corners = [
+            [left, top, 1, 1], [left + dhw, top, -1, 1],
+            [left, top + dh, 1, -1], [left + dhw, top + dh, -1, -1]
+          ];
+          for (let c = 0; c < 4; c += 1) {
+            const q = corners[c];
+            parts.push(`<div style="position:absolute;left:${(q[0] + (q[2] < 0 ? -seg : 0)).toFixed(0)}px;`
+              + `top:${(q[1] + (q[3] < 0 ? -bw : 0)).toFixed(0)}px;width:${seg.toFixed(0)}px;`
+              + `height:${bw}px;background:${color};${glow}"></div>`
+              + `<div style="position:absolute;left:${(q[0] + (q[2] < 0 ? -bw : 0)).toFixed(0)}px;`
+              + `top:${(q[1] + (q[3] < 0 ? -seg : 0)).toFixed(0)}px;width:${bw}px;`
+              + `height:${seg.toFixed(0)}px;background:${color};${glow}"></div>`);
+          }
+        } else {
+          parts.push(`<div style="position:absolute;left:${left.toFixed(0)}px;top:${top.toFixed(0)}px;`
+            + `width:${dhw.toFixed(0)}px;height:${dh.toFixed(0)}px;border:${bw}px solid ${color};`
+            + `background:transparent;${glow}box-sizing:border-box;opacity:0.85"></div>`);
+        }
+
+        if (e2Hp !== 'None' && typeof e.health === 'number' && Number.isFinite(e.health)) {
+          const hpFrac = Math.max(0, Math.min(1, e.health / Math.max(1, Number(e.maxHealth) || 20)));
+          const barW = Math.max(8, dhw * 0.72);
+          const barX = headScr[0] - barW / 2;
+          const barY = top + dh + 3;
+          const bg = e2Hp === 'Gradient'
+            ? 'linear-gradient(90deg,#ff4d6d,#ffd24a,#5dff8a)'
+            : (hpFrac > 0.5 ? '#5dff8a' : hpFrac > 0.25 ? '#ffd24a' : '#ff4d6d');
+          parts.push(`<div style="position:absolute;left:${barX.toFixed(0)}px;top:${barY.toFixed(0)}px;`
+            + `width:${barW.toFixed(0)}px;height:${e2Hp === 'Standard' ? 2 : 4}px;`
+            + `background:rgba(0,0,0,.55);box-shadow:0 0 2px #000"></div>`
+            + `<div style="position:absolute;left:${barX.toFixed(0)}px;top:${barY.toFixed(0)}px;`
+            + `width:${(barW * hpFrac).toFixed(0)}px;height:${e2Hp === 'Standard' ? 2 : 4}px;`
+            + `background:${bg};${glow}"></div>`);
+        }
+
+        if (e2Armor && e.inv && typeof e.inv.armorPoints === 'function') {
+          let ap = 0;
+
+          try {
+            ap = Number(e.inv.armorPoints()) || 0;
+          } catch (_) {
+            ap = 0;
+          }
+
+          if (ap > 0) {
+            const barW = Math.max(8, dhw * 0.72);
+            const barX = headScr[0] - barW / 2;
+            const barY = top + dh + (e2Hp !== 'None' ? 9 : 3);
+            const frac = Math.max(0, Math.min(1, ap / 20));
+            parts.push(`<div style="position:absolute;left:${barX.toFixed(0)}px;top:${barY.toFixed(0)}px;`
+              + `width:${(barW * frac).toFixed(0)}px;height:2px;background:#5ac8ff;${glow}"></div>`);
           }
         }
       }
@@ -9069,9 +9317,16 @@
           const width = num('blockhighlight', 'width', 2);
           const edges = [[0,1],[1,3],[3,2],[2,0],[4,5],[5,7],[7,6],[6,4],[0,4],[1,5],[2,6],[3,7]];
           const lines = edges.map(([a, b]) => `<line x1="${(scr[a][0] - OX).toFixed(0)}" y1="${(scr[a][1] - OY).toFixed(0)}" x2="${(scr[b][0] - OX).toFixed(0)}" y2="${(scr[b][1] - OY).toFixed(0)}" stroke="#FFE53B" stroke-width="${width}" stroke-opacity="${na}"/>`).join('');
+          let fills = '';
+
+          if (flag('blockhighlight', 'fill', false)) {
+            const faces = [[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[0,2,6,4],[1,3,7,5]];
+            const fo = Math.max(0.04, Math.min(0.35, na * 0.18));
+            fills = faces.map((f) => `<polygon points="${f.map((k) => (scr[k][0] - OX).toFixed(0) + ',' + (scr[k][1] - OY).toFixed(0)).join(' ')}" fill="#FFE53B" fill-opacity="${fo.toFixed(3)}"/>`).join('');
+          }
 
           parts.push(`<svg style="position:absolute;left:${OX.toFixed(0)}px;top:${OY.toFixed(0)}px;`
-            + `width:${W}px;height:${H}px;overflow:visible">${lines}</svg>`);
+            + `width:${W}px;height:${H}px;overflow:visible">${fills}${lines}</svg>`);
         }
       }
     }
@@ -9086,28 +9341,79 @@
     overlay.__on = parts.length > 0;
   }
 
-  function stepOneShot() {
-    const XZ = self.XZ;
+  /* 当前手持枪械在 XZ.guns 里的键；拿不到时返回 null，不盲改全表 */
+  function currentGunKey(g) {
+    try {
+      const api = self.XZ;
+      const inv = g && g.player && g.player.inv;
+      const st = inv && (inv.held || (Array.isArray(inv.slots) ? inv.slots[inv.sel] : null));
+      return st && api && typeof api.key === 'function' ? api.key(st) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
-    // 关闭态：先把备份还原。以前这段在 `if (!XZ) return` 之后，
-    // 关闭 oneshot 时若 XZ 恰好不可用，备份就再也不会还原，枪械伤害永久停留在修改值。
-    if (!on('oneshot')) {
-      if (store.oneShotBackup && XZ && XZ.guns && flag('oneshot', 'restore', true)) {
-        for (const k of Object.keys(store.oneShotBackup)) {
-          if (XZ.guns[k]) {
-            XZ.guns[k].dmg = store.oneShotBackup[k];
+  /* OneShot 与 GunTweaks.Damage Scale 共用唯一伤害写入口：
+     两份实现各存一份备份会互相把缩放值当原值记下，关闭后永久停在高伤害。 */
+  function applyGunDamage() {
+    const XZ = self.XZ;
+    const guns = XZ && XZ.guns;
+    const one = on('oneshot');
+    const gt = on('guntweaks');
+
+    if (!one && !gt) {
+      if (store.dmgBackup && guns && flag('oneshot', 'restore', true)) {
+        for (const k of Object.keys(store.dmgBackup)) {
+          if (guns[k] && typeof guns[k].dmg === 'number') {
+            guns[k].dmg = store.dmgBackup[k];
           }
         }
-        store.oneShotBackup = null;
+        store.dmgBackup = null;
       }
       return;
     }
 
-    if (!XZ) {
+    if (!guns) {
       return;
     }
 
-    const dmg = num('oneshot', 'damage', 999);
+    const oneAll = flag('oneshot', 'allGuns', true);
+    const oneKey = oneAll ? null : currentGunKey(game());
+    const scale = gt ? Math.max(0.1, Math.min(20, num('guntweaks', 'damage', 100) / 100)) : 1;
+    const oneDmg = num('oneshot', 'damage', 999);
+    const backup = store.dmgBackup || (store.dmgBackup = Object.create(null));
+
+    for (const k of Object.keys(guns)) {
+      const gun = guns[k];
+
+      if (!gun || typeof gun.dmg !== 'number') {
+        continue;
+      }
+
+      if (backup[k] === undefined) {
+        backup[k] = gun.dmg;
+      }
+
+      let target = backup[k];
+
+      if (gt) {
+        target = target * scale;
+      }
+
+      if (one && (oneAll || (oneKey !== null && k === oneKey))) {
+        target = oneDmg;
+      }
+
+      gun.dmg = target;
+    }
+  }
+
+  function stepOneShot() {
+    const XZ = self.XZ;
+
+    if (!XZ) {
+      return;
+    }
 
     if (flag('oneshot', 'cheat', true) && typeof XZ.cheat === 'function' && !XZ.__erosclientCheat) {
       const base = XZ.cheat;
@@ -9116,28 +9422,7 @@
       };
     }
 
-    const guns = XZ.guns;
-
-    if (!guns) {
-      return;
-    }
-
-    const backup = store.oneShotBackup || (store.oneShotBackup = Object.create(null));
-    const keys = Object.keys(guns);
-
-    for (let i = 0; i < keys.length; i += 1) {
-      const gun = guns[keys[i]];
-
-      if (!gun || typeof gun.dmg !== 'number') {
-        continue;
-      }
-
-      if (backup[keys[i]] === undefined) {
-        backup[keys[i]] = gun.dmg;
-      }
-
-      gun.dmg = dmg;
-    }
+    applyGunDamage();
   }
 
   // -------------------------------------------------------------------------
@@ -9838,7 +10123,10 @@
     // 射速 / 换弹时间写回去。以前在 `if (!guns) return` 之后，关闭瞬间枪械表
     // 尚未就绪就会永久停留在修改值。
     if (!rapid && !reload) {
-      if (store.gunBackup && guns && flag('rapidfire', 'restore', true) === true) {
+      if (store.gunBackup && guns) {
+        const restRate = flag('rapidfire', 'restore', true);
+        const restDur = flag('fastreload', 'restore', true);
+
         for (const k of Object.keys(store.gunBackup)) {
           const gun = guns[k];
           const bk = store.gunBackup[k];
@@ -9847,16 +10135,18 @@
             continue;
           }
 
-          if (bk.rate !== undefined) {
+          if (restRate && bk.rate !== undefined) {
             gun.rate = bk.rate;
           }
 
-          if (bk.dur !== undefined) {
+          if (restDur && bk.dur !== undefined) {
             gun.dur = bk.dur;
           }
         }
 
-        store.gunBackup = null;
+        if (restRate && restDur) {
+          store.gunBackup = null;
+        }
       }
 
       return;
@@ -9870,6 +10160,9 @@
     const mult = Math.max(1, num('rapidfire', 'mult', 3));
     const cut = Math.max(0.1, Math.min(0.95, num('fastreload', 'cut', 70) / 100));
     const minMs = Math.max(20, num('fastreload', 'minMs', 80));
+    const rapidAll = flag('rapidfire', 'allGuns', true);
+    const reloadAll = flag('fastreload', 'allGuns', true);
+    const curKey = (!rapidAll || !reloadAll) ? currentGunKey(game()) : null;
 
     for (const key of Object.keys(guns)) {
       const gun = guns[key];
@@ -9880,11 +10173,11 @@
 
       const bk = backup[key] || (backup[key] = { rate: gun.rate, dur: gun.dur });
 
-      if (rapid && Number.isFinite(bk.rate)) {
+      if (rapid && (rapidAll || (curKey !== null && key === curKey)) && Number.isFinite(bk.rate)) {
         gun.rate = Math.max(0.05, bk.rate / mult);
       }
 
-      if (reload && Number.isFinite(bk.dur)) {
+      if (reload && (reloadAll || (curKey !== null && key === curKey)) && Number.isFinite(bk.dur)) {
         gun.dur = Math.max(minMs, Math.round(bk.dur * (1 - cut)));
       }
     }
@@ -9992,6 +10285,16 @@
     if (!list.length) {
       return;
     }
+
+    const st = store.atHit || (store.atHit = {});
+    const interval = 1000 / Math.max(1, num('hitscan', 'cps', 12));
+    const now = performance.now();
+
+    if (now - (st.hitscan || 0) < interval) {
+      return;
+    }
+
+    st.hitscan = now;
 
     const max = Math.max(1, num('hitscan', 'maxTargets', 1));
 
@@ -10462,12 +10765,21 @@
 
     const now = performance.now();
     const st = store.atTrg || (store.atTrg = { at: 0 });
+    const delay = Math.max(0, num('triggerbot', 'fireDelay', 0));
+    const interval = Math.max(1000 / Math.max(1, num('triggerbot', 'cps', 12)), delay);
 
-    if (now - st.at < 1000 / Math.max(1, num('triggerbot', 'cps', 12))) {
+    if (now - st.at < interval) {
       return;
     }
 
     st.at = now;
+
+    if (!flag('triggerbot', 'autoAttack', true)) {
+      store.triggerTarget = t;
+      return;
+    }
+
+    store.triggerTarget = null;
 
     try {
       chargeHit(g.player);
@@ -10480,7 +10792,14 @@
   }
 
   function stepCrouchShot(g) {
+    const st = store.crouch || (store.crouch = {});
+
     if (!on('crouchshot')) {
+      if (st.ours && g) {
+        keys(g).ShiftLeft = false;
+        st.ours = false;
+        st.since = 0;
+      }
       return;
     }
 
@@ -10491,11 +10810,34 @@
     }
 
     if (flag('crouchshot', 'ground', true) && !p.onGround) {
+      if (st.ours) {
+        keys(g).ShiftLeft = false;
+        st.ours = false;
+        st.since = 0;
+      }
       return;
     }
 
+    const hold = Math.max(0, num('crouchshot', 'hold', 0));
+    const restore = flag('crouchshot', 'restore', true);
+
     if (g.targetEntity) {
-      keys(g).ShiftLeft = true;
+      const now = performance.now();
+
+      if (!st.since) {
+        st.since = now;
+      }
+
+      if (now - st.since >= hold) {
+        keys(g).ShiftLeft = true;
+        st.ours = true;
+      }
+    } else if (restore && st.ours) {
+      keys(g).ShiftLeft = false;
+      st.ours = false;
+      st.since = 0;
+    } else if (!g.targetEntity) {
+      st.since = 0;
     }
   }
 
@@ -10860,6 +11202,35 @@
 
     diag.cfg += 1;
 
+    /* Rise 移植通道：riseSync() 把 2D ESP / TEST / UnLock 的参数按模块名
+       发到 rise-combat / rise-misc。此前游戏侧没有任何监听，这些面板设置
+       全部石沉大海。统一合入 S[module]，让 stepESP 等 step 直接消费。 */
+    if ((data.channel === 'rise-combat' || data.channel === 'rise-misc')
+      && typeof data.module === 'string' && data.module) {
+      const row = Object.assign({}, S[data.module] || {});
+
+      if (data.enabled !== undefined) {
+        row.on = Boolean(data.enabled);
+      }
+
+      for (const key of Object.keys(data)) {
+        if (key === 'channel' || key === 'type' || key === 'module' || key === 'enabled') {
+          continue;
+        }
+
+        const v = data[key];
+
+        if (v === null || v === undefined) {
+          continue;
+        }
+
+        row[key] = v;
+      }
+
+      S[data.module] = row;
+      return;
+    }
+
     // 批量格式
     if (data.map && typeof data.map === 'object') {
       for (const id of Object.keys(data.map)) {
@@ -10934,7 +11305,9 @@
       return;
     }
 
-    if (typeof data.channel === 'string' && data.channel.indexOf('erosclient') === 0) {
+    if (typeof data.channel === 'string'
+      && (data.channel.indexOf('erosclient') === 0
+        || data.channel === 'rise-combat' || data.channel === 'rise-misc')) {
       applyConfig(data);
     }
   });

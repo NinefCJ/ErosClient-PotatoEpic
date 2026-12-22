@@ -338,7 +338,8 @@ try{
       B('Spread', 'spread', '显示实时散布角与射速', 1),
       B('Recoil', 'recoil', '显示后坐力与已压下的角度', 1),
       N('Size', 'size', 1, 0.5, 2.5, 0.05, '面板字号缩放'),
-      B('Authority', 'authority', '显示当前房的弹道权威（服务端复算 / 本地上报）', 1)
+      B('Authority', 'authority', '显示当前房的弹道权威（服务端复算 / 本地上报）', 1),
+      B('Gate', 'gate', '显示 SpreadGate 实测散布锥角与收放状态（无实测数据时自动隐藏）', 1)
     ]
   });
 

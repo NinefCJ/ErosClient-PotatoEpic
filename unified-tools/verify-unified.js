@@ -173,7 +173,8 @@ ok('island expanded height', u.includes('Math.round(218*k)'));
 /* NoSpread 必须走共享 cheat state（只写 cheatOf 在联机无效） */
 ok('cheat state shared', u.includes('window.__erosclientCheat = ensureCheatState') && u.includes('window.__erosclientCheat()'));
 ok('nospread uses shared state', u.includes("state.nospread = true") && u.includes("bag0.state.nospread = false"));
-ok('guntweaks OR nospread', u.includes("state.nospread = Boolean(flag('guntweaks', 'spread', true)) || on('nospread')"));
+ok('guntweaks OR nospread', u.includes("state.nospread = (gt && Boolean(flag('guntweaks', 'spread', true))) || (on('nospread') && ns.spread)")
+  && u.includes('spread: Boolean(row.enabled)'));
 ok('shot authority badge', u.includes("authority = 'SRV'") && u.includes('弹道：服务端复算'));
 ok('nospread room caveat', u.includes('match.srv') && u.includes('SpreadGate'));
 /* 官方服那套：SpreadGate 三判据 + RecoilControl 闭环 */
@@ -431,13 +432,17 @@ ok('game api accessor exposed', cfx.includes('window.__erosclientGameAPI = funct
   && cfx.includes('out.shot = api.lastShot;'));
 ok('fx stats headshot count', cfx.includes('heads: FX.hits.filter((h) => h.hs).length'));
 
-/* 第十六轮：oneshot 关闭态还原不依赖 XZ 可用 */
+/* 第十六轮：oneshot 关闭态还原不因 XZ 暂不可用而丢失备份。
+   现由 applyGunDamage 统一持有 store.dmgBackup：guns 不存在时直接 return，
+   备份不清空，XZ 恢复后的下一帧仍能把原伤害写回。 */
 ok('oneshot restore before XZ guard', (() => {
-  const i = gsrc.indexOf('function stepOneShot()');
-  const block = gsrc.slice(i, i + 1100);
-  const off = block.indexOf("if (!on('oneshot'))");
-  const guard = block.indexOf('if (!XZ) {');
-  return off >= 0 && guard >= 0 && off < guard;
+  const i = gsrc.indexOf('function applyGunDamage()');
+  const block = gsrc.slice(i, i + 1400);
+  const off = block.indexOf("if (!one && !gt)");
+  const backup = block.indexOf('store.dmgBackup');
+  const gunGuard = block.indexOf('if (!guns)');
+  return off >= 0 && backup >= 0 && gunGuard > off
+    && gsrc.slice(gsrc.indexOf('function stepOneShot()'), gsrc.indexOf('function stepOneShot()') + 700).includes('applyGunDamage();');
 })());
 ok('rapidfire restore before guns guard', (() => {
   const i = gsrc.indexOf('function stepGunStats()');

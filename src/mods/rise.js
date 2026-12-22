@@ -15,19 +15,33 @@
  * ═══════════════════════════════════════════════════════════════════════════ */
 try {
 
-/* ---------- 通用：向游戏 iframe 同步 rise 风格配置 ---------- */
+/* ---------- 通用：向游戏 iframe / 同窗直注同步 rise 风格配置 ---------- */
 const RISE_GAME_ORIGIN='https://www.bilibilitoy.com';
+function riseIsGameLocation(){
+  try{
+    if(typeof ErosClientGames!=='undefined'&&ErosClientGames.isGameFrameLocation(location))return true;
+    const u=new URL(location.href);
+    return u.origin===RISE_GAME_ORIGIN&&u.pathname.indexOf('/toy/potatoepic/')===0;
+  }catch(_){return false;}
+}
 function riseFindFrame(){
+  // 与 ui-bridge.js / module-kit.js 对齐：userscript 直注游戏页时没有子 iframe，
+  // 目标窗口就是 window 自己；否则 riseSync 永远不发，2D ESP / TEST 的参数全部失效。
+  if(riseIsGameLocation())return {contentWindow:window,same:true};
   for(const f of document.querySelectorAll('iframe')){
-    try{if(String(f.src||'').includes('/toy/potatoepic/'))return f;}catch(_){}
+    try{if(String(f.src||'').includes('/toy/potatoepic/'))return {contentWindow:f.contentWindow,same:false};}catch(_){}
   }
   return null;
 }
+function riseTarget(){
+  const f=riseFindFrame();
+  return f&&f.contentWindow?{win:f.contentWindow,origin:f.same?'*':RISE_GAME_ORIGIN}:null;
+}
 function riseSync(mod,moduleKey,extra){
-  const f=riseFindFrame(); if(!f||!f.contentWindow)return;
+  const t=riseTarget(); if(!t)return;
   const cfg={channel:'rise-combat',type:'config',module:moduleKey,enabled:!!(mod&&mod.on)};
   if(extra)Object.assign(cfg,extra);
-  try{f.contentWindow.postMessage(cfg,RISE_GAME_ORIGIN);}catch(_){}
+  try{t.win.postMessage(cfg,t.origin);}catch(_){}
 }
 
 /* ---------- CookieLogin：token 文件注入 Bilibili cookie ---------- */
@@ -257,8 +271,8 @@ function riseSyncUnlock(){
   const mode=m.settings.find(x=>x.n==='Mode');
   const cfg={channel:'rise-misc',type:'config',module:'unlock',enabled:!!m.on,
     mode:mode&&mode.vals?mode.vals[mode.v||0]:'全部'};
-  const f=riseFindFrame(); if(!f||!f.contentWindow)return;
-  try{f.contentWindow.postMessage(cfg,RISE_GAME_ORIGIN);}catch(_){}
+  const t=riseTarget(); if(!t)return;
+  try{t.win.postMessage(cfg,t.origin);}catch(_){}
 }
 register({
   name:'UnLock',
