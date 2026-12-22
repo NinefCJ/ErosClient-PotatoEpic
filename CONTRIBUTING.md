@@ -8,16 +8,17 @@
 
 | 工具 | 版本 | 用途 |
 |---|---|---|
-| Node.js | ≥ 18 | 构建 / 验证 / 冒烟 / 审计 |
-| Python | ≥ 3.8 | 仅用于打 zip（`zip-erosclient-1926.py`） |
+| Node.js | ≥ 18 | 构建 / 打包 / 安装器生成 / 验证 / 冒烟 / 审计（零第三方 npm 依赖） |
+| Python | ≥ 3.8 | 仅打包辅助 `unified-tools/zip-dir.py`，由 Node CLI 自动调用 |
 
 ```bash
 git clone https://github.com/NinefCJ/ErosClient-PotatoEpic.git
 cd ErosClient-PotatoEpic
-node unified-tools/verify-unified.js   # 先跑一遍，确认基线是绿的
+node unified-tools/build.js all         # 一键跑完 build → pack → smoke → verify → doctor
 ```
 
-Windows 用 `erosclient-unified/build.bat` 一次跑完 build → verify → smoke。
+Windows 可直接双击根目录 `build-all.bat`（Git Bash / macOS / Linux 用 `./build-all.sh`）；
+`erosclient-unified/build.bat` 为兼容入口，委托同一条流水线。
 
 ### 扩展骨架
 
@@ -40,8 +41,8 @@ segments.game[*]                               →  __bundle-game.js（游戏世
 modules/ 下 STANDALONE 里的文件                →  直接复制进扩展根目录
 ```
 
-- **版本号只有一个来源**：`erosclient-unified/tools/segments.json` 的 `version`。
-  改版本只改这一处，build / verify 一起跟。
+- **版本号只有一个来源**：`erosclient-unified/tools/segments.json` 的 `version`；
+  `unified-tools/lib/config.js` 负责把版本与产物路径派生给所有脚本。改版本只改这一处。
 - `segments.json` 的三个列表 `userscript` / `ui` / `game` 就是拼接顺序。
   同一文件出现在多个列表是正常的（例如 `ext/plus-aura.js` 同时在 userscript 与 game）。
 
@@ -91,11 +92,20 @@ window.__erosclientDeep.onDraw((ctx, g) => {
 });
 ```
 
-### 3.4 加完自检
+### 3.4 默认关闭与真实数据门控（强制）
+
+- 新增 **Combat / Visual** 模块一律 `defaultOn: false`；仅 Client 分类的界面基础模块可默认开启。
+- HUD 绘制必须先过 `window.__erosStatusFresh()`（心跳未到或过期 >1200ms 直接 return），
+  再检查本模块所需字段确实有游戏侧真实值；禁止输出 `0`、`—`、`solo` 等占位假读数。
+- 设置项键 `k` 必须与运行时 `flag('<id>', '<k>')` / `num('<id>', '<k>')` 逐字一致，
+  并跑 `node unified-tools/audit-config-coverage.js` 核对 UI 键与游戏侧消费键无失配。
+- 帧桥发送按同窗 / iframe 分流：同窗用 `'*'`，iframe 保留宿主 origin，不要写死主站域名。
+
+### 3.5 加完自检
 
 - 在 `unified-tools/verify-unified.js` 的模块名列表里加一行断言；
-- 跑 `build.bat`（或三条 node 命令）；
-- 确认 `audit-dups.js` 没有重名。
+- 跑 `node unified-tools/build.js all`（一键 build → pack → smoke → verify → doctor）；
+- 确认 `audit-dups.js` 没有重名、`doctor` 无硬编码残留。
 
 ---
 
@@ -146,14 +156,12 @@ build: 构建脚本改为相对仓库根，支持 EROSCLIENT_BASE
 
 ## 7. 提交前检查清单
 
-- [ ] `node unified-tools/build-unified.js` 通过
-- [ ] `node unified-tools/verify-unified.js` → `FAILURES: 0`
-- [ ] `node unified-tools/smoke-unified.js` → `SMOKE FAILURES: 0`
-- [ ] `node unified-tools/audit-dups.js` → 无 DUPLICATE NAMES / IDS
+- [ ] `node unified-tools/build.js all`（或 `build-all.bat` / `./build-all.sh`）全绿，doctor OK
+- [ ] `audit-dups.js` → 无 DUPLICATE NAMES / IDS；`audit-config-coverage.js` 无新增失配键
 - [ ] `name:` 全局重名 0（新模块尤其容易撞到历史模块名）
-- [ ] 新模块在 `segments.json` 对应列表里登记
+- [ ] 新模块在 `segments.json` 对应列表里登记；Combat / Visual 默认关闭且有真实数据门控
 - [ ] 改动说明写进 `erosclient-docs/` 对应版本文档；大改动同步进 `CHANGELOG.md`
-- [ ] 没有把产出的 `erosclient-<version>/` 或 `*.zip` 加进 git
+- [ ] 没有把产出的 `erosclient-<version>/`、`*.zip` 或 `artifacts/*.json` 加进 git
 
 ---
 

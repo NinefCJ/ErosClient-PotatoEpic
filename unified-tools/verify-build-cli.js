@@ -66,5 +66,28 @@ const r = spawnSync(process.execPath, ['-e',
   { cwd: C.ROOT, encoding: 'utf8', env: Object.assign({}, process.env, { EROSCLIENT_VERSION: '7.7.7' }) });
 ok('env 覆盖版本', (r.stdout || '').trim() === '7.7.7|ErosClient-v7.7.7', (r.stdout || '').trim());
 
+/* F. 外围设施一致性：文档版本、一键入口、过期脚本清理 */
+const ROOT = C.ROOT;
+const readRoot = (f) => fs.existsSync(path.join(ROOT, f)) ? fs.readFileSync(path.join(ROOT, f), 'utf8') : '';
+const V = C.SEGS.version;
+const readme = readRoot('README.md');
+const readmeTxt = readRoot('README.txt');
+const changelog = readRoot('CHANGELOG.md');
+const contributing = readRoot('CONTRIBUTING.md');
+const gitignore = readRoot('.gitignore');
+const legacyBat = readRoot(path.join('erosclient-unified', 'build.bat'));
+
+ok('README.md 版本与版本源一致', readme.includes('当前版本：**' + V + '**'));
+ok('README.md 标注一键安装器', readme.includes('ErosClient-v' + V + '-Installer.zip') && readme.includes('一键安装.bat'));
+ok('README.md 默认主题为 Fatality', /Fatality（默认）/.test(readme));
+ok('README.txt 已脱离 Solstice 旧文案', readmeTxt.includes('ErosClient v' + V) && !readmeTxt.includes('solstice-unified'));
+ok('CHANGELOG.md 含当前版本发版段', changelog.includes('## ' + V + '（正式发版）'));
+ok('CONTRIBUTING.md 指向统一一键流水线', contributing.includes('build.js all') && !contributing.includes('zip-erosclient-1926.py'));
+ok('一键入口齐全', ['build-all.bat', 'build-all.sh', path.join('erosclient-unified', 'build.bat')].every((f) => fs.existsSync(path.join(ROOT, f))));
+ok('兼容入口委托统一流水线', legacyBat.includes('build-all.bat'));
+ok('zip 工具已统一收拢', fs.existsSync(path.join(TOOLS, 'zip-dir.py')) && !fs.existsSync(path.join(ROOT, 'zip-erosclient-1926.py')) && !fs.existsSync(path.join(ROOT, 'zip-solstice-1926.py')));
+ok('版本文档齐全', [V + '-版本总览.md', V + '-自动安装器.md', '交付总览.md'].every((f) => fs.existsSync(path.join(ROOT, 'erosclient-docs', f))));
+ok('gitignore 忽略动态审计输出', gitignore.includes('artifacts/*.json'));
+
 console.log('\nRESULT: PASS ' + pass + ' / FAIL ' + fail);
 process.exit(fail ? 1 : 0);

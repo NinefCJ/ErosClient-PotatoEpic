@@ -1,21 +1,29 @@
-# Solstice v1.0.0 统一源码
+# ErosClient v1.0.3 — 统一源码与工具链
 
-本包为统一分段源码 + 构建工具链，可独立重建全部产物。
+《土豆史诗》（PotatoEpic）浏览器客户端增强包。一份源码产出油猴脚本与
+Chrome / Firefox / Mobile / MV2 四端扩展，并附零基础自动安装器。
+
+## 零基础安装（普通用户只看这一段）
+1. 在 Release 下载 ErosClient-v1.0.3-Installer.zip
+2. 解压后双击「一键安装.bat」
+3. 等待完成，以后从桌面 ErosClient-* 快捷方式启动浏览器进入游戏
 
 ## 目录
-- `src/` — 34 个分段源文件（userscript / game bundle / ui bundle 的共同来源）
-- `solstice-unified/tools/segments.json` — **版本真相源**（version=1.0.0）与分段顺序
-- `unified-tools/` — build / verify / smoke / pack / audit 工具链
-- `zip-solstice-1926.py` — 打包依赖
-- `solstice-docs/` — 文档
+- src/                              分段源码（userscript / game / ui 的共同来源）
+- erosclient-unified/tools/segments.json   版本与分段顺序的唯一真相源（1.0.3）
+- unified-tools/                    构建 / 验证 / 冒烟 / 打包 / 安装器生成工具链
+- unified-tools/lib/config.js       版本与产物路径派生配置
+- erosclient-docs/                  版本说明、接口清单与逆向分析
+- build-all.bat / build-all.sh      一键双击入口
 
-## 重建
-```bash
-node unified-tools/build-unified.js      # 产出 solstice-1.0.0/
-node unified-tools/verify-unified.js     # 全产物验证
-node unified-tools/smoke-unified.js      # 运行时冒烟
-node unified-tools/audit-dups.js         # 重名/id 审计
-node unified-tools/pack-all-plugins.js   # 打 All-Plugins 包
-```
+## 一键重建（开发者）
+    node unified-tools/build.js all
+或双击 build-all.bat（Windows）/ 运行 ./build-all.sh（Git Bash / macOS / Linux）
 
-注意：扩展二进制骨架（manifest/字体/纹理等）不在仓库内，构建脚本通过 SOLSTICE_BASE 环境变量或 segments.json 的 base 字段指向解包后的基准目录。
+流程：build -> pack（All-Plugins + 安装器）-> smoke -> verify（35 脚本）-> doctor
+版本覆盖：node unified-tools/build.js all --version 1.0.3
+
+## 说明
+- 扩展二进制骨架（manifest / 字体 / 纹理）体积大，不进仓库；
+  通过 EROSCLIENT_BASE 或 segments.json 的 base 字段指向解包后的基准目录。
+- 完整文档见 README.md 与 erosclient-docs/。

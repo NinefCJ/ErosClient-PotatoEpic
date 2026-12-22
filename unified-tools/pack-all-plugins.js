@@ -19,7 +19,7 @@ const VERSION = C.VERSION;
 const OUT = C.OUT;
 const STAGE = path.join(require('os').tmpdir(), 'erosclient_allplugins_' + VERSION.replace(/\./g, ''));
 const PY = process.env.PYTHON || 'python';
-const ZIPPY = path.join(ROOT, 'zip-erosclient-1926.py');
+const ZIPPY = path.join(__dirname, 'zip-dir.py');
 
 function rm(p) { if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true }); }
 function cp(a, b) { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(a, b); }

@@ -43,3 +43,7 @@ Thumbs.db
 
 # 工作区记忆与个人配置
 .workbuddy/
+
+# 动态审计输出与安装器临时测试目录（artifacts/browser 下的实验室与截图保留）
+artifacts/*.json
+artifacts/installer-test*/

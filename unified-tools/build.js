@@ -218,6 +218,33 @@ function cmdDoctor() {
   ]);
   for (const f of need) ok(path.basename(f), fs.existsSync(f));
 
+  console.log('[doctor] 外围设施一致性');
+  const rootRead = (f) => {
+    const p = path.join(C.ROOT, f);
+    return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+  };
+  const docV = C.SEGS.version;
+  const readme = rootRead('README.md');
+  const changelog = rootRead('CHANGELOG.md');
+  const readmeTxt = rootRead('README.txt');
+  const contributing = rootRead('CONTRIBUTING.md');
+  const legacyBat = rootRead(path.join('erosclient-unified', 'build.bat'));
+  ok('README.md / CHANGELOG.md / README.txt 版本同步',
+    readme.includes('当前版本：**' + docV + '**') &&
+    changelog.includes('## ' + docV + '（正式发版）') &&
+    readmeTxt.includes('ErosClient v' + docV) && !readmeTxt.includes('solstice-unified'));
+  ok('CONTRIBUTING.md 指向统一一键流水线',
+    contributing.includes('build.js all') && !contributing.includes('zip-erosclient-1926.py'));
+  ok('一键入口齐全且兼容入口委托',
+    ['build-all.bat', 'build-all.sh', path.join('erosclient-unified', 'build.bat')]
+      .every((f) => fs.existsSync(path.join(C.ROOT, f))) && legacyBat.includes('build-all.bat'));
+  ok('版本文档齐全 / zip 工具已统一收拢',
+    [docV + '-版本总览.md', docV + '-自动安装器.md', '交付总览.md']
+      .every((f) => fs.existsSync(path.join(C.DOCS, f))) &&
+    fs.existsSync(path.join(TOOLS, 'zip-dir.py')) &&
+    !fs.existsSync(path.join(C.ROOT, 'zip-erosclient-1926.py')) &&
+    !fs.existsSync(path.join(C.ROOT, 'zip-solstice-1926.py')));
+
   console.log('[doctor] RESULT ' + (fail ? 'FAIL ' + fail : 'OK'));
   return fail ? 1 : 0;
 }

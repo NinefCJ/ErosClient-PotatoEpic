@@ -5,6 +5,33 @@
 
 ---
 
+## 1.0.3（正式发版）
+
+版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.2` 升为 `1.0.3`，
+产物目录 `erosclient-1.0.3/`、文件名 `ErosClient-v1.0.3-*`，tag `v1.0.3` 与 Release 同步发布
+（11 个资产，大小/SHA256 与本地构建一致）。总览见 `erosclient-docs/1.0.3-版本总览.md`。
+
+### 零基础自动安装器（本版主打）
+- 新增 `unified-tools/gen-installer.js`，生成 `Installer.zip`（`一键安装.bat` + UTF-8 BOM `Installer.ps1` + `Installer.sh` + 中文使用说明）、`QuickInstall.bat` 等 4 个安装器产物，纳入一键流水线 `pack` / `verify` / `doctor`。
+- 用户只需下载 1 个 zip、解压、双击 `一键安装.bat`：同目录/Release 取包 → 解压剥离顶层目录 → Chromium 独立 `user-data-dir` + `--load-extension` 桌面快捷方式并自动拉起游戏页；Firefox 独立 profile + `about:debugging` 两步载入指引；兜底保存 userscript。不改动用户原有浏览器配置。详见 `erosclient-docs/1.0.3-自动安装器.md`。
+
+### Combat / Visual 默认关闭与条件显示
+- 修复同窗直注帧桥写死主站 origin 导致 `ErosClientStatus` / `NameTags` / `LevelInfo` / 门控表长期为空的根因；同窗改 `'*'`，iframe 保留宿主校验。
+- `applyConfig` 改为与现有 `S[id]` 合并，消除三通道配置互相抹除；状态总线新增 `fresh` / `caps` / `score` / `worldTime` 与 `__erosStatusFresh()` / `__erosStatusCaps()` 门控。
+- Combat 46 / Visual 55 全部默认关闭；20 个状态 HUD kit、Rise TargetHUD、BPS Counter 仅在取得真实心跳与所需字段后绘制；移除 7 个 Minecraft 遗留假 HUD。`verify-condition-gates.js` 31 PASS。
+
+### 面板参数真实生效
+- `rise.js` 同步通道支持同窗自发自收，游戏侧接收 `rise-combat` / `rise-misc`；`stepESP` 实现 2D ESP 10 项参数并兼容双通道键名。
+- Combat 25+ 项设置键对齐（NoSpread / CrouchShot / OneShot / RapidFire / FastReload / Hitscan / AntiBot / Criticals / BackTrack / ForwardTrack / GunTweaks / BulletPredict / TriggerBot）；OneShot 与 GunTweaks.Damage 合并唯一 `applyGunDamage()`，消除双备份污染；`patchGuns` 关闭态还原 cheat state 与 `attMul`。
+- Visual：`HeadCircle.range`、`BlockHighlight.fill`、`GunInfo.Gate` 生效。`verify-feature-enhance.js` 50 PASS，`audit-config-coverage.js` 量化覆盖。
+
+### 扩展 manifest 与外围设施
+- 四端扩展 manifest 按目标运行时规范化（chrome MV3，firefox/mobile/mv2 严格 MV2）+ `page-injector.js` / `ext-bridge.js` MAIN world 注入桥，`verify-extension-manifest.js` 75 PASS。
+- 统一一键入口 `build-all.bat` / `build-all.sh`，`erosclient-unified/build.bat` 委托同一流水线；将根目录过期 `zip-*-1926.py` 收拢为 `unified-tools/zip-dir.py`；`README.txt` / `README.md` / `CONTRIBUTING.md` 同步至 1.0.3；`doctor` 与 `verify-build-cli.js` 增加外围设施一致性自检。
+- 验证基线：一键 `build → pack → smoke → verify → doctor` 全绿，35 个验证脚本 0 FAIL；`verify-rise-lowend.js` 的 CRLF 脆弱断言已修复并移出 KNOWN-LEGACY。
+
+---
+
 ## 1.0.2（正式发版）
 
 版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.1` 升为 `1.0.2`。把此前多轮增量正式打包为一个对外版本：产物目录 `erosclient-1.0.2/`、文件名 `ErosClient-v1.0.2-*`，全部验证/工具脚本的产物路径与源码用户可见版本号同步。新建独立 tag `v1.0.2` 与 Release（不覆盖 v1.0.1）。通用 1.0.2 总览见 `erosclient-docs/1.0.2-版本总览.md`。
@@ -32,7 +59,7 @@
 - 23 个脚本改为从 config 派生版本与路径，消除 34 处版本硬编码与 8 处盘符写死；升版本只需改 `segments.json`。
 - `--version` 可构建任意版本并全链路传递；doctor 自检版本一致性/硬编码/产物完整性。
 - 新增 `verify-build-cli.js`（25 PASS）；统一入口重建产物 sha256 与改造前一致（零回归）。
-- 已知：`verify-rise-lowend.js` 的源码行断言为历史失败，CLI 标为 KNOWN-LEGACY 不计入回归。详见 `erosclient-docs/1.0.2-统一构建工具链.md`。
+- 已知（1.0.2 时）：`verify-rise-lowend.js` 的源码行断言为历史失败，CLI 标为 KNOWN-LEGACY；已于 1.0.3 归一换行修复并移出清单。详见 `erosclient-docs/1.0.2-统一构建工具链.md`。
 
 ---
 

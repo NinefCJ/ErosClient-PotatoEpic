@@ -33,7 +33,7 @@ const BASE = process.env.EROSCLIENT_BASE || path.join(ROOT, 'erosclient-' + (SEG
 const TMP = path.join(require('os').tmpdir(), 'erosclient_build_' + VERSION.replace(/\./g, ''));
 // Python 只用来打 zip（保持与历史产物一致的压缩参数），可用 PYTHON 覆盖
 const PY = process.env.PYTHON || 'python';
-const ZIPPY = path.join(ROOT, 'zip-erosclient-1926.py');
+const ZIPPY = path.join(__dirname, 'zip-dir.py');
 
 // 增量目录（旧版本名的那份）补进根目录的文件，构建结束时打进 build-manifest.json 便于核对
 const MERGED = [];

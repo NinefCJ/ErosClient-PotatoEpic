@@ -1,7 +1,7 @@
 # ErosClient for PotatoEpic
 
 > 仓库：[NinefCJ/ErosClient-PotatoEpic](https://github.com/NinefCJ/ErosClient-PotatoEpic)
-> 当前版本：**1.0.2**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
+> 当前版本：**1.0.3**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
 
 《土豆史诗》（POTATO EPIC · VOXEL SHOOTER，B 站小游戏）的浏览器客户端增强包。
 一份源码产出两种形态：**油猴脚本**（桌面 / Via / Kiwi）与**浏览器扩展**（Chrome / Firefox / Mobile / MV2）。
@@ -76,8 +76,8 @@
 
 | 索引 | 风格 | 说明 |
 | --- | --- | --- |
-| 0–2 | Modern / **Fatality** / Vesper | 原有三套；Fatality 对照 `BanCN-Re/FatalityClickGui` 完善：全局搜索、侧栏模块索引+平滑定位、标题栏拖动+位置记忆、toast、指数阻尼动画 |
-| **3（默认）** | **Samsara** | 移植自 SamsaraUI Opai 界面：五列、Lavender/Light Pink 双色板、弹簧动画、灵动岛通知；**特别维护**，含移动端触摸（拖列/长按展开/双指缩放/双击复位）与 HUD（ArrayList 滑入 + TargetHUD） |
+| 0–2 | Modern / **Fatality（默认）** / Vesper | 原有三套；Fatality 对照 `BanCN-Re/FatalityClickGui` 完善：全局搜索、侧栏模块索引+平滑定位、标题栏拖动+位置记忆、toast、指数阻尼动画 |
+| 3 | **Samsara** | 移植自 SamsaraUI Opai 界面：五列、Lavender/Light Pink 双色板、弹簧动画、灵动岛通知；**特别维护**，含移动端触摸（拖列/长按展开/双指缩放/双击复位）与 HUD（ArrayList 滑入 + TargetHUD） |
 | 4 | Moon | 移植自 MoonUI：Material 3 / HCT 白底、6 组配色种子 |
 | 5 | Krs | 移植自 KrsUI：NanoVG 浅色卡片、7 分类 |
 | 6 | Astolfo | 移植自 `perzeroo/Astolfo-Like-Clickgui`：彩色分类列、左键拖列/右键展开、模块彩色高亮、布尔/模式/数值三种设置行 |
@@ -112,20 +112,34 @@ bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracke
 
 ## 安装
 
-### 油猴脚本
+### 零基础一键安装（推荐，v1.0.3 新增）
+
+1. 在 Release 只下载一个文件：`ErosClient-v1.0.3-Installer.zip`。
+2. 解压后双击 **`一键安装.bat`**，等待完成即可。
+
+安装器自动完成：下载/定位扩展包 → 解压并剥离顶层目录（保证 `manifest.json` 在扩展根目录）→
+为 Chrome / Edge / Brave / Chromium 创建独立 `user-data-dir` 与带 `--load-extension` 的桌面快捷方式并拉起游戏页；
+Firefox 写入独立 profile 解除本地签名校验并打开 `about:debugging` 给出载入路径；
+同时保存 userscript 作为 Tampermonkey 兜底。macOS / Linux 使用包内 `ErosClient-v1.0.3-Installer.sh`。
+
+> 安装器使用**独立浏览器配置**，不改动原有浏览器的书签、密码与插件；
+> 以后玩游戏须从桌面的 `ErosClient-*` 快捷方式启动，否则浏览器会按未签名开发者扩展规则禁用。
+> 详见 [`1.0.3-自动安装器`](erosclient-docs/1.0.3-自动安装器.md)。
+
+### 手动安装：油猴脚本
 
 1. 安装 Tampermonkey / Violentmonkey（手机端用 Via 的自带脚本管理）。
-2. 打开 `ErosClient-v1.0.2.user.js`（桌面）或 `ErosClient-v1.0.2-Mobile.user.js`（触屏）。
+2. 打开 `ErosClient-v1.0.3.user.js`（桌面）或 `ErosClient-v1.0.3-Mobile.user.js`（触屏）。
 3. 进入 `https://www.bilibili.com/toy/potatoepic` 游戏页。
 
-### 浏览器扩展
+### 手动安装：浏览器扩展
 
 1. 解压对应 zip（`chrome` / `firefox` / `mobile` / `mv2`）。
 2. Chrome：`chrome://extensions` → 开发者模式 → 加载已解压的扩展程序。
 3. Firefox：`about:debugging` → 临时载入附加组件。
 4. 工具栏图标切换面板；快捷键 `Ctrl+Shift+Y`（工具栏图标被折叠时用这个）。
 
-> 产物包 `ErosClient-v1.0.2-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
+> 产物包 `ErosClient-v1.0.3-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
 > 各文件该拿哪个、为什么包里会出现旧版本目录，见 [`erosclient-docs/交付总览.md`](erosclient-docs/交付总览.md)。
 
 ---
@@ -133,16 +147,19 @@ bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracke
 ## 构建
 
 ```bash
-# 依赖：Node 18+、Python 3（仅用于打 zip）
-# 统一入口（推荐）：一个脚本构建/验证/打包所有版本
-node unified-tools/build.js build                   # 构建当前版本（erosclient-1.0.2/）
-node unified-tools/build.js build --version 1.0.1   # 构建任意指定版本
-node unified-tools/build.js all                     # 一键 build → pack → verify
-node unified-tools/build.js verify                  # 全套验证（26 脚本）
+# 依赖：Node 18+（零第三方 npm 依赖）；Python 3（打包辅助 zip-dir.py，由 CLI 自动调用）
+# 一键入口：Windows 双击 build-all.bat（或 erosclient-unified/build.bat 兼容入口）
+#           Git Bash / macOS / Linux 执行 ./build-all.sh
+# 等价统一 CLI（一个脚本构建/验证/打包所有版本）：
+node unified-tools/build.js all                     # build → pack → smoke → verify → doctor
+node unified-tools/build.js all --version 1.0.3     # 指定版本跑完整流水线
+node unified-tools/build.js build                   # 仅构建当前版本（erosclient-1.0.3/）
+node unified-tools/build.js pack                    # 打 All-Plugins 包并生成安装器
+node unified-tools/build.js verify                  # 全套验证（35 脚本）
 node unified-tools/build.js doctor                  # 版本一致性/硬编码/产物完整性自检
 node unified-tools/build.js list                    # 列出本地版本产物
 # 也可单独调用（均从 lib/config.js 派生版本，无硬编码）：
-node unified-tools/build-unified.js     # 产出 erosclient-1.0.2/
+node unified-tools/build-unified.js     # 产出 erosclient-1.0.3/
 node unified-tools/verify-unified.js    # 全产物断言
 node unified-tools/smoke-unified.js     # 运行时冒烟
 node unified-tools/smoke-skins.js       # 四套移植 ClickGui 绘制冒烟（mock ctx 真实跑一帧）
@@ -164,9 +181,10 @@ node unified-tools/verify-bridge-runtime.js # 后台桥接产物语法 + handler
 node unified-tools/verify-build-cli.js # 统一工具链：单一版本源/CLI/无硬编码/env 覆盖（25 PASS）
 node unified-tools/audit-dups.js        # 重名/同 id 审计
 node unified-tools/pack-all-plugins.js  # 打根目录 All-Plugins 包
+node unified-tools/gen-installer.js     # 生成一键安装器 zip / ps1 / sh / bat
 ```
 
-Windows 可直接跑 `erosclient-unified/build.bat`（build → verify → smoke 一条龙）。
+Windows 直接双击根目录 `build-all.bat`；`erosclient-unified/build.bat` 作为兼容入口委托同一条一键流水线。
 
 **构建需要「扩展骨架」**：`manifest.json` 与字体/纹理等二进制资源体积太大，不进仓库。
 把任意一版解包后的扩展目录指给构建脚本：
@@ -185,7 +203,8 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 # 浏览器内实测后台桥接：artifacts/browser/bridge-lab/index.html（需放进扩展目录后加载）
 ```
 
-**当前基线**：`verify FAILURES 0`、`smoke SMOKE FAILURES 0`、17 个验证脚本全 FAIL 0。
+**当前基线**：一键流水线 `build → pack → smoke → verify → doctor` 全绿，
+35 个验证脚本 0 FAIL，doctor OK；`verify-rise-lowend.js` 的 CRLF 脆弱断言已修复并从 KNOWN-LEGACY 清单移除。
 真机联网抓包与扩展后台实测的操作步骤见
 [`1.0.1-真实环境验证指南`](erosclient-docs/1.0.1-真实环境验证指南.md)。
 
@@ -204,10 +223,15 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 │   ├── mods/                    面板侧模块声明
 │   ├── modules/                 独立下发的模块文件（复制到扩展根目录）
 │   └── ui/                      boot / 设置 / 主循环
+├── build-all.bat / build-all.sh 一键双击入口（委托统一 CLI）
+├── erosclient-unified/build.bat 兼容入口（委托根目录 build-all.bat）
 ├── erosclient-unified/tools/
 │   ├── segments.json            段顺序 + 版本号（唯一版本来源）
 │   └── build-manifest.json      上次构建的段清单
-├── unified-tools/               构建 / 验证 / 冒烟 / 审计 / 合并 / 打包
+├── unified-tools/               构建 / 验证 / 冒烟 / 审计 / 合并 / 打包 / 安装器生成
+│   ├── lib/config.js            版本与产物路径的唯一派生配置
+│   ├── build.js                 统一调度 CLI（all / doctor / list ...）
+│   └── gen-installer.js         零基础自动安装器生成器
 └── erosclient-docs/               版本说明、接口清单、逆向分析
 ```
 
@@ -227,6 +251,8 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 | `window.__erosclientOpsg.report()` / `.version()` | opsg 签名调用记录 |
 | `window.__erosclientFX.stats()` / `window.__erosclientACF.report()` | 战斗统计 / 反作弊自检 |
 | `window.__erosclientAst.report()` | Astolfo ClickGui 列状态与诊断 |
+| `window.__erosStatusFresh()` / `window.__erosStatusCaps()` | 游戏状态心跳新鲜度与能力画像门控（Visual / Combat 绘制前提） |
+| `window.__erosclientDiag()` | 游戏侧配置合并明细与运行时诊断快照 |
 
 ---
 
@@ -238,6 +264,8 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 4. **`#hud` 可能被宿主页抹掉**，`core.js` 会自愈重建（手机端 + Via 实测）。
 5. **出手频率统一走 `ACF.gate()`**，模块不要各写各的限速。
 6. **新增全局名用 `__erosclient*` 前缀**：客户端反作弊会扫 `/^__sw/i`、`.sw-root`、自有 `creative`/`breakSpeed`。
+7. **新模块默认关闭且按真实数据门控**：Combat / Visual 全部默认关闭；HUD 仅在 `window.__erosStatusFresh()` 为真且所需字段有真实值时绘制，禁止 0 / 占位假读数。
+8. **帧桥目标源按同窗/iframe 分流**：`window.parent === window` 时用 `'*'` 自发自收，iframe 模式保留宿主 origin；写死主站 origin 会导致 userscript 直注静默断链。
 
 ---
 
@@ -245,6 +273,8 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 
 | 文档 | 内容 |
 | --- | --- |
+| [1.0.3-版本总览](erosclient-docs/1.0.3-版本总览.md) | v1.0.3 正式发版：自动安装器、默认关闭与条件门控、帧桥修复与验证基线 |
+| [1.0.3-自动安装器](erosclient-docs/1.0.3-自动安装器.md) | 零基础一键安装流程、原理、参数与浏览器限制说明 |
 | [1.0.2-版本总览](erosclient-docs/1.0.2-版本总览.md) | v1.0.2 正式发版：版本固化范围、汇集增量、机械性变更与验证基线 |
 | [1.0.2-统一构建工具链](erosclient-docs/1.0.2-统一构建工具链.md) | 一个脚本构建所有版本：统一 CLI + 单一配置源、34 处硬编码消除、doctor 自检 |
 | [交付总览](erosclient-docs/交付总览.md) | 产物索引、目录说明、各轮变更 |
