@@ -67,7 +67,7 @@ const VERIFY = [
   'verify-visual-extra.js', 'verify-ui-robustness.js', 'verify-al-gradient.js',
   'verify-arraylist-visible.js', 'verify-arraylist-perf.js', 'verify-clickgui-default.js',
   'verify-al-scale-rebound.js', 'verify-storage-guard.js', 'verify-extension-manifest.js',
-  'verify-condition-gates.js', 'verify-feature-enhance.js',
+  'verify-condition-gates.js', 'verify-feature-enhance.js', 'verify-installer.js',
   'verify-perf-pro.js', 'verify-client-cat.js', 'verify-p2p-exploit.js',
   'verify-net-sniffer.js', 'verify-net-dump-analyzer.js', 'verify-bridge-runtime.js',
   'verify-rise-lowend.js', 'verify-vesper-geom.js', 'verify-impl-fill.js',
@@ -87,7 +87,9 @@ function cmdBuild(version) {
 
 function cmdPack(version) {
   console.log('[pack] version = ' + C.normalizeVersion(version || C.VERSION));
-  return run('pack-all-plugins.js', [], childEnv(version));
+  const r = run('pack-all-plugins.js', [], childEnv(version));
+  if (r) return r;
+  return run('gen-installer.js', [], childEnv(version));
 }
 
 /* 已知历史失败清单：断言对源码行/空白敏感的历史遗留项。
@@ -207,7 +209,13 @@ function cmdDoctor() {
   if (pinned.length) console.log('        ' + pinned.join(', '));
 
   console.log('[doctor] 产物完整性（当前版本）');
-  const need = [C.USER, C.MOBILE].concat(C.VARIANTS.map((v) => C.asset(v))).concat([C.allZip()]);
+  const need = [C.USER, C.MOBILE].concat(C.VARIANTS.map((v) => C.asset(v))).concat([
+    C.allZip(),
+    path.join(C.OUT, C.USER_PREFIX + '-Installer.zip'),
+    path.join(C.OUT, C.USER_PREFIX + '-Installer.sh'),
+    path.join(C.OUT, C.USER_PREFIX + '-Installer.ps1'),
+    path.join(C.OUT, C.USER_PREFIX + '-QuickInstall.bat')
+  ]);
   for (const f of need) ok(path.basename(f), fs.existsSync(f));
 
   console.log('[doctor] RESULT ' + (fail ? 'FAIL ' + fail : 'OK'));

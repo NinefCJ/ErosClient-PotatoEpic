@@ -1,5 +1,5 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "userscript": [
     "extension/erosclient-game.js",
     "extension/potato-game-bridge.js",
