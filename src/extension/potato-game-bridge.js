@@ -9,6 +9,22 @@ try{
   }
 
   const PARENT_ORIGIN = 'https://www.bilibili.com';
+  /* 同窗直注（userscript / 扩展注入游戏页）时 parent === self：
+   * 向自己 postMessage 若沿用 bilibili.com 会被浏览器按 targetOrigin 丢弃，
+   * 同时自己的消息在接收端也会因 event.origin 不是 PARENT_ORIGIN 被拒。
+   * 结果就是 levelinfo / nametags / 配置双向静默断链，Visual 大面积无数据。 */
+  const SELF_HOSTED = !window.parent || window.parent === window;
+  function parentTargetOrigin() {
+    if (SELF_HOSTED) return '*';
+    try {
+      const o = window.parent.location && window.parent.location.origin;
+      if (o) return o;
+    } catch (_) {}
+    return PARENT_ORIGIN;
+  }
+  function allowedParentOrigin(origin) {
+    return origin === location.origin || (!SELF_HOSTED && origin === PARENT_ORIGIN);
+  }
   const configHandlers = new Map();
   const frameCallbacks = [];
   const autoFireRequests = new Set();
@@ -622,7 +638,7 @@ try{
         averageBps,
         ping,
         seed
-      }, PARENT_ORIGIN);
+      }, parentTargetOrigin());
     } catch {
 
     }
@@ -650,7 +666,7 @@ try{
         channel: 'erosclient-targethud',
         type: 'state',
         hasTarget: false
-      }, PARENT_ORIGIN);
+      }, parentTargetOrigin());
       return;
     }
 
@@ -693,7 +709,7 @@ try{
       headKey,
       head: sendHead,
       status: localHealth >= health ? 'Winning' : 'Losing'
-    }, PARENT_ORIGIN);
+    }, parentTargetOrigin());
   }
 
   /* ── Rise 3D NameTags 投影通道 ──────────────────────────────────────────
@@ -811,7 +827,7 @@ try{
         list,
         w: vw,
         h: vh
-      }, PARENT_ORIGIN);
+      }, parentTargetOrigin());
     } catch {
       /* 投影失败不能影响游戏帧 */
     }
@@ -842,7 +858,7 @@ try{
       d: playing && d,
       space: playing && space,
       playing
-    }, PARENT_ORIGIN);
+    }, parentTargetOrigin());
   }
 
   function runFrame(now) {
@@ -1153,7 +1169,7 @@ try{
   });
 
   window.addEventListener('message', (event) => {
-    if (event.origin !== PARENT_ORIGIN || !event.data || typeof event.data !== 'object') {
+    if (!allowedParentOrigin(event.origin) || !event.data || typeof event.data !== 'object') {
       return;
     }
     const data = event.data;

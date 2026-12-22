@@ -123,20 +123,39 @@ register({
   renderOrder:1,
   onRender(dt){
     const m=getMod('Rise TargetHUD'); if(!m||!m.on)return;
+    if(typeof window.__erosStatusFresh!=='function'||!window.__erosStatusFresh())return;
     let st=null;
     try{st=window.__erosclientAuraStatus&&window.__erosclientAuraStatus();}catch(_){}
     const target=st&&(st.target||st.current||st.name);
     if(!target)return;
+    const status=window.ErosClientStatus||{};
+    const list=Array.isArray(status.targets)?status.targets:[];
+    const name=typeof target==='string'?target:(target.name||'目标');
+    let hit=null;
+    for(let i=0;i<list.length;i++){
+      if(list[i]&&String(list[i].name||'')===String(name)){hit=list[i];break;}
+    }
+    if(!hit&&list.length&&typeof target!=='string'&&target.pos){
+      let bd=Infinity;
+      for(let i=0;i<list.length;i++){
+        const t=list[i]; if(!t)continue;
+        const d=Math.hypot((t.x||0)-target.pos[0],(t.z||0)-target.pos[2]);
+        if(d<bd){bd=d;hit=t;}
+      }
+    }
+    const showHp=(m.settings.find(x=>x.n==='Health Calculation')||{v:0}).v;
+    const sub=hit
+      ? ((showHp?(Number(hit.hp)||0)+' HP · ':'')+'距离 '+(Number(hit.d)||0).toFixed(1)+'m')
+      : '目标锁定中';
     const ox=(m.settings.find(x=>x.n==='X Offset')||{v:100}).v;
     const oy=(m.settings.find(x=>x.n==='Y Offset')||{v:100}).v;
     const fs=(m.settings.find(x=>x.n==='Font Size')||{v:20}).v;
     const x=CX+ox, y=CY+oy;
-    const name=typeof target==='string'?target:(target.name||'目标');
     try{
       ctx.save();
       ctx.font='700 '+fs+'px "Product Sans","Segoe UI","Microsoft YaHei",sans-serif';
       ctx.textBaseline='top';
-      const w=Math.max(120,ctx.measureText(String(name)).width+24);
+      const w=Math.max(130,Math.max(ctx.measureText(String(name)).width,ctx.measureText(sub).width*0.72)+24);
       ctx.fillStyle='rgba(20,20,26,.72)';
       ctx.fillRect(x-8,y-6,w,fs+30);
       ctx.fillStyle='rgba(255,90,160,.95)';
@@ -145,7 +164,7 @@ register({
       ctx.fillText(String(name),x,y+2);
       ctx.font='400 '+(fs*0.7)+'px "Product Sans","Segoe UI",sans-serif';
       ctx.fillStyle='rgba(200,200,210,.9)';
-      ctx.fillText('目标锁定中',x,y+fs+4);
+      ctx.fillText(sub,x,y+fs+4);
       ctx.restore();
     }catch(_){}
   }
@@ -200,6 +219,7 @@ register({
   renderOrder:2,
   onRender(dt){
     const m=getMod('BPS Counter'); if(!m||!m.on)return;
+    if(typeof window.__erosStatusFresh!=='function'||!window.__erosStatusFresh())return;
     riseBpsAcc+=dt||0.016;
     if(riseBpsAcc>=1){riseBpsVal=riseBpsClicks/riseBpsAcc;riseBpsClicks=0;riseBpsAcc=0;}
     const ox=(m.settings.find(x=>x.n==='X Offset')||{v:200}).v;

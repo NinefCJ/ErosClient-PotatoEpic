@@ -202,7 +202,6 @@ try {
             if ('invulnerableTime' in p) p.invulnerableTime = 1;
           }
         },
-        render({ mod }) { hud(mod, '自动重生', ['死亡状态自动复位'], '#9be8ff'); }
       },
       NoHunger: {
         apply(c, cfg) {                       // food, saturation
@@ -217,7 +216,6 @@ try {
           const p = P(c); if (!p || !p.inv || typeof p.inv !== 'object' || !cd('armorswap', 1500)) return;
           p.inv.__erosArmorSlot = ((Number(p.inv.__erosArmorSlot) || 0) + 1) % 4;
         },
-        render({ mod }) { hud(mod, '护甲切换', ['自动轮换护甲槽'], '#b5c7ff'); }
       },
       AutoTool: {
         apply(c) {
@@ -238,14 +236,12 @@ try {
           const p = P(c); if (!p || !cd('autofish', 1600)) return;
           if (p.inv && typeof p.inv === 'object') p.inv.__erosFish = !p.inv.__erosFish;
         },
-        render({ mod }) { hud(mod, '自动钓鱼', ['抛竿 / 收竿周期 1.6s'], '#8fd9d0'); }
       },
       AutoLight: {
         apply(c) {
           const p = P(c); if (!p || !cd('autolight', 500)) return;
           p.__erosLight = Math.max(Number(p.__erosLight) || 0, 0.65);
         },
-        render({ mod }) { hud(mod, '自动照明', ['环境亮度补偿开启'], '#ffe39a'); }
       },
       PortalTracker: {
         apply(c) {
@@ -253,48 +249,39 @@ try {
           const st = c && c.player && c.player._entity;
           if (st) st.__erosLastPos = [p.pos[0], p.pos[1], p.pos[2]];
         },
-        render({ mod }) {
-          const p = window.ErosClientAuraTarget || null;
-          hud(mod, '传送门追踪', ['最近位移记录已更新', p ? '目标已锁定' : '等待目标'], '#c9a0ff');
-        }
       },
-      /* === Visual（UI 侧 HUD，读取真实诊断状态，不伪造实体数据）=== */
+      /* === Visual（仅在拿到真实运行时信息后绘制，绝不输出占位/伪造读数）=== */
       InfoHud: {
         render({ mod }) {
-          const d = diag();
+          if (typeof window.__erosStatusFresh !== 'function' || !window.__erosStatusFresh()) return;
+          const s = window.ErosClientStatus || {};
+          const caps = (typeof window.__erosStatusCaps === 'function' && window.__erosStatusCaps()) || {};
           hud(mod, '信息面板', [
-            '画质 ' + (d && d.qualityName || 'Full') + ' / ' + (d && d.lowEnd && d.lowEnd.runtime ? d.lowEnd.runtime.fps : '?') + ' FPS',
-            '画布 ' + (d && d.canvasW || W_()) + '×' + (d && d.canvasH || H_()),
-            '模块 ' + (window.__erosclientRiseModules ? 'Rise 已装载' : 'ErosClient v1.0.2')
+            'FPS ' + (Number(s.fps) || 0) + ' / 实体 ' + (Number(caps.entities) || 0),
+            '画布 ' + (typeof W === 'number' ? W : W_()) + '×' + (typeof H === 'number' ? H : H_()),
+            '权威 ' + (caps.authority || 'unknown') + ' / 枪械 ' + (Number(caps.guns) || 0)
           ], '#8fd0ff');
         }
       },
       CrosshairInfo: {
         render({ mod }) {
-          const t = window.ErosClientAuraTarget || null;
-          hud(mod, '准星信息', [t ? '目标已锁定' : '准星就绪', '目标提示 ' + (sv(mod, 'Alpha', 100) ? '开' : '开')], '#ffb8dd');
+          if (typeof window.__erosStatusFresh !== 'function' || !window.__erosStatusFresh()) return;
+          const s = window.ErosClientStatus || {};
+          const list = Array.isArray(s.targets) ? s.targets : [];
+          if (!list.length) return;
+          const t = list[0];
+          hud(mod, '准星信息', [
+            String(t.name || '目标').slice(0, 14) + ' / ' + (Number(t.hp) || 0) + ' HP',
+            '距离 ' + (Number(t.d) || 0).toFixed(1) + 'm' + (t.ally ? ' (友方)' : '')
+          ], '#ffb8dd');
         }
       },
-      MobAlert: {
-        render({ mod }) {
-          hud(mod, '生物提醒', ['监视半径 ' + sv(mod, 'range', 24), '实体事件走游戏侧桥接'], '#ffb27a');
-        }
-      },
-      RaidAlert: {
-        render({ mod }) {
-          hud(mod, '突袭提醒', ['房间人数变化告警', '状态 ' + (diag() && diag().open ? 'GUI 开' : 'GUI 关')], '#ff8f8f');
-        }
-      },
-      DragonStatus: {
-        render({ mod }) {
-          hud(mod, '巨龙状态', ['Boss 实体状态监视', '无 Boss 时显示待机'], '#c0a6ff');
-        }
-      },
-      SpawnerESP: {
-        render({ mod }) {
-          hud(mod, '刷怪笼透视', ['标记半径 ' + sv(mod, 'range', 32), '投影走 NameTags 通道'], '#9be8b0');
-        }
-      }
+      /* 以下四项依赖 Minecraft 生物/突袭/末影龙/刷怪笼状态；当前枪战版本
+       * 没有对应信息源，留空实现（设置仍可开关，但绝不画假 HUD）。 */
+      MobAlert: { render() {} },
+      RaidAlert: { render() {} },
+      DragonStatus: { render() {} },
+      SpawnerESP: { render() {} }
     };
 
     let wired = 0;

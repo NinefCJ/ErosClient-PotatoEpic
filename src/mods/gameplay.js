@@ -102,7 +102,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -691,7 +691,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -895,7 +895,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -1269,7 +1269,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -3058,7 +3058,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -3492,7 +3492,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -3671,7 +3671,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -3930,7 +3930,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }
@@ -4344,7 +4344,7 @@ try{
       return;
     }
 
-    frame.contentWindow.postMessage(config, GAME_ORIGIN);
+    frame.contentWindow.postMessage(config, frame.contentWindow === window ? '*' : GAME_ORIGIN);
     lastSentKey = key;
     lastSentAt = now;
   }

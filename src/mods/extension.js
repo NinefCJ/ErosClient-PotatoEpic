@@ -335,7 +335,7 @@ try{
         id: 'antibot',
         name: 'AntiBot',
         desc: 'Filters out non-player and stationary entities.',
-        defaultOn: true,
+        defaultOn: false,
         settings: [
           { t: 'b', n: 'Require Movement', k: 'needMove', v: true },
           { t: 's', n: 'Stationary Ms', k: 'stillMs', v: 1500, min: 200, max: 10000, step: 100 },
@@ -2524,7 +2524,7 @@ try{
               type: 'kill',
               file: 'nursultan_on.wav',
               volume: Number(cfg.volume) || 60
-            }, PARENT_ORIGIN);
+            }, window.parent === window ? '*' : PARENT_ORIGIN);
           } catch {
 
           }
@@ -2605,7 +2605,7 @@ try{
                 type: 'kill',
                 file,
                 volume: Number(cfg.volume) || 55
-              }, PARENT_ORIGIN);
+              }, window.parent === window ? '*' : PARENT_ORIGIN);
             } catch {
 
             }

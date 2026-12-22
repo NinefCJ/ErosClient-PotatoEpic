@@ -1322,7 +1322,7 @@ try{
     try { remember(readStore()); } catch (_) {}
     /* 护栏先装，避免启动期 401 清空；随后向父帧索取当前配置（重载后必需） */
     try { installHooks(); } catch (_) {}
-    try { window.parent.postMessage({ channel: ACCOUNT_CHANNEL, type: 'config-request' }, PARENT_ORIGIN); } catch (_) {}
+    try { window.parent.postMessage({ channel: ACCOUNT_CHANNEL, type: 'config-request' }, window.parent === window ? '*' : PARENT_ORIGIN); } catch (_) {}
   }
 
   /* ------------------------------------------------------------------- UI */

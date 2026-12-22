@@ -6114,6 +6114,10 @@ try{
   function st() {
     return window.ErosClientStatus || { fps: 0, pos: [0, 0, 0], vel: [0, 0, 0], targets: [], players: 0 };
   }
+  function freshSt() {
+    if (typeof window.__erosStatusFresh !== 'function' || !window.__erosStatusFresh()) return null;
+    return st();
+  }
 
   function sv(mod, key, fallback) {
     const hit = (mod.settings || []).find((s) => (s.k || s.n) === key);
@@ -6160,7 +6164,8 @@ try{
         id: 'fpshud', name: 'FPS', desc: 'Frame rate readout',
         settings: withPos([{ t: 'e', n: 'Style', k: 'style', v: 0, vals: ['Text', 'Bar'] }], 200),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 200);
 
           if (Number(sv(mod, 'style', 0)) === 1) {
@@ -6176,7 +6181,8 @@ try{
         id: 'coords', name: 'Coordinates', desc: 'Position readout',
         settings: withPos([{ t: 'b', n: 'Show Facing', k: 'facing', v: 1 }], 220),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 220);
           const pos = s.pos || [0, 0, 0];
 
@@ -6193,9 +6199,11 @@ try{
         id: 'pinghud', name: 'Ping', desc: 'Network latency',
         settings: withPos([], 240),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 240);
           const ms = s.ping;
+          if (ms == null) return;
           const color = ms == null ? [140, 140, 145] : ms < 80 ? [60, 255, 110] : ms < 150 ? [255, 210, 74] : [255, 122, 107];
 
           label(p[0], p[1], 'PING', ms == null ? '—' : ms + 'ms', color, mod);
@@ -6205,7 +6213,8 @@ try{
         id: 'playercount', name: 'Player Count', desc: 'Players in session',
         settings: withPos([], 260),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 260);
           label(p[0], p[1], 'PLAYERS', `${s.players || 0}`, [200, 200, 205], mod);
         }
@@ -6214,7 +6223,8 @@ try{
         id: 'speedmeter', name: 'Speed Meter', desc: 'Blocks per second',
         settings: withPos([], 300),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 300);
           const v = s.vel || [0, 0, 0];
           const sp = Math.hypot(v[0], v[2]) * 20;   // 20 TPS
@@ -6225,7 +6235,8 @@ try{
         id: 'cpshud', name: 'CPS', desc: 'Clicks per second',
         settings: withPos([], 320),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 320);
           label(p[0], p[1], 'CPS', s.cps || 0, [255, 210, 74], mod);
         }
@@ -6234,9 +6245,11 @@ try{
         id: 'healthhud', name: 'Health', desc: 'Health bar',
         settings: withPos([{ t: 'b', n: 'Show Number', k: 'num', v: 1 }], 340),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 340);
           const hp = Number(s.health) || 0;
+          if (hp <= 0) return;
           const color = hp > 14 ? [60, 255, 110] : hp > 7 ? [255, 210, 74] : [255, 90, 90];
 
           bar(p[0], p[1], 100, 5, hp / 20, color);
@@ -6250,7 +6263,8 @@ try{
         id: 'armorhud', name: 'Armor', desc: 'Armor bar',
         settings: withPos([], 360),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 360);
           const ar = Number(s.armor) || 0;
 
@@ -6266,7 +6280,8 @@ try{
         id: 'helditem', name: 'Held Item', desc: 'Current item name',
         settings: withPos([], 380),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 380);
 
           if (!s.held) {
@@ -6282,7 +6297,8 @@ try{
           { t: 's', n: 'Width', k: 'w', v: 220, min: 80, max: 600, step: 10 }
         ], 30),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 30);
           const width = Number(sv(mod, 'w', 220));
           const yaw = ((s.yawDeg || 0) % 360 + 360) % 360;
@@ -6319,7 +6335,8 @@ try{
           { t: 's', n: 'Alpha', k: 'alpha', v: 100, min: 20, max: 100, step: 5 }
         ],
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const list = s.targets || [];
 
           if (!list.length) {
@@ -6351,8 +6368,10 @@ try{
         id: 'memoryhud', name: 'Memory', desc: 'JS heap usage',
         settings: withPos([], 520),
         render({ mod }) {
+          if (typeof window.__erosStatusFresh !== 'function' || !window.__erosStatusFresh()) return;
           const p = at(mod, 10, 520);
           const mem = performance.memory;
+          if (!mem || !Number.isFinite(Number(mem.usedJSHeapSize))) return;
           const mb = mem ? (mem.usedJSHeapSize / 1048576).toFixed(0) : '—';
           label(p[0], p[1], 'MEM', mb + ' MB', [180, 180, 190], mod);
         }
@@ -6367,14 +6386,16 @@ try{
           { t: 's', n: 'Alpha', k: 'alpha', v: 100, min: 20, max: 100, step: 5 }
         ],
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const x = Number(sv(mod, 'x', 10));
           const y = Number(sv(mod, 'y', 540));
           const w = Number(sv(mod, 'w', 120));
           const h = Number(sv(mod, 'h', 34));
           const a = Number(sv(mod, 'alpha', 100)) / 100;
           const g = window.__erosclientFpsHist || (window.__erosclientFpsHist = []);
-          const fps = s.fps || 0;
+          const fps = Number(s.fps) || 0;
+          if (!Number.isFinite(Number(s.fps))) return;
 
           if (!g.length || performance.now() - (window.__fpsAt || 0) > 200) {
             window.__fpsAt = performance.now();
@@ -6410,9 +6431,11 @@ try{
         id: 'servername', name: 'Server Info', desc: 'Mode and room code',
         settings: withPos([], 560),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 560);
-          const txt = (s.mode || 'solo') + (s.room ? ' / ' + s.room : '');
+          if (!s.mode && !s.room) return;
+          const txt = (s.mode || '') + (s.room ? ' / ' + s.room : '');
           label(p[0], p[1], 'SERVER', txt, [200, 200, 205], mod);
         }
       },
@@ -6420,7 +6443,8 @@ try{
         id: 'potioneffects', name: 'Effects', desc: 'Active status effect count',
         settings: withPos([], 580),
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const p = at(mod, 10, 580);
           const list = s.effects || [];
 
@@ -6457,6 +6481,10 @@ try{
   function st() {
     return window.ErosClientStatus || { targets: [], pos: [0, 0, 0] };
   }
+  function freshSt() {
+    if (typeof window.__erosStatusFresh !== 'function' || !window.__erosStatusFresh()) return null;
+    return st();
+  }
 
   function sv(mod, key, fallback) {
     const hit = (mod.settings || []).find((s) => (s.k || s.n) === key);
@@ -6480,7 +6508,8 @@ try{
           { t: 's', n: 'Max Lines', k: 'max', v: 6, min: 1, max: 16, step: 1 }
         ],
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const list = (s.targets || []).slice(0, Number(sv(mod, 'max', 6)));
           const x = Number(sv(mod, 'x', 10));
           const y = Number(sv(mod, 'y', 620));
@@ -6508,11 +6537,13 @@ try{
           { t: 's', n: 'Alpha', k: 'alpha', v: 100, min: 20, max: 100, step: 5 }
         ],
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const x = Number(sv(mod, 'x', 10));
           const y = Number(sv(mod, 'y', 700));
           const a = Number(sv(mod, 'alpha', 100)) / 100;
-          const mine = s.score || 0;
+          if (s.score == null) return;
+          const mine = Number(s.score) || 0;
 
           panel(x - 4, y - 4, 96, 22, 0.5 * a);
           text(x, y, 'SCORE', [170, 170, 178], a, true, false, 11);
@@ -6528,10 +6559,12 @@ try{
           { t: 'b', n: '24 Hour', k: 'h24', v: 1 }
         ],
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const x = Number(sv(mod, 'x', 10));
           const y = Number(sv(mod, 'y', 730));
           const a = Number(sv(mod, 'alpha', 100)) / 100;
+          if (s.worldTime == null) return;
           const ticks = Number(s.worldTime) || 0;
           const hours = Math.floor((ticks / 1000 + 6) % 24);
           const mins = Math.floor((ticks % 1000) / 1000 * 60);
@@ -6553,7 +6586,8 @@ try{
           { t: 's', n: 'Alpha', k: 'alpha', v: 100, min: 20, max: 100, step: 5 }
         ],
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const list = s.targets || [];
           const x = Number(sv(mod, 'x', 10));
           const y = Number(sv(mod, 'y', 760));
@@ -6583,13 +6617,15 @@ try{
           { t: 's', n: 'Alpha', k: 'alpha', v: 100, min: 20, max: 100, step: 5 }
         ],
         render({ mod }) {
-          const s = st();
+          const s = freshSt();
+          if (!s) return;
           const x = Number(sv(mod, 'x', 10));
           const y = Number(sv(mod, 'y', 790));
           const w = Number(sv(mod, 'w', 110));
           const h = Number(sv(mod, 'h', 26));
           const a = Number(sv(mod, 'alpha', 100)) / 100;
           const hist = window.__erosclientPingHist || (window.__erosclientPingHist = []);
+          if (s.ping == null || !Number.isFinite(Number(s.ping))) return;
           const ping = Number(s.ping);
 
           if (Number.isFinite(ping) && performance.now() - (window.__pingAt || 0) > 300) {

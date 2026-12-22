@@ -2551,7 +2551,8 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
     const gates = new Map();
 
     window.addEventListener('message', (event) => {
-      if (event.origin !== PARENT_ORIGIN) {
+      /* 同窗直注时消息来自自身 origin，不能只认主站域名，否则门控表永远为空 */
+      if (event.origin !== PARENT_ORIGIN && event.origin !== location.origin) {
         return;
       }
 

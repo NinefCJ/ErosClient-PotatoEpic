@@ -4056,7 +4056,7 @@
           type: 'kill',
           file: 'nursultan_on.wav',
           volume: 60
-        }, 'https://www.bilibili.com');
+        }, window.parent === window ? '*' : 'https://www.bilibili.com');
       } catch {
 
       }
@@ -4101,7 +4101,7 @@
         type: 'kill',
         file: 'mariodeath.wav',
         volume: num('killsuit', 'volume', 55)
-      }, 'https://www.bilibili.com');
+      }, window.parent === window ? '*' : 'https://www.bilibili.com');
     } catch {
 
     }
@@ -9746,10 +9746,27 @@
 
     const held = p.inv && p.inv.held ? String(p.inv.held.id || '') : '';
 
+    /* 目标源按实际宿主选择：
+     * - userscript / 扩展直注游戏页时 parent === self，写死 bilibili.com 会
+     *   因 targetOrigin 不匹配被浏览器丢弃，UI 侧 ErosClientStatus 永远停在
+     *   初始值 0（Visual 模块据此显示假数据或空白）。同窗自发自收必须用 '*'。
+     * - 嵌入主站 iframe 时优先取父帧真实 origin；跨域读不到时回退主站域名。 */
+    let statusOrigin = 'https://www.bilibili.com';
+    try {
+      if (!window.parent || window.parent === window) {
+        statusOrigin = '*';
+      } else if (window.parent.location && window.parent.location.origin) {
+        statusOrigin = window.parent.location.origin;
+      }
+    } catch (_) {
+      // 跨域父帧无法读 origin，沿用主站默认值
+    }
+
     try {
       window.parent.postMessage({
         channel: 'erosclient-status',
         type: 'tick',
+        gameReady: true,
         health: Number(p.health) || 0,
         armor: Number(p.armor) || 0,
         held,
@@ -9758,11 +9775,36 @@
         pos: [p.pos[0], p.pos[1], p.pos[2]],
         vel: p.vel || [0, 0, 0],
         yawDeg: (Number(p.yaw) || 0) * 180 / Math.PI,
-        worldTime: Number(g.worldTime) || 0,
+        worldTime: Number.isFinite(Number(g.worldTime)) ? Number(g.worldTime) : null,
         ping: (g.net && Number(g.net.ping)) || null,
         mode: String(g.mode || ''),
         room: (g.net && g.net.room && g.net.room.code) || '',
-        score: Number(g.score) || 0,
+        score: Number.isFinite(Number(g.score)) ? Number(g.score) : null,
+        /* 能力画像：UI 侧据此判定"是否已拿到模块所需信息"，
+         * 未就绪时 Visual / Combat 叠加层一律不画，杜绝 0 / 占位假数据。 */
+        caps: (() => {
+          let api = null;
+          try { api = window.XZ || (window.self && window.self.XZ) || null; } catch (_) {}
+          const held = p.inv && (p.inv.held || (p.inv.slots && p.inv.slots[p.inv.sel]));
+          let ammo = null;
+          let gun = null;
+          try {
+            if (api && held && typeof api.isGun === 'function' && api.isGun(held)) {
+              gun = api.key ? api.key(held) : String(held.id || 'gun');
+              ammo = typeof api.rounds === 'function' ? Number(api.rounds(held)) : null;
+            }
+          } catch (_) {}
+          return {
+            game: true,
+            xz: !!api,
+            guns: api && api.guns ? Object.keys(api.guns).length : 0,
+            entities: g && Array.isArray(g.entities) ? g.entities.length : 0,
+            authority: g && g.match ? (g.match.srv ? 'server' : 'local') : 'unknown',
+            bomb: !!(api && api.bomb),
+            gun,
+            ammo: Number.isFinite(ammo) ? ammo : null
+          };
+        })(),
         /* 战斗统计：供父帧 HitRate / SessionInfo / Combo 等 HUD 模块使用。
          * 读游戏侧既有的 __erosclientFX.stats()，取不到时回退 0，零降级。 */
         shots: (() => { try { const q = window.__erosclientFX && window.__erosclientFX.stats && window.__erosclientFX.stats(); return q ? (Number(q.shots) || 0) : 0; } catch (_) { return 0; } })(),
@@ -9778,7 +9820,7 @@
             return { dmg: Number(q.d) || 0, at: Number(q.at) || 0, head: !!q.hs, kill: !!q.k };
           } catch (_) { return null; }
         })()
-      }, 'https://www.bilibili.com');
+      }, statusOrigin);
     } catch {
 
     }
@@ -10845,7 +10887,12 @@
           row.on = Boolean(src.on);
         }
 
-        S[id] = row;
+        /* 与同 id 的既有配置合并，而不是整行替换：
+         * UI 全量快照、module-kit 逐条下发、gameplay 各 register 的 syncConfig
+         * 三条通道写的是同一份 S[id]，但各自只带自己那部分键。整行替换会让
+         * 后到的通道抹掉前一个通道的设置（例如 AimBot 的 Humanize/曲线参数
+         * 与 wallCheck/turnSpeed 交替丢失），表现就是"调了没用 / 时好时坏"。 */
+        S[id] = Object.assign({}, S[id] || {}, row);
       }
 
       return;

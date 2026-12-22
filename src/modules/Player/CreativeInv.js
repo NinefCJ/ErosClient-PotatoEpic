@@ -201,7 +201,7 @@ try{
           channel: CHANNEL,
           type: 'opened',
           module: 'creativeinv'
-        }, PARENT_ORIGIN);
+        }, window.parent === window ? '*' : PARENT_ORIGIN);
       } catch {
 
       }

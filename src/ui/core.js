@@ -182,10 +182,26 @@
     kills: 0,
     hitSeq: 0,
     lastHit: null,
+    score: null,
+    worldTime: null,
+    caps: null,
+    gameReady: false,
+    fresh: false,
     at: 0
   };
 
   window.ErosClientStatus = state;
+
+  /* 统一新鲜度门控：Visual / Combat 绘制层据此判断"是否已拿到所需信息"。
+   * 未收到游戏侧 pushStatus 心跳、或心跳过期时返回 false，调用方直接跳过绘制，
+   * 不做 0 / 占位 / 伪造数据显示。 */
+  window.__erosStatusFresh = function (maxAge) {
+    const ttl = Number.isFinite(Number(maxAge)) ? Number(maxAge) : 1200;
+    return Boolean(state.fresh && state.at && performance.now() - state.at <= ttl);
+  };
+  window.__erosStatusCaps = function () {
+    return window.__erosStatusFresh() ? (state.caps || null) : null;
+  };
 
   window.addEventListener('message', (event) => {
     const data = event.data;
@@ -234,6 +250,7 @@
       }
     } catch (_) {}
 
+    state.fresh = state.gameReady !== false;
     state.at = performance.now();
   });
 
