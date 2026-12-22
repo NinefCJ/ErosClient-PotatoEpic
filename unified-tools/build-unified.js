@@ -48,7 +48,9 @@ const STANDALONE = [
   'modules/Player/CreativeInv.js',
   'modules/Visual/LevelInfo.js',
   'modules/Misc/CustomServer.js',
-  'extension/erosclient-deep.js'
+  'extension/erosclient-deep.js',
+  'extension/page-injector.js',
+  'extension/ext-bridge.js'
 ];
 
 function mkdir(p) { fs.mkdirSync(p, { recursive: true }); }
@@ -106,24 +108,63 @@ function bundleBody(paths) {
 }
 
 /* --------------------------------------------------------------- manifest */
+/* 四套扩展包面向不同运行时，旧版全部沿用同一份 1.9.27 MV3 骨架，导致：
+ *   - firefox：about:debugging 临时载入时禁用 service_worker，报
+ *     "background.service_worker is currently disabled. Add background.scripts."；
+ *   - mv2：manifest_version=2 却残留 MV3 键（action / host_permissions /
+ *     world:"MAIN" / 对象式 web_accessible_resources），安装校验失败；
+ *   - mobile：Via 等移动浏览器仅支持 MV2，MV3 service_worker 无法加载；
+ *   - chrome：manifest 指向 320B 的 stub background.js，cookie bridge 未启用。
+ * 这里按目标运行时生成严格合法的 manifest；MV2 三端统一走 MAIN world 注入桥。 */
+function normalizeManifest(j, variant) {
+  const mv2 = variant !== 'chrome';
+  const add = ['https://passport.bilibili.com/*', 'https://api.bilibili.com/*', 'http://127.0.0.1:8844/*'];
+  const hp = Array.isArray(j.host_permissions) ? j.host_permissions.slice() : [];
+  for (const h of add) if (!hp.includes(h)) hp.push(h);
+  const perms = Array.isArray(j.permissions) ? j.permissions.slice() : [];
+  if (!perms.includes('cookies')) perms.push('cookies');
+
+  if (mv2) {
+    j.manifest_version = 2;
+    if (j.action) {
+      j.browser_action = Object.assign({}, j.action);
+      delete j.action;
+    }
+    for (const h of hp) if (!perms.includes(h)) perms.push(h);
+    delete j.host_permissions;
+    j.background = { scripts: ['background-360-mv2.js'], persistent: false };
+    const war = [];
+    for (const item of (Array.isArray(j.web_accessible_resources) ? j.web_accessible_resources : [])) {
+      const list = typeof item === 'string' ? [item]
+        : (item && Array.isArray(item.resources) ? item.resources : []);
+      for (const r of list) if (!war.includes(r)) war.push(r);
+    }
+    for (const r of ['extension/ext-bridge.js', '__bundle-ui.js', '__bundle-game.js']) {
+      if (!war.includes(r)) war.push(r);
+    }
+    j.web_accessible_resources = war;
+    j.content_scripts = (Array.isArray(j.content_scripts) ? j.content_scripts : []).map((cs) => {
+      const out = Object.assign({}, cs);
+      delete out.world;
+      out.js = ['extension/page-injector.js'];
+      return out;
+    });
+  } else {
+    j.manifest_version = 3;
+    j.host_permissions = hp;
+    j.background = { service_worker: 'background-360.js' };
+    for (const cs of (j.content_scripts || [])) {
+      if (Array.isArray(cs.js) && cs.js.includes('__bundle-ui.js')) cs.world = 'MAIN';
+    }
+  }
+  j.permissions = perms;
+  j.version = VERSION;
+  return j;
+}
 function patchManifest(text, variant) {
   let j;
   try { j = JSON.parse(text); } catch (_) { return text; }
-  j.version = VERSION;
-  const add = ['https://passport.bilibili.com/*', 'https://api.bilibili.com/*', 'http://127.0.0.1:8844/*'];
-  const hp = Array.isArray(j.host_permissions) ? j.host_permissions : [];
-  for (const h of add) if (!hp.includes(h)) hp.push(h);
-  j.host_permissions = hp;
-  const perms = Array.isArray(j.permissions) ? j.permissions : [];
-  if (!perms.includes('cookies')) perms.push('cookies');
-  if (j.manifest_version === 2) {
-    for (const h of add) if (!perms.includes(h)) perms.push(h);
-  }
-  j.permissions = perms;
-  if (!j.background && ['firefox', 'mobile'].indexOf(variant) >= 0) {
-    j.background = { scripts: ['background-360.js'], persistent: false };
-  }
-  return JSON.stringify(j, null, 2) + '\n';
+  return JSON.stringify(normalizeManifest(j, variant), null, 2) + '\n';
 }
 
 const COOKIE_BRIDGE = `
