@@ -74,13 +74,21 @@ if (snapSetting) {
 
 console.log('\n=== 4. 全主题数值写入点已改用安全函数（源码断言）===');
 const writePoints = [
-  ['Modern 左键拖动', /S\.dragSetting===st&&S\.down\[0\][\s\S]{0,160}snapSetting\(nv,st\.min,st\.max,st\.step,st\.v\)/],
-  ['Modern 中键取整', /snapSetting\(nv,st\.min,st\.max,rnd,st\.v\)/],
-  ['Fatality 拖动', /FT_STATE\.drag === setting[\s\S]{0,220}snapSetting\(setting\.min \+ nx \* span/],
+  ['core 统一 setSliderValue', /function setSliderValue\(st,nv\)\{[\s\S]{0,500}if\(!Number\.isFinite\(st\.v\)\) st\.v=cur;/.test(core)],
+  ['core 统一 clearAllDrag', /function clearAllDrag\(\)\{[\s\S]{0,260}FT_STATE\.drag=null/.test(core)],
+  ['Modern 左键拖动安全写入', /S\.dragSetting===st&&S\.down\[0\][\s\S]{0,420}setSliderValue\(st,nv\)/.test(visual)],
+  ['Modern sliderEase 用 clampN', /st\.sliderEase=clampN\(animate\(sliderPos/.test(visual)],
+  ['Modern 中键取整安全写入', /setSliderValue\(st,snapSetting\(nv,sMin,sMax,rnd,st\.v\)\)/.test(visual)],
+  ['Fatality 拖动安全写入', /FT_STATE\.drag === setting[\s\S]{0,180}setSliderValue\(setting, sMin \+ nx \* span\)/.test(visual)],
+  ['Fatality pct 用 clampN', /const pct = clampN\(\(sCur - sMin\) \/ span, 0, 1, 0\)/.test(visual)],
+  ['Vesper 拖动用 clampN', /const nv = min \+ clampN\(\(gmx - bx\) \/ bw, 0, 1, 0\)/.test(visual)],
   ['Vesper vsSnap NaN 守卫', /function vsSnap[\s\S]{0,260}!Number\.isFinite\(v\)\)\s*return min/],
+  ['触屏 __dragBusy 认 FT_STATE.drag', /function __dragBusy\(\)[\s\S]{0,260}FT_STATE\.drag/.test(main)],
+  ['frame 末尾统一释放拖动', /if\(!S\.down\[0\]&&!S\.down\[2\]\)\{ try\{ clearAllDrag\(\);/.test(main)],
+  ['pointerup 非法 button 全清', /b!==0&&b!==1&&b!==2[\s\S]{0,300}clearAllDrag\(\)/.test(main)],
   ['Samsara snapSetting 兜底', () => read('src/modules/Visual/SkinSamsara.js').includes("typeof snapSetting === 'function'") && read('src/modules/Visual/SkinSamsara.js').includes('snapSetting(nv, min, max, step, s.v)')],
 ];
-for (const [n, re] of writePoints) ok(n, typeof re === 'function' ? !!re() : re.test(visual));
+for (const [n, re] of writePoints) ok(n, typeof re === 'function' ? !!re() : (typeof re === 'boolean' ? re : re.test(visual)));
 for (const f of ['SkinSamsara.js', 'SkinMoon.js', 'SkinKrs.js', 'SkinAstolfo.js', 'SkinRise.js']) {
   const s = read('src/modules/Visual/' + f);
   ok(f + ' 有 snapSetting 兜底', /typeof snapSetting\s*===?\s*'function'/.test(s));
@@ -90,14 +98,15 @@ console.log('\n=== 5. ArrayList 屏幕字号下限（防 K 缩放与历史默认
 ok('屏幕字号 clamp(25*scale,20,48)', /const SCREEN_FS=clamp\(25\*scale,20,48\)/.test(visual));
 ok('FS 按 K 反算', /const FS=SCREEN_FS\/KSAFE/.test(visual));
 ok('Scale NaN 三重兜底', /Number\.isFinite\(_scRaw\)&&_scRaw>0\?_scRaw:1\.0/.test(visual));
-ok('历史默认值共享判据归一', /function alIsLegacyScale\(v\)/.test(visual) && /if\(alIsLegacyScale\(scale\)\) scale=1\.0/.test(visual));
-ok('迁移标记 v4', /erosclient\.al\.v4/.test(visual));
-// 状态断言：模拟屏幕字号公式，历史默认被归一后屏幕字号 >=20px，K≈0.64 不再塌成 15px
-const isLegacy = (v) => { const n = Number(v); return !Number.isFinite(n) || n <= 0 || Math.abs(n-0.5)<1e-6 || Math.abs(n-0.8)<1e-6 || Math.abs(n-0.85)<1e-6; };
+ok('历史默认值仅用于一次性迁移', /function alIsLegacyScale\(v\)/.test(visual) && !/if\(alIsLegacyScale\(scale\)\) scale=1\.0/.test(visual));
+ok('迁移标记 v5（含存档落盘）', /erosclient\.al\.v5/.test(visual)
+  && /localStorage\.setItem\('erosclient\.configs',JSON\.stringify\(cfgs\)\)/.test(visual));
+ok('用户自选字号独立持久化键', /AL_SCALE_KEY='erosclient\.al\.scale'/.test(visual)
+  && /alPersistScale\(scale\)/.test(visual));
+// 状态断言：屏幕字号公式保证任何合法刻度均 >=20px，K≈0.64 不再塌成 15px
 for (const sc of [0.2, 0.5, 0.8, 0.85, 1.0, 1.3, NaN, -1, 0]) {
   const rawNum = Number(sc);
-  let scale = Math.min(2, Math.max(0.2, Number.isFinite(rawNum) && rawNum > 0 ? rawNum : 1.0));
-  if (isLegacy(scale)) scale = 1.0;
+  const scale = Math.min(2, Math.max(0.2, Number.isFinite(rawNum) && rawNum > 0 ? rawNum : 1.0));
   const screenFs = Math.min(48, Math.max(20, 25 * scale));
   ok('Scale=' + sc + ' -> 屏幕字号>=20', screenFs >= 20, 'scale=' + scale + ' screenFs=' + screenFs + 'px');
 }
@@ -116,7 +125,10 @@ if (fs.existsSync(path.join(ROOT, builtPath))) {
   ok('产物含 clampN', b.includes('const clampN='));
   ok('产物含 snapSetting', b.includes('const snapSetting='));
   ok('产物含屏幕字号公式', b.includes('SCREEN_FS=clamp(25*scale,20,48)'));
-  ok('产物含历史值每帧归一', b.includes('if(alIsLegacyScale(scale)) scale=1.0'));
+  ok('产物含字号持久化与 v5 存档迁移', b.includes("AL_SCALE_KEY='erosclient.al.scale'")
+    && b.includes('erosclient.al.v5') && b.includes('alPersistScale(scale)'));
+  ok('产物含滑块安全写入与全主题拖动释放', b.includes('function setSliderValue(st,nv)')
+    && b.includes('function clearAllDrag()') && b.includes('setSliderValue(setting, sMin + nx * span)'));
   ok('产物含 contextmenu 兜底', /contextmenu[\s\S]{0,400}S\.clicked\[b\]=true/.test(b));
 } else {
   ok('产物存在（需先 build）', false, builtPath);

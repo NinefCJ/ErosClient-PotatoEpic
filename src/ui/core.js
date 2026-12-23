@@ -289,8 +289,29 @@ const snapSetting=(v,min,max,step,cur)=>{
   const st=Number.isFinite(step)&&step>0?step:0;
   if(!Number.isFinite(v)) return Number.isFinite(cur)?clamp(cur,min,max):min;
   const r=st>0?Math.round(v/st)*st:v;
-  return clamp(Math.round(r*1e4)/1e4,min,max);
+  return clampN(Math.round(r*1e4)/1e4,min,max,Number.isFinite(cur)?clamp(cur,min,max):min);
 };
+/* 数值设置项安全写入：任何坐标/几何/步长污染都不允许把 setting.v 写成 NaN，
+ * 同时把 min/max/step 自愈为有限数，避免下一帧继续用脏参数计算而永久卡住拖动。 */
+function setSliderValue(st,nv){
+  if(!st) return;
+  const min=Number.isFinite(+st.min)?+st.min:0;
+  const max=Number.isFinite(+st.max)&&(+st.max>min)?+st.max:(min+1);
+  const step=Number.isFinite(+st.step)&&(+st.step>0)?+st.step:0;
+  const cur=Number.isFinite(+st.v)?clamp(+st.v,min,max):min;
+  st.min=min; st.max=max; st.step=step;
+  st.v=snapSetting(nv,min,max,step,cur);
+  if(!Number.isFinite(st.v)) st.v=cur;
+}
+/* 统一释放所有主题的拖动会话：指针在 iframe 外松开 / 面板关闭 / 窗口失焦时，
+ * 若只清 S.dragSetting 而漏掉 FT_STATE.drag / VST.drag / SST.dragSetting，
+ * 下一帧会继续吃住按压状态，表现为「滑块拖一次后就再也拖不动」。 */
+function clearAllDrag(){
+  try{ S.dragSetting=null; S.pickerDrag=null; }catch(_){}
+  try{ if(typeof FT_STATE!=='undefined'&&FT_STATE){ FT_STATE.drag=null; FT_STATE.winDrag=null; } }catch(_){}
+  try{ if(typeof VST!=='undefined'&&VST&&VST.drag&&VST.drag.kind!=='scroll') VST.drag=null; }catch(_){}
+  try{ if(typeof SST!=='undefined'&&SST) SST.dragSetting=null; }catch(_){}
+}
 const lerp=(a,b,t)=>a+t*(b-a);
 const animate=(target,cur,speed)=>{speed=clamp(speed,0,1);return cur+(target-cur)*speed;};
 class Ease{
@@ -854,7 +875,7 @@ function uiSetOpen(next){
   }
   if(!v){
     S.down=[false,false,false];
-    S.dragSetting=null;
+    try{ clearAllDrag(); }catch(_){ S.dragSetting=null; }
     S.picker=null;
     S.clicked=[false,false,false];
     // Show Legacy Modules 开关在面板里被改动后，关闭面板时同步真值并重建分类，

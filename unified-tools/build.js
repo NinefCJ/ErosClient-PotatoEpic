@@ -66,7 +66,7 @@ const VERIFY = [
   'verify-loginspoof-hardening.js', 'verify-loginspoof-cloak.js',
   'verify-visual-extra.js', 'verify-ui-robustness.js', 'verify-al-gradient.js',
   'verify-arraylist-visible.js', 'verify-arraylist-perf.js', 'verify-clickgui-default.js',
-  'verify-al-scale-rebound.js', 'verify-storage-guard.js', 'verify-extension-manifest.js',
+  'verify-al-scale-rebound.js', 'verify-slider-drag.js', 'verify-storage-guard.js', 'verify-extension-manifest.js',
   'verify-condition-gates.js', 'verify-feature-enhance.js', 'verify-installer.js',
   'verify-perf-pro.js', 'verify-client-cat.js', 'verify-p2p-exploit.js',
   'verify-net-sniffer.js', 'verify-net-dump-analyzer.js', 'verify-bridge-runtime.js',

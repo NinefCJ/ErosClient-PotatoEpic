@@ -1036,22 +1036,27 @@ function drawClickGui(dt){
             if(rect.y<modRect.y) rect.y=modRect.y;
             if(bg.y>catRect.y+0.5){
               fillRR(bg.x,bg.y,bg.w-bg.x,bg.h-bg.y,r2,[30,30,30],a,CORNER_BOTTOM);
-              const span=rect.w-rect.x;
-              const sliderPos=((st.v-st.min)/((st.max-st.min)||1))*span;
-              st.sliderEase=clamp(animate(sliderPos,st.sliderEase,dt*10),0,span);
+              const span=Math.max(1e-6,Number.isFinite(rect.w-rect.x)?(rect.w-rect.x):1);
+              const sMin=Number.isFinite(+st.min)?+st.min:0;
+              const sMax=Number.isFinite(+st.max)&&(+st.max>sMin)?+st.max:(sMin+1);
+              const sSpan=Math.max(1e-6,sMax-sMin);
+              const sliderPos=clampN(((Number.isFinite(+st.v)?+st.v:sMin)-sMin)/sSpan*span,0,span,sMin);
+              st.sliderEase=clampN(animate(sliderPos,Number.isFinite(st.sliderEase)?st.sliderEase:sliderPos,dt*10),0,span,sliderPos);
               if(inside(gmx,gmy,rect)&&isOpen&&cp.extended){
                 tooltip=st.d;
                 if(S.down[0]||S.down[2]) S.dragSetting=st;
               }
               if(S.dragSetting===st&&S.down[0]&&isOpen){
-                const nv=((gmx-rect.x)/span)*(st.max-st.min)+st.min;
-                st.v=snapSetting(nv,st.min,st.max,st.step,st.v);
+                /* 坐标或几何被污染时保持原值，绝不把 NaN 写进 st.v（否则下一帧
+                 * sliderPos/sliderEase 全 NaN，滑块既显示 0.00 又永远接不住拖动）。 */
+                const nv=Number.isFinite(gmx)?clampN(((gmx-rect.x)/span)*sSpan+sMin,sMin,sMax,sMin):(Number.isFinite(+st.v)?+st.v:sMin);
+                setSliderValue(st,nv);
               }
               else if(S.dragSetting===st&&S.down[2]&&isOpen){
                 const rndRaw=(getMod('ClickGui').settings.find(x=>x.n==='Midclick Rounding')||{v:1}).v;
                 const rnd=(Number.isFinite(rndRaw)&&rndRaw>0)?rndRaw:1;
-                let nv=((gmx-rect.x)/span)*(st.max-st.min)+st.min;
-                st.v=snapSetting(nv,st.min,st.max,rnd,st.v);
+                const nv=Number.isFinite(gmx)?clampN(((gmx-rect.x)/span)*sSpan+sMin,sMin,sMax,sMin):(Number.isFinite(+st.v)?+st.v:sMin);
+                setSliderValue(st,snapSetting(nv,sMin,sMax,rnd,st.v));
               }
               const over=inside(gmx,gmy,rect);
               S.clickAnim=animate((S.down[0]&&over)?0.6:1,S.clickAnim,dt*10);
@@ -2000,10 +2005,17 @@ function drawFtRow(mod, setting, x, y, w, dt, gmx, gmy) {
   /* ── 数字 ── */
   if (setting.t === 'n') {
     const trackX = rightX - FTL.FIELD_W;
-    const trackW = FTL.FIELD_W;
+    const trackW = Math.max(1e-6, Number.isFinite(FTL.FIELD_W) ? FTL.FIELD_W : 1);
     const trackY = y + FTL.ROW_H / 2 - FTL.SLIDER_H / 2 + 2;
-    const span = Math.max(0.0001, setting.max - setting.min);
-    const pct = clamp((setting.v - setting.min) / span, 0, 1);
+    /* 任何脏 min/max/v 都在绘制前归一，避免 pct=NaN 让 fillRR 收到 NaN 宽度、
+     * 进而整帧绘制中断、后续帧再也点不到滑块。 */
+    const sMin = Number.isFinite(+setting.min) ? +setting.min : 0;
+    const sMax = Number.isFinite(+setting.max) && (+setting.max > sMin) ? +setting.max : (sMin + 1);
+    const sStep = Number.isFinite(+setting.step) && (+setting.step > 0) ? +setting.step : 0;
+    const sCur = Number.isFinite(+setting.v) ? clamp(+setting.v, sMin, sMax) : sMin;
+    setting.min = sMin; setting.max = sMax; setting.step = sStep; setting.v = sCur;
+    const span = Math.max(0.0001, sMax - sMin);
+    const pct = clampN((sCur - sMin) / span, 0, 1, 0);
 
     fillRR(trackX, trackY, trackW, FTL.SLIDER_H, 2, FTC.field, 1, 0);
     fillRR(trackX, trackY, Math.max(2, trackW * pct), FTL.SLIDER_H, 2, FTC.accentDim, 0.85, 0);
@@ -2035,12 +2047,12 @@ function drawFtRow(mod, setting, x, y, w, dt, gmx, gmy) {
 
     if (FT_STATE.drag === setting && S.down[0]) {
       const nx = clampN((gmx - trackX) / trackW, 0, 1, 0);
-      setting.v = snapSetting(setting.min + nx * span, setting.min, setting.max, setting.step, setting.v);
+      setSliderValue(setting, sMin + nx * span);
     }
 
     if (hover && S.wheel !== 0) {
       const step = Number.isFinite(setting.step) && setting.step > 0 ? setting.step : 0;
-      setting.v = snapSetting(Number(setting.v) + S.wheel * step, setting.min, setting.max, step, setting.v);
+      setSliderValue(setting, setting.v + S.wheel * step);
       S.wheel = 0;
     }
 
@@ -2730,13 +2742,16 @@ function vsDrawerRows(m, dt, gmx, gmy, dX, dW, top, avail) {
       vsT(vx + (vw - vsW(cur, 10, false)) / 2, ry + 11.5, cur, VSC.text, 0.92, false, 10);
       if (clk[0] && over && vals.length) st.v = (st.v + 1) % vals.length;
     } else if ((st.t === 'n' || st.t === 's')) {
-      const min = Number(st.min), max = Number(st.max);
-      const step = Number(st.step) || 0.1;
-      const frac = clamp((Number(st.v) - min) / (max - min || 1), 0, 1);
+      const min = Number.isFinite(+st.min) ? +st.min : 0;
+      const max = Number.isFinite(+st.max) && (+st.max > min) ? +st.max : (min + 1);
+      const step = Number.isFinite(+st.step) && (+st.step > 0) ? +st.step : 0.1;
+      const cur = clampN(Number(st.v), min, max, min);
+      st.min = min; st.max = max; st.step = step; st.v = cur;
+      const frac = clampN((cur - min) / Math.max(1e-6, max - min), 0, 1, 0);
       vsT(dX + pad, ry + 8, st.n, VSC.text, 0.9, false, 11.5);
-      const vtxt = vsNumFmt(Number(st.v), step);
+      const vtxt = vsNumFmt(cur, step);
       vsT(dX + dW - pad - vsW(vtxt, 10.5, false), ry + 8.5, vtxt, VSC.dim, 0.95, false, 10.5);
-      const bx = dX + pad, bw = innerW, by = ry + 27, bh = 4;
+      const bx = dX + pad, bw = Math.max(1e-6, Number.isFinite(innerW) ? innerW : 1), by = ry + 27, bh = 4;
       vsFill(bx, by, bw, bh, 2, VSC.white, 0.09);
       if (frac > 0.001) vsFillGrad(bx, by, bw * frac, bh, 2, 1, false);
       ctx.beginPath();
@@ -2746,12 +2761,12 @@ function vsDrawerRows(m, dt, gmx, gmy, dX, dW, top, avail) {
       const hitBar = vsHit(gmx, gmy, bx - 4, by - 10, bw + 8, bh + 20);
       if (dn[0] && (clk[0] && hitBar || (VST.drag && VST.drag.kind === 'num' && VST.drag.set === st))) {
         if (clk[0] && hitBar) VST.drag = { kind: 'num', set: st, bx: bx, bw: bw };
-        const nv = min + clamp((gmx - bx) / bw, 0, 1) * (max - min);
+        const nv = min + clampN((gmx - bx) / bw, 0, 1, 0) * (max - min);
         st.v = vsSnap(nv, min, max, step);
-        if ('sliderEase' in st) st.sliderEase = clamp((st.v - min) / (max - min || 1), 0, 1);
+        if ('sliderEase' in st) st.sliderEase = clampN((st.v - min) / Math.max(1e-6, max - min), 0, 1, 0);
       }
       if (S.wheel && over) {
-        st.v = vsSnap(Number(st.v) + (S.wheel > 0 ? step : -step), min, max, step);
+        st.v = vsSnap(cur + (S.wheel > 0 ? step : -step), min, max, step);
       }
     } else if (st.t === 'c') {
       const col = Array.isArray(st.v) ? st.v : [255, 255, 255, 255];
@@ -5808,27 +5823,70 @@ function alFit(text,maxW,fs){
 }
 
 /* Scale 历史默认值判定：0.5 / 0.8 / 0.85 都是过去几版的默认值。
- * 这两个层级（迁移 + 每帧读取）必须用同一判据，否则 migrate 打过标后
- * 存档里的历史值会在 loadConfig 时被重新写回，字号又塌回下限（用户实测 15px）。
- * 写成共享谓词，彻底消除"迁移打标就再也不纠"的单次失效窗口。 */
+ * 只用于「一次性存档迁移」（把旧存档里的历史默认改写成新默认 1.0），
+ * 绝不参与逐帧绘制：0.5/0.8/0.85 在当前 GUI 的 0.2~2.0 定义域里是合法刻度，
+ * 逐帧把它们强行归一会让滑块数值与实际字号脱节（用户一拖到这些刻度就"弹回"）。 */
 function alIsLegacyScale(v){
   const n=Number(v);
   return !Number.isFinite(n)||n<=0
     ||Math.abs(n-0.5)<1e-6||Math.abs(n-0.8)<1e-6||Math.abs(n-0.85)<1e-6;
 }
-/* Scale 默认值迁移：老存档里是历史默认的一次性改到 1.0，用户自己调过的不动。
- * 标记升级到 v4：v3 老标记对应用户早已置位，若继续用 v3，历史值永远不会再被纠正。 */
-let _alScaleMig=null;
+/* ── ArrayList 字号持久化：彻底断开"回弹"闭环 ────────────────────────────
+ * 旧实现两个失效点：
+ *   1) alMigrateScale 只改内存 setting.v 并打 v4 标记，不写回 localStorage['erosclient.configs']；
+ *      下次刷新 ui/main.js 的 loadConfig(defaultConfig) 又把 0.5/0.85 灌回内存 → 字号回弹。
+ *   2) 逐帧 alIsLegacyScale 侦测把用户合法拖到的 0.5/0.8/0.85 强制拉回 1.0 → 滑块弹回。
+ * 现在：v5 一次性把 configs 里所有历史默认 Scale 改成 1.0 并落盘；
+ *       用户自选字号独立写入 erosclient.al.scale，每次启动优先于任何存档默认值恢复。 */
+const AL_SCALE_KEY='erosclient.al.scale';
+let _alScaleMig=null, _alScaleStored=null;
+function alValidScale(v){
+  const n=Number(v);
+  return Number.isFinite(n)&&n>=0.2&&n<=2?n:null;
+}
+function alPersistScale(v){
+  const n=alValidScale(v);
+  if(n===null||_alScaleStored===n) return;
+  _alScaleStored=n;
+  try{ localStorage.setItem(AL_SCALE_KEY,String(n)); }catch(_){}
+}
 function alMigrateScale(){
   if(_alScaleMig!==null) return;
-  _alScaleMig=false;
+  _alScaleMig=true;
   try{
     let done=false;
-    try{ done=localStorage.getItem('erosclient.al.v4')==='1'; }catch(_){}
-    if(done) return;
+    try{ done=localStorage.getItem('erosclient.al.v5')==='1'; }catch(_){}
+    if(!done){
+      const s=alSet('Scale');
+      if(s&&alIsLegacyScale(s.v)) s.v=1.0;
+      /* 把默认配置与各存档中的历史默认 Scale 一次性改掉并落盘，刷新不再灌回旧值 */
+      try{
+        const raw=localStorage.getItem('erosclient.configs');
+        if(raw){
+          const cfgs=JSON.parse(raw);
+          let dirty=false;
+          if(cfgs&&typeof cfgs==='object'){
+            for(const key of Object.keys(cfgs)){
+              const c=cfgs[key];
+              if(!c||!Array.isArray(c.modules)) continue;
+              for(const m of c.modules){
+                if(!m||String(m.name).toLowerCase()!=='arraylist'||!Array.isArray(m.settings)) continue;
+                for(const st of m.settings){
+                  if(st&&st.name==='Scale'&&alIsLegacyScale(st.value)){ st.value=1.0; dirty=true; }
+                }
+              }
+            }
+          }
+          if(dirty) localStorage.setItem('erosclient.configs',JSON.stringify(cfgs));
+        }
+      }catch(_){}
+      try{ localStorage.setItem('erosclient.al.v5','1'); }catch(_){}
+    }
+    /* 用户最后一次自选字号优先于任何默认配置，跨刷新稳定恢复 */
+    let saved=null;
+    try{ saved=alValidScale(localStorage.getItem(AL_SCALE_KEY)); }catch(_){}
     const s=alSet('Scale');
-    if(s&&alIsLegacyScale(s.v)) s.v=1.0;
-    try{ localStorage.setItem('erosclient.al.v4','1'); }catch(_){}
+    if(saved!==null&&s){ s.v=saved; _alScaleStored=saved; }
   }catch(_){}
 }
 
@@ -5851,18 +5909,14 @@ function drawArrayList(dt){
   const renderMode=rmS?!!rmS.v:true;
   const glow=glS?!!glS.v:true;
   const glowStrength=Number(gstS?gstS.v:1)*100;
-  /* Scale 读值三重兜底：NaN / <=0 / 非有限都回默认 1.0。
-   * 以前 Number(NaN)||0.85 侥幸能兜住 NaN，但负数/0 会滑到 clamp 下界 0.2；
-   * 更关键的是 FS 算在 ctx.scale(K,K) 之前的逻辑坐标里，1080 宽窗口 K≈0.64，
-   * 于是 21px 逻辑字在屏幕上只剩 13px —— 就是用户看到的「字号特别小」。 */
+  /* Scale 读值兜底：NaN / <=0 / 非有限回默认 1.0，不做历史值逐帧改写。
+   * 历史默认已由 alMigrateScale 一次性写回存档；用户拖到的任意合法刻度
+   * （含 0.5/0.8/0.85）都原样生效并即时落盘，滑块数值与屏幕字号始终一致，
+   * 刷新后由 erosclient.al.scale 恢复，不再出现「调完又弹回去」。 */
   const _scRaw=Number(scS?scS.v:1.0);
   let scale=clamp(Number.isFinite(_scRaw)&&_scRaw>0?_scRaw:1.0,0.2,2);
-  /* 关键修复：历史默认值必须每帧在读取层归一，不能只依赖 alMigrateScale 的一次性标记。
-   * 老用户的 al.v3 标记早已置位，迁移不会再跑；存档里的 0.5/0.8 每次 loadConfig
-   * 被写回 setting.v，若读取层只兜 0.85，0.5 会走到 clamp 下界 → 屏幕 16px（实测 15px）。
-   * 这里用共享判据覆盖 0.5/0.8/0.85/NaN/<=0，一律按新默认 1.0（屏幕 25px）处理。
-   * 用户手动调到任意非历史值（如 1.3、0.7）不受影响，逐帧照常生效。 */
-  if(alIsLegacyScale(scale)) scale=1.0;
+  if(scS&&(!Number.isFinite(_scRaw)||_scRaw<=0)) scS.v=1.0;
+  alPersistScale(scale);
   /* 0% 不透明度会让整列消失，看着跟"模块显示不了"一模一样；保底留 5% */
   const alpha=clampN(opS?Number(opS.v):1,0.05,1,1);
   const ox=Number(oxS?oxS.v:0)||0, oy=Number(oyS?oyS.v:0)||0;

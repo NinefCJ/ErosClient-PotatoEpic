@@ -68,7 +68,7 @@ window.addEventListener('pointermove',e=>{
   if(!__touchScroll.moved&&Math.abs(dy)<7) return;
   __touchScroll.moved=true;
   // 一旦开始拖动就作废这次点击，否则松手会被判成点到了模块行/滑条
-  S.down[0]=false; S.clicked[0]=false; S.dragSetting=null; S.pickerDrag=null;
+  S.down[0]=false; S.clicked[0]=false; try{ clearAllDrag(); }catch(_){ S.dragSetting=null; S.pickerDrag=null; }
   const contentH=(typeof catContentH==='function')?catContentH(__touchScroll.i):CAT_H;
   const maxScroll=Math.max(0,contentH-T*2);
   const v=Math.max(0,Math.min(maxScroll,__touchScroll.base-dy));
@@ -78,13 +78,20 @@ window.addEventListener('pointermove',e=>{
 window.addEventListener('pointerup',e=>{
   __touchScroll=null;
   const b=e.button===2?1:(e.button===1?2:0);
+  if(b!==0&&b!==1&&b!==2){
+    /* 某些嵌入环境 pointerup 的 button 为 -1/undefined；只按 b 清会漏掉
+     * S.down[0]，按压与拖动会话卡住，滑块下一次就接不住拖动。 */
+    S.down=[false,false,false];
+    try{ clearAllDrag(); }catch(_){}
+    return;
+  }
   S.down[b]=false; S.pickerDrag=null;
+  if(!S.down[0]&&!S.down[2]){ try{ clearAllDrag(); }catch(_){} }
 });
 window.addEventListener('pointercancel',()=>{
   __touchScroll=null;
   S.down=[false,false,false];
-  S.dragSetting=null;
-  S.pickerDrag=null;
+  try{ clearAllDrag(); }catch(_){}
 });
 /* ============ 触屏直通层（Via / 安卓）
  * pointer 事件在 Via 的合成触摸里不可靠：pointerdown 到了、pointerup 常常不来，
@@ -129,6 +136,10 @@ function __cgStyleIdx() {
 /* 正在调值（滑条 / 取色器 / Vesper 抽屉滑条）时不能抢滚动，否则拖滑条会把列表一起带走 */
 function __dragBusy() {
   if (S.dragSetting || S.pickerDrag) return true;
+  /* 默认 Fatality 主题的滑条会话挂在 FT_STATE.drag；旧版漏判它，
+   * 手指刚拖动数值滑块就被 touchmove 撤销按压、改去滚列表，
+   * 表现就是「滑块拖一下就再也拖不动」。 */
+  try { if (typeof FT_STATE !== 'undefined' && FT_STATE && FT_STATE.drag) return true; } catch (_) {}
   if (typeof window.__erosVsDragBusy === 'function') {
     try { if (window.__erosVsDragBusy()) return true; } catch (_) { }
   }
@@ -295,7 +306,7 @@ function __tapEnd() {
   S.__pinch = null;
   S.down[0] = false;
   S.pickerDrag = null;
-  if (!S.down[2]) S.dragSetting = null;
+  if (!S.down[2]) { try{ clearAllDrag(); }catch(_){ S.dragSetting = null; } }
   if (!tap) return;
 }
 canvas.addEventListener('touchend', __tapEnd, { passive: false });
@@ -346,7 +357,7 @@ window.addEventListener('keydown',e=>{
     if(S.open){ uiSetOpen(false); return; }
   }
 });
-window.addEventListener('blur',()=>{ S.down=[false,false,false]; S.dragSetting=null; });
+window.addEventListener('blur',()=>{ S.down=[false,false,false]; try{ clearAllDrag(); }catch(_){} });
 
 function killHint(){
   if(S.hintKilled) return;
@@ -517,7 +528,7 @@ function frame(ts){
   // 点击只在当前帧可见；下一帧开始前由上面的队列块重新装填。
   S.clicked[0]=S.clicked[1]=S.clicked[2]=false;
   S.wheel=0;
-  if(!S.down[0]&&!S.down[2]) S.dragSetting=null;
+  if(!S.down[0]&&!S.down[2]){ try{ clearAllDrag(); }catch(_){ S.dragSetting=null; } }
   S.longClick=false;                 // 长按标记只活一帧，别污染下一帧判定
   try{ if(typeof window.__erosSyncSearch==='function') window.__erosSyncSearch(S.open); }catch(_){}
   for(let mi=0;mi<MODS.length;mi++) MODS[mi].__clicked=false;
