@@ -72,7 +72,8 @@ const VERIFY = [
   'verify-perf-pro.js', 'verify-client-cat.js', 'verify-p2p-exploit.js',
   'verify-net-sniffer.js', 'verify-net-dump-analyzer.js', 'verify-bridge-runtime.js',
   'verify-rise-lowend.js', 'verify-vesper-geom.js', 'verify-impl-fill.js',
-  'verify-mobile-friendly.js'
+  'verify-mobile-friendly.js', 'verify-game-sync.js',
+  'verify-rise-r301.js', 'verify-nextgen-render.js', 'verify-otasign.js'
 ];
 const GEN = [
   'gen-module-catalog.js', 'gen-mobile-lab.js', 'gen-mobile-friendly-lab.js',

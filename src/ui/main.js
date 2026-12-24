@@ -606,19 +606,25 @@ requestAnimationFrame(frame);
       name: 'help',
       aliases: ['?'],
       description: 'Displays a list of available commands',
-      usage: 'help [command]'
+      usage: '.help [command]'
     },
     {
       name: 'bind',
-      aliases: ['b'],
+      aliases: ['binds', 'keybind', 'b'],
       description: 'Binds a module to a key',
-      usage: 'bind [module] [key]'
+      usage: '.bind [module] [key]'
     },
     {
       name: 'config',
-      aliases: ['c'],
+      aliases: ['configs', 'cfg', 'settings', 'c'],
       description: 'Manage configurations',
-      usage: 'config <load/save/list/delete/default> [name]'
+      usage: '.config <load/save/list/delete/default> [name]'
+    },
+    {
+      name: 'transfer',
+      aliases: ['server', 'srv'],
+      description: 'Force-connects to a server (ws/wss auto-select)',
+      usage: '.transfer ip[:port]'
     }
   ];
 
@@ -629,14 +635,7 @@ requestAnimationFrame(frame);
     } catch (_) { return false; }
   })();
 
-  if (!POTATO) {
-    COMMANDS.push({
-      name: 'server',
-      aliases: ['srv'],
-      description: 'Sets the CustomServer address and selects Custom mode',
-      usage: 'server ip:port'
-    });
-  }
+  /* transfer / server 命令已在 COMMANDS 全局注册，PotatoEpic 与非 PotatoEpic 共用同一入口。 */
   const NAMED_KEYS = {
     space: 'Space',
     shift: 'ShiftLeft',
@@ -736,16 +735,27 @@ requestAnimationFrame(frame);
   let lastTrigger = '';
   let lastTriggerAt = 0;
 
+  function cmdEcho(args, color) {
+    try {
+      if (typeof window.__erosClientCmdEcho === 'function') {
+        window.__erosClientCmdEcho(args.map((a) => (typeof a === 'string' ? a : String(a))).join(' '), color);
+      }
+    } catch (_) {}
+  }
+
   function log(...args) {
     console.log('%c[ErosClient]', 'color:#ff5fa2;font-weight:bold', ...args);
+    cmdEcho(args, '#ff8fc4');
   }
 
   function warn(...args) {
     console.warn('%c[ErosClient]', 'color:#ffb347;font-weight:bold', ...args);
+    cmdEcho(args, '#ffb347');
   }
 
   function error(...args) {
     console.error('%c[ErosClient]', 'color:#ff4d4d;font-weight:bold', ...args);
+    cmdEcho(args, '#ff6b6b');
   }
 
   function readJson(key, fallback) {
@@ -1357,7 +1367,7 @@ requestAnimationFrame(frame);
       commandBind(parts[1], parts[2]);
     } else if (command.name === 'config') {
       commandConfig(parts[1], parts[2], parts[3]);
-    } else if (command.name === 'server') {
+    } else if (command.name === 'server' || command.name === 'transfer') {
       commandServer(parts.slice(1).join(' '));
     }
   }
@@ -1425,6 +1435,24 @@ requestAnimationFrame(frame);
   /* Rise-PotatoEpic 命令族兼容：上游把控制台前缀从 sol 改为 Rise，
    * 这里挂同一执行入口，Rise("help") / Rise("bind Aura R") 与 sol(...) 等价。 */
   try { window.Rise = execute; } catch (_) {}
+
+  /* 点号命令桥（对应上游 r3.0.1「快捷命令通过 . 呼出」）：
+   * 游戏聊天输入 .help / .bind ... 回车时由游戏侧拦截并投递 type:'run'，
+   * 这里调用 execute() 并把 log/error 回显到游戏聊天。 */
+  window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || typeof data !== 'object' || data.channel !== 'erosclient-cmd') return;
+    if (data.type !== 'run') return;
+    const target = event.source === window ? '*' : GAME_ORIGIN;
+    window.__erosClientCmdEcho = (text, color) => {
+      try {
+        const w = event.source && event.source.postMessage ? event.source : window;
+        w.postMessage({ channel: 'erosclient-cmd', type: 'echo', text: String(text).slice(0, 400), color }, target);
+      } catch (_) {}
+    };
+    try { execute(data.line); }
+    finally { window.__erosClientCmdEcho = null; }
+  });
 
   if (!POTATO) {
     window.ErosClient.server = commandServer;

@@ -33,17 +33,30 @@ const GAME_FILES = [
   'src/ext/plus-aura.js'
 ].map((f) => path.join(ROOT, f)).filter((f) => fs.existsSync(f));
 const consumed = Object.create(null);
-const pat = /\b(?:on|num|flag|text|cnum|cflag)\(\s*'([A-Za-z0-9_]+)'(?:\s*,\s*'([A-Za-z0-9_]+)')?/g;
+/* cnum('netRange', 3.5) / cflag('fullCharge', true) 的第一参数是当前火控上下文的
+ * 设置键，不是模块 id；旧正则把它当模块 id，误报了 9 个 MISSED_MODULES 和一批
+ * UI_ONLY（AimBot/Aura/NoRecoil 实际都生效）。改为三条精确模式：
+ *   on(<id>)                      -> 模块总闸 id
+ *   num|flag|text(<id>, '<key>')  -> 指定模块的设置键
+ *   cnum|cflag|ctext('<key>', …)  -> 火控上下文全局键，对相关模块均生效 */
+const globalKeys = new Set();
+const idPat = /\bon\(\s*'([A-Za-z0-9_]+)'/g;
+const keyPat = /\b(?:num|flag|text)\(\s*'([A-Za-z0-9_]+)'\s*,\s*'([A-Za-z0-9_]+)'/g;
+const ctxPat = /\b(?:cnum|cflag|ctext)\(\s*'([A-Za-z0-9_]+)'/g;
 for (const file of GAME_FILES) {
   const txt = fs.readFileSync(file, 'utf8');
   let m;
-  while ((m = pat.exec(txt)) !== null) {
-    const id = m[1];
-    const key = m[2];
-    if (!consumed[id]) consumed[id] = new Set();
-    if (key) consumed[id].add(key);
+  while ((m = idPat.exec(txt)) !== null) {
+    if (!consumed[m[1]]) consumed[m[1]] = new Set();
   }
-  pat.lastIndex = 0;
+  idPat.lastIndex = 0;
+  while ((m = keyPat.exec(txt)) !== null) {
+    if (!consumed[m[1]]) consumed[m[1]] = new Set();
+    consumed[m[1]].add(m[2]);
+  }
+  keyPat.lastIndex = 0;
+  while ((m = ctxPat.exec(txt)) !== null) globalKeys.add(m[1]);
+  ctxPat.lastIndex = 0;
 }
 
 /* 3. LEGACY_ID 别名表（src/ext/ui-bridge.js） */
@@ -88,6 +101,7 @@ for (const r of audit.rows) {
   for (const t of targets) {
     for (const k of (consumed[t] || [])) gkeys.add(k);
   }
+  for (const k of globalKeys) gkeys.add(k);
   const ukeys = new Set();
   for (const s of r.settings) {
     const m = s.match(/^(.*)\(([^()]*)\)$/);

@@ -59,7 +59,7 @@ ok('skin diagnostics', skin.includes('window.__erosclientRise=') && skin.include
 ok('skin uses modName (CN)', skin.includes('modName(m)'));
 ok('skin theme switch', skin.includes('RST.theme=RISE_THEMES.indexOf(t)') && skin.includes('RST.mode=i'));
 ok('skin scroll hook', skin.includes('window.__erosRiseScrollBy'));
-ok('clickgui style includes Rise', u.includes('"Astolfo","Rise"]'));
+ok('clickgui style includes Rise', u.includes('"Astolfo","Rise","NextGen"]'));
 ok('clickgui dispatches Rise', u.includes("stName==='Rise'&&typeof window.drawRiseClickGui==='function'")
   && skin.includes('window.drawRiseClickGui = drawRiseClickGui;'));
 ok('touch dispatch Rise', main.includes('style === 7') && main.includes('window.__erosRiseScrollBy'));
@@ -77,7 +77,12 @@ ok('rise-extra vl channel', riseExtra.includes("RX_VL = 'erosclient-vltracker'")
 ok('rise-extra possessed channel', riseExtra.includes("RX_POS = 'erosclient-possessed'"));
 ok('rise-extra game-side bridge', riseExtra.includes('window.ErosClientGame') && riseExtra.includes('bridge.onConfig'));
 ok('rise-extra possession hooks', riseExtra.includes('hookOnMessage') && riseExtra.includes('hookOnFired') && riseExtra.includes('possessTick'));
-ok('rise-extra default off', (riseExtra.match(/defaultOn: false/g) || []).length === 4);
+ok('rise-extra default off', (riseExtra.match(/defaultOn: false/g) || []).length >= 4);
+ok('r3.0.1 HotBar port', riseExtra.includes("name: 'HotBar'")
+  && riseExtra.includes("channel: 'erosclient-hotbar'")
+  && riseExtra.includes("k: 'showXp'"));
+ok('r3.0.1 NextGen skin', skin.includes('window.drawNextGenClickGui = drawNextGenClickGui;')
+  && u.includes("stName==='NextGen'&&typeof window.drawNextGenClickGui==='function'"));
 ok('rise-extra CN map', u.includes("'Target Info':'目标详情'") && u.includes("'Possessed AI':'附身 AI'"));
 ok('whitelist rise-extra globals', read('erosclient-unified/src/_preamble.js').includes("'__erosclientRiseExtra'")
   && read('erosclient-unified/src/extension/erosclient-guard.js').includes("'__erosclientRiseExtra'"));

@@ -1285,10 +1285,11 @@ try{
 (() => {
   'use strict';
 
-  if (location.hostname === 'www.bilibilitoy.com' && (location.pathname.startsWith('/toy/golden-hour/') || location.pathname.startsWith('/toy/potatoepic/'))) {
-    bootGame();
-    return;
-  }
+  /* 游戏帧直注（扩展形式）也必须完成 register，否则面板里看不到 NoRecoil，
+   * 而游戏侧 on('norecoil') 仍在消费 —— 开关永远无法打开。bootGame 保持先跑，
+   * register 完成后再按原语义退出，不执行父帧跨 frame 逻辑。 */
+  const GAME_FRAME_BOOT = location.hostname === 'www.bilibilitoy.com' && (location.pathname.startsWith('/toy/golden-hour/') || location.pathname.startsWith('/toy/potatoepic/'));
+  if (GAME_FRAME_BOOT) bootGame();
 
   const CHANNEL = 'erosclient-combat';
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
@@ -1349,6 +1350,7 @@ try{
     onRender: syncConfig,
     onEnable() {}
   });
+  if (GAME_FRAME_BOOT) return;
 
   function bootGame() {
     let attempts = 0;
@@ -1622,10 +1624,9 @@ try{
 
   const CHANNEL = 'erosclient-combat';
 
-  if (location.hostname === 'www.bilibilitoy.com' && (location.pathname.startsWith('/toy/golden-hour/') || location.pathname.startsWith('/toy/potatoepic/'))) {
-    bootGame();
-    return;
-  }
+  /* 同上：游戏帧直注时先 bootGame，注册 Aura 后再退出，避免面板缺项。 */
+  const GAME_FRAME_BOOT = location.hostname === 'www.bilibilitoy.com' && (location.pathname.startsWith('/toy/golden-hour/') || location.pathname.startsWith('/toy/potatoepic/'));
+  if (GAME_FRAME_BOOT) bootGame();
 
   const GAME_ORIGIN = 'https://www.bilibilitoy.com';
   const gamePrefix = () => (document.documentElement?.getAttribute('data-erosclient-game') === 'potatoepic' || location.pathname.includes('/potatoepic/')) ? '/toy/potatoepic/' : '/toy/golden-hour/';
@@ -1831,6 +1832,7 @@ try{
     onRender: syncConfig,
     onEnable() {}
   });
+  if (GAME_FRAME_BOOT) return;
 
   function bootGame() {
     let attempts = 0;

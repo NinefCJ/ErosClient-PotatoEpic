@@ -11,6 +11,11 @@
 
   const FRAME_ORIGIN = 'https://www.bilibilitoy.com';
   const FRAME_PREFIX = '/toy/potatoepic/';
+  /* 2026-12-24 实测线上 iframe 构建号：v81341 -> v128188。
+   * 路由只依赖前缀，不锁定构建号；此常量供诊断与版本同步自检使用。
+   * v128188 的 sandbox 收窄（不再 allow-popups / allow-top-navigation-by-user-activation），
+   * 并新增 NET_CONFIG.probe.a/b 双线路遥测探针与 450 万活动外观。 */
+  const KNOWN_BUILD = 'v128188';
 
   function toUrl(value) {
     try {
@@ -53,7 +58,10 @@
     value: Object.freeze({
       FRAME_ORIGIN,
       FRAME_PREFIX,
+      KNOWN_BUILD,
       isGameFrameLocation,
+      isGameFrame,
+      isKnownBuild: (value) => String(srcOf(value) || '').indexOf('-' + KNOWN_BUILD + '/') >= 0,
       isGameFrame,
       isGamePage,
       current: () => (isGamePage() ? 'potatoepic' : isGameFrameLocation() ? 'potatoepic-frame' : null)

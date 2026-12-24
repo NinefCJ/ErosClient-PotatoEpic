@@ -1854,6 +1854,426 @@ function gxIn(){return false;}
 /* 严格模式块级函数不跨段可见：显式导出到 window 供 drawClickGui 分派 */
 window.drawRiseClickGui = drawRiseClickGui;
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   ClickGui — NextGen 7.0.0 风格（视觉参考 LoHJG/rise-potatoepic r3.0.1）
+   源自 rise/src/nextgen.js：
+     · 深色玻璃双栏：PANEL [23,26,33] / SECONDARY [18,20,25] / PILL [32,37,47]
+     · 左侧 96u 侧栏 + 7 页胶囊导航（Home / Combat / Movement / Render /
+       Utility / Themes / Client），选中态走主题渐变 + 柔和外发光
+     · 右侧圆角卡片（9u）网格：卡头 38u、图标字形、开关胶囊、设置行 15u
+     · 主题色沿用上游 themes695.json 的 39 套渐变（RISE_THEMES）
+     · EXPO / QUINT 动画曲线、顶部微光、hover 渐显
+   交互完全落在 ErosClient 既有 canvas 契约上：GX_/GY_/TAP_/clkHit，
+   数值写入走 snapSetting，模块开关走 setModuleOn，默认不改变任何模块状态。
+   ═══════════════════════════════════════════════════════════════════════════ */
+const NG_W = 1030, NG_H = NG_W * 0.75, NG_U = NG_W / 400;
+const NG_u = (v) => v * NG_U;
+const NG_PANEL = [23, 26, 33], NG_SECOND = [18, 20, 25], NG_TRACK = [23, 26, 33];
+const NG_PILL = [32, 37, 47], NG_WHITE = [255, 255, 255];
+const NG_EXPO = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+const NG_QUINT = (t) => 1 - Math.pow(1 - Math.min(1, t), 5);
+const NG_PAGES = [
+  { key: 'HOME', label: '首页', tag: 'HOME', ic: '\uF341' },
+  { key: 'Combat', label: '战斗', tag: 'COMBAT', ic: '\uF030' },
+  { key: 'Movement', label: '移动', tag: 'MOVEMENT', ic: '\uEC82' },
+  { key: 'Visual', label: '视觉', tag: 'RENDER', ic: '\uEA9A' },
+  { key: 'Misc', label: '杂项', tag: 'UTILITY', ic: '\uF07B' },
+  { key: 'THEME', label: '主题', tag: 'THEMES', ic: '\uEB01' },
+  { key: 'CLIENT', label: '客户端', tag: 'CLIENT', ic: '\uEB20' }
+];
+const NG_TAGS = [
+  { key: 'Combat', label: 'COMBAT', col: [235, 92, 112] },
+  { key: 'Movement', label: 'MOVEMENT', col: [79, 199, 200] },
+  { key: 'Visual', label: 'RENDER', col: [164, 126, 255] },
+  { key: 'Misc', label: 'UTILITY', col: [246, 184, 96] },
+  { key: 'Sandbox', label: 'GHOST', col: [112, 206, 255] },
+  { key: 'Client', label: 'CLIENT', col: [180, 186, 204] }
+];
+const NGST = {
+  page: 0, scroll: 0, scrollT: 0, maxScroll: 0,
+  ox: 0, oy: 0, drag: null, dragBusy: false,
+  open: Object.create(null), hover: '', lastT: 0
+};
+function ngAcc(y) {
+  const c = riseAcc(y || 0);
+  return [Math.max(0, Math.min(255, c[0])), Math.max(0, Math.min(255, c[1])), Math.max(0, Math.min(255, c[2]))];
+}
+function ngFont(px, b) {
+  ctx.font = (b ? '700 ' : '400 ') + Math.round(px * 100) / 100 + 'px "Product Sans","Segoe UI","Microsoft YaHei",sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+}
+function ngW(s, px, b) { ngFont(px, b); return ctx.measureText(String(s == null ? '' : s)).width; }
+function ngT(x, y, s, c, a, b, px, maxW) {
+  if (s === undefined || s === null || s === '' || a <= 0.004) return;
+  ngFont(px, b);
+  let z = String(s);
+  if (maxW && ctx.measureText(z).width > maxW) {
+    while (z.length > 1 && ctx.measureText(z + '\u2026').width > maxW) z = z.slice(0, -1);
+    z += '\u2026';
+  }
+  ctx.globalAlpha = clamp(a, 0, 1);
+  ctx.fillStyle = rgb(c, 1);
+  ctx.fillText(z, Math.round(x * 2) / 2, Math.round(y * 2) / 2);
+  ctx.globalAlpha = 1;
+}
+function ngFill(x, y, w, h, r, c, a) { riseFill(x, y, w, h, r, c, a); }
+function ngGrad(x, y, w, h, r, c1, c2, a) { riseGrad(x, y, w, h, r, c1, c2, a); }
+function ngStroke(x, y, w, h, r, c, a, lw) { riseStroke(x, y, w, h, r, c, a, lw); }
+function ngPill(x, y, w, h, r, c, a) { riseFill(x, y, w, h, r, c, a); }
+function ngGlow(x, y, w, h, r, c, a) { riseGlow(x, y, w, h, r, c, a); }
+function ngHit(x, y, w, h) { return riseHit(GX_, GY_, x, y, w, h); }
+function ngHover(x, y, w, h) { return ngHit(x, y, w, h) ? 1 : 0; }
+function ngToggle(x, y, on, al, acc) {
+  const w = NG_u(16.2), h = NG_u(7.2);
+  ngPill(x, y, w, h, h / 2, NG_TRACK, al);
+  if (on > 0.002) ngPill(x, y, w, h, h / 2, acc, al * on);
+  const knob = on > 0.5 ? NG_TRACK : [242, 244, 248];
+  ngPill(x + NG_u(1.27) + NG_u(7.67) * on, y + NG_u(1.27), NG_u(6), NG_u(4.67), NG_u(2.33), knob, al);
+}
+function ngIconGlyph(key) {
+  const hit = NG_TAGS.find((t) => t.key === key);
+  return hit ? hit.label.slice(0, 1) : 'E';
+}
+function ngIconColor(key) {
+  const hit = NG_TAGS.find((t) => t.key === key);
+  return hit ? hit.col : [180, 186, 204];
+}
+function ngPageMods(page) {
+  const k = NG_PAGES[page] && NG_PAGES[page].key;
+  if (k === 'HOME') {
+    const all = MODS.slice();
+    const q = String(RST.query || (typeof window.__erosSearchQuery === 'function' ? window.__erosSearchQuery() : '') || '').trim().toLowerCase();
+    if (!q) return all.slice(0, 120);
+    return all.filter((m) => {
+      const n = String(modName(m) || '').toLowerCase(), en = String(m.name || '').toLowerCase();
+      return n.indexOf(q) >= 0 || en.indexOf(q) >= 0 || (m.__erosHay && m.__erosHay.indexOf(q) >= 0);
+    });
+  }
+  if (k === 'CLIENT') return (BY_CAT[CATS.indexOf('Client')] || []).slice();
+  return (BY_CAT[CATS.indexOf(k)] || []).slice();
+}
+function ngRowLayout(m) {
+  const out = [];
+  let vy = NG_u(38);
+  const ss = (m.settings || []).filter((s) => s && s.vis !== false && s.n !== 'Visible' && s.t !== 'c');
+  for (let i = 0; i < ss.length; i++) {
+    const s = ss[i];
+    const h = NG_u(s.t === 's' ? 22 : 15);
+    out.push({ s, y: vy, h, i });
+    vy += h;
+  }
+  return { rows: out, height: Math.max(NG_u(38), vy + NG_u(6)) };
+}
+function ngSetNum(m, s, v) {
+  const mn = Number.isFinite(+s.min) ? +s.min : 0;
+  const mx = Number.isFinite(+s.max) ? +s.max : 100;
+  const st = (+s.step) > 0 ? +s.step : 0;
+  const clean = Number.isFinite(v) ? clamp(v, mn, mx) : mn;
+  if (typeof snapSetting === 'function') {
+    s.v = snapSetting(clean, mn, mx, st, s.v);
+  } else {
+    s.v = st ? clamp(Math.round((clean - mn) / st) * st + mn, mn, mx) : clean;
+  }
+}
+function ngDrawSwitchRow(m, s, x, y, w, al, acc) {
+  const fs = NG_u(8);
+  ngT(x + NG_u(6), y + NG_u(1), s.n, NG_WHITE, 0.86 * al, false, fs, w - NG_u(48));
+  const rx = x + w - NG_u(19);
+  const on = Number(s.v) ? 1 : 0;
+  ngToggle(rx - NG_u(16.2), y + NG_u(0.4), on, al, acc);
+  if (ngHit(x + NG_u(2), y - NG_u(2), w - NG_u(4), NG_u(13)) && RISE_TAP()) {
+    s.v = on ? 0 : 1;
+    RISE_TAP_DONE();
+  }
+}
+function ngDrawEnumRow(m, s, x, y, w, al, acc) {
+  const fs = NG_u(8);
+  const cur = String((s.vals && s.vals[s.v]) || '');
+  ngT(x + NG_u(6), y + NG_u(1), s.n, NG_WHITE, 0.86 * al, false, fs, w - NG_u(70));
+  const vw = ngW(cur, fs, false);
+  ngT(x + w - NG_u(6) - vw, y + NG_u(1), cur, acc, al, false, fs);
+  ngT(x + w - NG_u(4), y + NG_u(0.6), '\u203A', NG_WHITE, 0.52 * al, false, NG_u(10));
+  if (ngHit(x + NG_u(2), y - NG_u(2), w - NG_u(4), NG_u(13)) && RISE_TAP()) {
+    const dir = rclkHit() ? -1 : 1;
+    s.v = ((Number(s.v) || 0) + dir + s.vals.length) % s.vals.length;
+    RISE_TAP_DONE();
+  }
+}
+function ngDrawNumRow(m, s, x, y, w, al, acc) {
+  const fs = NG_u(8);
+  ngT(x + NG_u(6), y + NG_u(1), s.n, NG_WHITE, 0.86 * al, false, fs, w - NG_u(120));
+  const sx = x + w - NG_u(104), sw = NG_u(78), sy = y + NG_u(3.2);
+  const mn = Number.isFinite(+s.min) ? +s.min : 0;
+  const mx = Number.isFinite(+s.max) ? +s.max : 100;
+  const sp = (mx - mn) || 1;
+  const cur = Number.isFinite(+s.v) ? +s.v : mn;
+  const ratio = clamp((cur - mn) / sp, 0, 1);
+  ngPill(sx, sy, sw, NG_u(2), NG_u(1), NG_TRACK, al);
+  ngPill(sx, sy, Math.max(NG_u(2), sw * ratio), NG_u(2), NG_u(1), acc, al);
+  ngPill(sx + sw * ratio - NG_u(2.3), sy - NG_u(1.3), NG_u(4.6), NG_u(4.6), NG_u(2.3), acc, al);
+  const digits = String(s.step || '').indexOf('.') >= 0 ? String(s.step).split('.')[1].length : 0;
+  const txt = (RST.edit && RST.edit.s === s) ? RST.edit.buf : Number(cur).toFixed(digits);
+  ngT(sx + sw + NG_u(4), y + NG_u(1), txt, NG_WHITE, al * (RST.edit && RST.edit.s === s ? 0.55 : 0.86), false, fs);
+  if (ngHit(sx - NG_u(3), y - NG_u(2), sw + NG_u(30), NG_u(13)) && RISE_TAP()) {
+    if (ngHit(sx + sw + NG_u(4), y - NG_u(2), NG_u(26), NG_u(13))) {
+      RST.edit = { s, t: s.t, buf: String(cur) };
+    } else {
+      const p = clamp((GX_ - sx) / sw, 0, 1);
+      ngSetNum(m, s, mn + sp * p);
+    }
+    RISE_TAP_DONE();
+  }
+}
+function ngDrawStringRow(m, s, x, y, w, al, acc) {
+  const fs = NG_u(8);
+  ngT(x + NG_u(6), y + NG_u(1), s.n, NG_WHITE, 0.86 * al, false, fs, w - NG_u(70));
+  const val = (RST.edit && RST.edit.s === s) ? RST.edit.buf : String(s.v || '');
+  ngT(x + w - NG_u(6) - ngW(val, fs, false), y + NG_u(1), val, NG_WHITE, 0.59 * al, false, fs, NG_u(110));
+  if (ngHit(x + NG_u(2), y - NG_u(2), w - NG_u(4), NG_u(20)) && RISE_TAP()) {
+    RST.edit = { s, t: 's', buf: String(s.v || '') };
+    RISE_TAP_DONE();
+  }
+}
+function ngDrawCard(m, x, y, w, acc, dt) {
+  const name = modName(m) || m.name || '';
+  const key = m.name || name;
+  const on = !!m.on;
+  const open = NGST.open[key] !== undefined ? NGST.open[key] : !!on;
+  const layout = ngRowLayout(m);
+  const hh = open ? layout.height : NG_u(38);
+  const hov = ngHover(x, y, w, hh);
+  ngFill(x, y, w, hh, NG_u(9), [18, 21, 28], 0.94);
+  if (hov) ngFill(x, y, w, hh, NG_u(9), [255, 255, 255], 0.035);
+  if (on) ngStroke(x, y, w, hh, NG_u(9), acc, 0.22, NG_u(0.6));
+  /* 卡头渐变主题条 */
+  ngGrad(x, y, w, NG_u(2.2), NG_u(1.1), acc, riseMix(acc, NG_WHITE, 0.45), on ? 0.9 : 0.35);
+  /* 模块图标字形块 */
+  const ic = ngIconColor(m.cat);
+  ngFill(x + NG_u(6), y + NG_u(7), NG_u(24), NG_u(24), NG_u(6), riseMix(ic, NG_SECOND, 0.72), on ? 0.92 : 0.55);
+  ngT(x + NG_u(15), y + NG_u(11), ngIconGlyph(m.cat), on ? riseMix(acc, NG_WHITE, 0.45) : NG_WHITE, on ? 0.95 : 0.7, true, NG_u(11));
+  /* 标题 / 描述 */
+  ngT(x + NG_u(35), y + NG_u(6), name, on ? acc : NG_WHITE, on ? 1 : 0.78, true, NG_u(10), w - NG_u(105));
+  ngT(x + NG_u(35), y + NG_u(22), String(m.desc || ''), NG_WHITE, 0.39, false, NG_u(7.5), w - NG_u(105));
+  /* 卡头开关胶囊 */
+  ngToggle(x + w - NG_u(25), y + NG_u(14), on ? 1 : 0, 1, acc);
+  if (ngHit(x + w - NG_u(28), y + NG_u(8), NG_u(24), NG_u(20)) && RISE_TAP()) {
+    if (typeof setModuleOn === 'function') setModuleOn(m, !on); else m.on = !on;
+    RISE_TAP_DONE();
+    return hh;
+  }
+  if (ngHit(x, y, w - NG_u(30), NG_u(38)) && RISE_TAP()) {
+    NGST.open[key] = !open;
+    RISE_TAP_DONE();
+    return open ? NG_u(38) : layout.height;
+  }
+  if (!open) return hh;
+  /* 设置行：裁剪在卡片内容区内 */
+  ctx.save();
+  riseRR(x, y + NG_u(34), w, Math.max(0, hh - NG_u(34)), NG_u(9));
+  ctx.clip();
+  for (let i = 0; i < layout.rows.length; i++) {
+    const r = layout.rows[i], s = r.s;
+    const ry = y + r.y;
+    if (ry > y + hh + NG_u(10) || ry + r.h < y + NG_u(34)) continue;
+    if (i > 0) ngFill(x + NG_u(6), ry - NG_u(2.5), w - NG_u(12), NG_u(0.4), 0, NG_WHITE, 0.06);
+    if (s.t === 'b') ngDrawSwitchRow(m, s, x, ry, w, 1, acc);
+    else if (s.t === 'e' && s.vals) ngDrawEnumRow(m, s, x, ry, w, 1, acc);
+    else if (s.t === 'n' || s.t === 'r') ngDrawNumRow(m, s, x, ry, w, 1, acc);
+    else if (s.t === 's') ngDrawStringRow(m, s, x, ry, w, 1, acc);
+    else if (s.t === 'c' && Array.isArray(s.v)) {
+      const col = s.v.slice(0, 3);
+      ngFill(x + w - NG_u(24), ry + NG_u(1), NG_u(16), NG_u(9), NG_u(2), col, 1);
+    }
+  }
+  ctx.restore();
+  return hh;
+}
+function ngDrawModulePage(page, acc, dt) {
+  const SIDE = NG_u(96), PAGE_X = NG_u(100), CONTENT_X = PAGE_X + NG_u(8);
+  const CONTENT_TOP = NG_u(35.5), CONTENT_BOT = NG_H - NG_u(9);
+  const mods = ngPageMods(page);
+  const single = page === 0 || page === 6;
+  const CARD_W = single ? NG_u(283) : (NG_u(283) - NG_u(7)) / 2;
+  const GAP = NG_u(7);
+  const cols = single ? 1 : 2;
+  const pos = [];
+  let cy = CONTENT_TOP + NGST.scroll;
+  for (let i = 0; i < mods.length; i += cols) {
+    let maxH = 0;
+    const row = [];
+    for (let c = 0; c < cols; c++) {
+      const m = mods[i + c];
+      if (!m) continue;
+      const open = NGST.open[m.name || modName(m)] !== undefined ? NGST.open[m.name || modName(m)] : !!m.on;
+      const h = open ? ngRowLayout(m).height : NG_u(38);
+      maxH = Math.max(maxH, h);
+      row.push({ m, h });
+    }
+    for (let c = 0; c < row.length; c++) pos.push({ m: row[c].m, x: CONTENT_X + c * (CARD_W + GAP), y: cy, w: CARD_W, h: row[c].h });
+    cy += maxH + GAP;
+  }
+  NGST.maxScroll = Math.max(0, cy - GAP - CONTENT_BOT + NGST.scroll);
+  NGST.scrollT = clamp(NGST.scrollT, -NGST.maxScroll, 0);
+  NGST.scroll += (NGST.scrollT - NGST.scroll) * 0.22;
+  ctx.save();
+  riseRR(CONTENT_X - NG_u(3), CONTENT_TOP - NG_u(4), NG_u(283) + NG_u(6), CONTENT_BOT - CONTENT_TOP + NG_u(6), NG_u(6));
+  ctx.clip();
+  for (let i = 0; i < pos.length; i++) {
+    const p = pos[i];
+    if (p.y + p.h > CONTENT_TOP - NG_u(6) && p.y < CONTENT_BOT + NG_u(6)) {
+      const actual = ngDrawCard(p.m, p.x, p.y, p.w, acc, dt);
+      if (Math.abs(actual - p.h) > 1) cy += actual - p.h;
+    }
+  }
+  ctx.restore();
+  /* 细滚动条 */
+  if (NGST.maxScroll > 1) {
+    const trackH = CONTENT_BOT - CONTENT_TOP;
+    const th = Math.max(NG_u(8), trackH * trackH / (trackH + NGST.maxScroll));
+    const p = clamp(NGST.scroll / NGST.maxScroll, 0, 1);
+    ngFill(NG_W - NG_u(5), CONTENT_TOP + (trackH - th) * p, NG_u(1.2), th, NG_u(0.6), NG_WHITE, 0.24);
+  }
+}
+function ngDrawThemePage(acc) {
+  const CONTENT_X = NG_u(108), TOP = NG_u(35.5), TWD = (NG_u(283) - NG_u(14)) / 3;
+  let y = TOP + NGST.scroll;
+  ngT(CONTENT_X, y, 'Rise 主题色板', NG_WHITE, 0.9, true, NG_u(10));
+  ngT(CONTENT_X, y + NG_u(14), '共 ' + RISE_THEMES.length + ' 套 · 与上游 themes695.json 同步', NG_WHITE, 0.4, false, NG_u(7.5));
+  y += NG_u(30);
+  const cols = 3, cw = TWD, ch = NG_u(26), gap = NG_u(7);
+  for (let i = 0; i < RISE_THEMES.length; i++) {
+    const t = RISE_THEMES[i], cx = CONTENT_X + (i % cols) * (cw + gap), cy = y + Math.floor(i / cols) * (ch + gap);
+    if (cy + ch < TOP - 10 || cy > NG_H - NG_u(9) + 10) continue;
+    const act = RISE_THEMES[RST.theme] === t;
+    const c1 = t.c[0], c2 = t.c[1] || c1;
+    if (act) ngGlow(cx, cy, cw, ch, NG_u(6), c1, 0.4);
+    ngFill(cx, cy, cw, ch, NG_u(6), act ? [15, 19, 26] : NG_SECOND, 0.95);
+    ngGrad(cx, cy, cw, NG_u(17), NG_u(5), c1, c2, 1);
+    if (t.rb) {
+      const g = ctx.createLinearGradient(cx, cy, cx + cw, cy);
+      for (let k = 0; k < 6; k++) g.addColorStop(k / 5, rgb(riseHSB(k / 6, 0.6, 1), 1));
+      riseRR(cx, cy, cw, NG_u(17), NG_u(5)); ctx.fillStyle = g; ctx.fill();
+    }
+    ngT(cx + NG_u(5), cy + NG_u(19), t.n, act ? c1 : NG_WHITE, 1, act, NG_u(8), cw - NG_u(10));
+    if (ngHit(cx, cy, cw, ch) && RISE_TAP()) {
+      RST.theme = i; RST.selT = i; RISE_TAP_DONE();
+    }
+  }
+  y += Math.ceil(RISE_THEMES.length / cols) * (ch + gap) + NG_u(10);
+  NGST.maxScroll = Math.max(0, y - (NG_H - NG_u(9)) + NGST.scroll);
+}
+function drawNextGenClickGui(a, dt) {
+  dt = Math.min(0.05, dt || 0.016);
+  if (!getMod('ClickGui')) return;
+  const mob = (typeof EROSCLIENT_MOBILE !== 'undefined') && EROSCLIENT_MOBILE;
+  const fit = Math.min((W - 20) / NG_W, (H - 20) / NG_H, mob ? 1.6 : 2.35);
+  const sc = Math.max(0.2, fit) * Math.max(0.0001, Math.min(1, a * 1.25));
+  const ox = Math.round((W - NG_W * sc) / 2 + NGST.ox), oy = Math.round((H - NG_H * sc) / 2 + NGST.oy);
+  const gx = (S.mx - ox) / sc, gy = (S.my - oy) / sc;
+  GX_ = gx; GY_ = gy; TAP_ = !!(S.clicked && S.clicked[0]); RCLK_ = !!(S.clicked && S.clicked[1]);
+  const clk = !!TAP_, dn = !!(S.down && S.down[0]);
+  const acc = ngAcc(0);
+  const SIDE = NG_u(96), SIDE_Y = NG_u(3.5), NAV_Y = NG_u(40.5);
+  const NAV_H = NG_u(16.5), NAV_GAP = NG_u(4.5), NAV_R = NG_u(3.9);
+  const NAV_W = SIDE - NG_u(10), NAV_X = NG_u(5);
+
+  /* 顶部拖动条 */
+  if (clk && ngHit(0, 0, NG_W, SIDE_Y)) NGST.drag = { sx: S.mx, sy: S.my, ox: NGST.ox, oy: NGST.oy };
+  if (NGST.drag && dn) {
+    NGST.ox = NGST.drag.ox + (S.mx - NGST.drag.sx);
+    NGST.oy = NGST.drag.oy + (S.my - NGST.drag.sy);
+    NGST.dragBusy = true;
+  }
+  if (!dn) { NGST.drag = null; NGST.dragBusy = false; }
+  try { window.__erosRiseDragBusy = function () { return !!NGST.drag; }; } catch (_) {}
+
+  ctx.save();
+  ctx.globalAlpha = clamp(a, 0, 1);
+  ctx.translate(ox, oy); ctx.scale(sc, sc);
+  /* 11 层柔和外阴影 */
+  ctx.save(); ctx.globalAlpha = clamp(a, 0, 1) * 0.9;
+  for (let f = 12; f >= 0; f -= 1) {
+    const al = Math.max(0.4, (30 - f * 1.05) / 6) / 255;
+    ngFill(-f / 2, -f / 2, NG_W + f, NG_H + f, NG_u(12) * 1.3, [0, 0, 0], al);
+  }
+  ctx.restore();
+  ngFill(0, 0, NG_W, NG_H, NG_u(12), NG_PANEL, 254 / 255);
+  ctx.save(); riseRR(1, 1, NG_W - 2, NG_H - 2, NG_u(12) - 1); ctx.clip();
+
+  /* 侧栏背景 + 主题色同心圆（上游 nextgen sidebar 视觉） */
+  ngFill(0, 0, SIDE, NG_H, NG_u(12), NG_SECOND, 1);
+  ctx.save(); risePath(0, 0, SIDE, NG_H, NG_u(12), 1 << 3 | 1); ctx.clip();
+  const cc = RISE_THEMES[RST.theme] ? RISE_THEMES[RST.theme].c[0] : acc;
+  for (let l = 0; l <= 8; l++) {
+    ctx.beginPath(); ctx.arc(SIDE, NG_H / 2, l * NG_u(25), 0, Math.PI * 2);
+    ctx.strokeStyle = rgb(cc, 1 / 255); ctx.lineWidth = NG_u(0.4); ctx.stroke();
+  }
+  ctx.restore();
+  /* 顶部 Rise 徽标 */
+  ngGrad(NAV_X, SIDE_Y + NG_u(3), NAV_W, NG_u(18), NG_u(3.9), acc, riseMix(acc, NG_WHITE, 0.35), 0.22);
+  ngT(NAV_X + NG_u(8), SIDE_Y + NG_u(6), 'Rise', acc, 1, true, NG_u(12));
+  ngT(NAV_X + NAV_W - NG_u(6) - ngW('NEXTGEN', NG_u(6), true), SIDE_Y + NG_u(9), 'NEXTGEN', NG_WHITE, 0.42, true, NG_u(6));
+  ngT(NAV_X + NG_u(8), SIDE_Y + NG_u(20), 'ErosClient · v1.0.3', NG_WHITE, 0.34, false, NG_u(6.2));
+  /* 7 页胶囊导航 */
+  for (let i = 0; i < NG_PAGES.length; i++) {
+    const p = NG_PAGES[i], y = NAV_Y + i * (NAV_H + NAV_GAP), act = NGST.page === i;
+    const hov = ngHover(NAV_X, y, NAV_W, NAV_H);
+    if (act) {
+      ngGlow(NAV_X, y, NAV_W, NAV_H, NAV_R, acc, 0.26);
+      ngGrad(NAV_X, y, NAV_W, NAV_H, NAV_R, acc, riseMix(acc, NG_WHITE, 0.25), 0.86);
+    } else {
+      ngFill(NAV_X, y, NAV_W, NAV_H, NAV_R, NG_PILL, 0.78 + hov * 0.22);
+    }
+    ngT(NAV_X + NG_u(7), y + NG_u(4.3), p.ic, act ? NG_SECOND : acc, act ? 1 : 0.75, true, NG_u(9));
+    ngT(NAV_X + NG_u(20), y + NG_u(4.3), p.label, act ? NG_SECOND : NG_WHITE, act ? 1 : 0.8, true, NG_u(8.2));
+    ngT(NAV_X + NAV_W - NG_u(5) - ngW(p.tag, NG_u(5.5)), y + NG_u(5.5), p.tag, act ? NG_SECOND : NG_WHITE, act ? 0.7 : 0.28, true, NG_u(5.5));
+    if (ngHit(NAV_X, y, NAV_W, NAV_H) && RISE_TAP()) {
+      NGST.page = i; NGST.scroll = NGST.scrollT = 0; RST.edit = null;
+      RISE_TAP_DONE();
+    }
+  }
+  /* 右侧头部 */
+  const head = NG_PAGES[NGST.page];
+  ngT(NG_u(108), NG_u(9), head.label, acc, 1, true, NG_u(11));
+  ngT(NG_u(108) + ngW(head.label, NG_u(11)) + NG_u(6), NG_u(11.5), head.tag, NG_WHITE, 0.32, true, NG_u(6.5));
+  ngT(NG_W - NG_u(8) - ngW('Rise 7.0 · Eros', NG_u(6)), NG_u(12), 'Rise 7.0 \u00b7 Eros', NG_WHITE, 0.35, false, NG_u(6));
+  ngFill(NG_u(108), NG_u(30), NG_u(283), NG_u(0.6), 0, NG_WHITE, 0.08);
+  /* 模块页搜索条（首页） */
+  if (NGST.page === 0) {
+    const sx = NG_u(290), sy = NG_u(7), sw = NG_u(101), sh = NG_u(16);
+    const q = String(RST.query || '').trim();
+    ngFill(sx, sy, sw, sh, NG_u(3.9), NG_PILL, 0.85);
+    ngT(sx + NG_u(5), sy + NG_u(4), q || '搜索模块 / Search\u2026', NG_WHITE, q ? 0.9 : 0.35, false, NG_u(7.5), sw - NG_u(10));
+    if (ngHit(sx, sy, sw, sh) && RISE_TAP()) { RST.editSearch = true; RISE_TAP_DONE(); }
+  }
+  /* 内容区 */
+  if (NGST.page === 5) ngDrawThemePage(acc);
+  else ngDrawModulePage(NGST.page, acc, dt);
+  /* 顶部主题微光 */
+  ngGrad(0, 0, NG_W, NG_u(1), 0, acc, riseMix(acc, NG_WHITE, 0.6), 0.6);
+  ctx.restore();
+  ctx.restore();
+
+  try {
+    window.__erosclientNextGen = {
+      report() {
+        return { style: 'NextGen', page: NG_PAGES[NGST.page].label, theme: (RISE_THEMES[RST.theme] || {}).id,
+          mods: ngPageMods(NGST.page).length, scroll: NGST.scroll };
+      },
+      setPage(i) { NGST.page = clamp(Number(i) | 0, 0, NG_PAGES.length - 1); NGST.scroll = NGST.scrollT = 0; },
+      setTheme(i) { RST.theme = ((Number(i) | 0) % RISE_THEMES.length + RISE_THEMES.length) % RISE_THEMES.length; RST.selT = RST.theme; },
+      pages: NG_PAGES.map((p) => p.label), themes: RISE_THEMES.length
+    };
+    window.__erosRiseScrollBy = function (d) {
+      const k = NGST.page === 5 ? 1 : 1;
+      NGST.scrollT = clamp(NGST.scrollT + d * 150 * k, -NGST.maxScroll, 0);
+    };
+  } catch (_) {}
+}
+window.drawNextGenClickGui = drawNextGenClickGui;
+window.__erosNextGenStyle = 'NextGen';
+
 } catch (_e) {
   try{window.__SX_FAIL.push('modules/Visual/SkinRise.js');}catch(_){}
   try{__SX_ERRS.push('SEG@modules/Visual/SkinRise.js: '+(_e&&_e.message));}catch(_){}

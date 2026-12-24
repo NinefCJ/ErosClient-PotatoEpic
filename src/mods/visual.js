@@ -893,6 +893,12 @@ function drawClickGui(dt){
       try{ window.drawRiseClickGui(a,dt||0.016); }catch(_re){ try{ window.__riseErr=String((_re&&_re.stack)||_re); }catch(__){} }
       return;
     }
+    // NextGen：视觉参考 LoHJG/rise-potatoepic r3.0.1 的 NextGen 7.0.0 皮肤
+    if(stName==='NextGen'&&typeof window.drawNextGenClickGui==='function'){
+      if(a>0.0005){ try{ drawDim(a,Math.min(1,S.inScale)); }catch(_nd){} }
+      try{ window.drawNextGenClickGui(a,dt||0.016); }catch(_ne){ try{ window.__nextGenErr=String((_ne&&_ne.stack)||_ne); }catch(__){} }
+      return;
+    }
   }
   if(bgImg){
     // 整页 img 挂 backdrop blur 很贵，而且逐帧写 style 会让合成器不停重建图层，
@@ -1325,7 +1331,7 @@ register({
   nm:{l:"clickgui",ls:"click gui",n:"ClickGui",ns:"Click Gui"},
   disp:"Style",
   settings:[
-    {t:"e",n:"Style",d:"The style of the ClickGui.",v:1,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]},
+    {t:"e",n:"Style",d:"The style of the ClickGui.",v:1,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise","NextGen"]},
     {t:"e",n:"Opai Color",d:"Samsara 配色（Lavender / Light Pink）。",v:0,vals:["Lavender","Light Pink"]},
     {t:"e",n:"Moon Color",d:"Moon 配色种子（Material 3 / HCT）。",v:0,vals:["Seed1","Seed2","Seed3","Seed4","Seed5","Seed6"]},
     {t:"e",n:"Animation",d:"The animation of the ClickGui.",v:1,vals:["Zoom","Bounce"]},

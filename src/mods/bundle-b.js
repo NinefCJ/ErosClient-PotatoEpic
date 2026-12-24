@@ -520,6 +520,19 @@ try{
 
       }
 
+      /* v128188 同步：450 万次游玩礼包（星海鲸歌 / 极光披风 / 云鲸）、
+       * 搜打撤图鉴奖励（宝箱 / 金币宝箱披风）、圣诞签到（霜华披风 / 圣诞帽 / 雪狐）。
+       * 正常由 Cosmetics.LIST / Capes.list 动态带入；这里做显式兜底，
+       * 避免活动数据尚未加载或旧 rules 缓存导致新外观不可见。 */
+      for (const id of [
+        'cape:whalesong', 'cape:auroranight', 'pet:cloudwhale',
+        'pet:chest', 'cape:coinchest',
+        'cape:frost', 'hat:frostxmas', 'pet:snowfox',
+        'thanks450'
+      ]) {
+        owned.add(id);
+      }
+
       if (rules) {
         for (const id of rules.IDS || []) owned.add(id);
         for (const id of rules.XZP_IDS || []) owned.add(id);

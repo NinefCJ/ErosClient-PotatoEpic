@@ -7,6 +7,7 @@
     "ext/combat.js",
     "ext/plus-aura.js",
     "extension/games-map.js",
+    "extension/otasign.js",
     "_shell-mid.js",
     "ui/core.js",
     "mods/gameplay.js",
@@ -28,6 +29,7 @@
     "ext/plus-aura.js",
     "extension/erosclient-altkey-deep.js",
     "ext/combat.js",
+    "extension/otasign.js",
     "mods/impl-fill.js"
   ],
   "ui": [

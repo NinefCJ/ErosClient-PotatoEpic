@@ -317,8 +317,8 @@ ok('three ui skins present',
   && u.includes("window.__SXSEG='modules/Visual/SkinMoon.js'")
   && u.includes("window.__SXSEG='modules/Visual/SkinKrs.js'"));
 ok('clickgui style has four skins',
-  u.includes('vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]')
-  && u.includes('v:1,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]'));
+  u.includes('vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise","NextGen"]')
+  && u.includes('v:1,vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise","NextGen"]'));
 ok('clickgui default theme is Fatality', u.includes('v:1,vals:["Modern","Fatality"'));
 ok('rise ui skin present', u.includes("window.__SXSEG='modules/Visual/SkinRise.js'")
   && u.includes('drawRiseClickGui') && u.includes('RISE_THEMES') && u.includes('__erosclientRise'));

@@ -524,7 +524,7 @@ if (typeof register === 'function' && !RX_IS_GAME) {
   /* 诊断出口 */
   try {
     window.__erosclientRiseExtra = {
-      ported: ['Target Info', 'Chat', 'VL Tracker', 'Possessed AI'],
+      ported: ['Target Info', 'Chat', 'VL Tracker', 'Possessed AI', 'HotBar'],
       channels: [RX_CHAT, RX_VL, RX_POS, 'erosclient-targethud'],
       upstream: 'github.com/LoHJG/rise-potatoepic@main',
       post: rxPost
@@ -532,6 +532,47 @@ if (typeof register === 'function' && !RX_IS_GAME) {
   } catch (_) {}
 
 } /* end parent frame */
+
+/* ══════════════════════════════ HotBar（父帧 + 游戏帧均注册） ═══════════════
+ * 移植自 Rise-PotatoEpic r3.0.1 modules/Visual/HotBar.js：
+ * 数字键 1-9 直选槽位；抑制原版血/饥饿/护甲/XP 精灵，绘制 Rise 风格快捷栏。
+ * 模块名 HotBar 经 snapshot() 归一化恰好为 id='hotbar'，与游戏侧
+ * erosclient-game.js 的 on('hotbar') / flag('hotbar', ...) 逐字对齐。
+ * 单帧直注（userscript）时无 iframe，配置由全量快照 erosclient-config 下发。 */
+let rxHbLastKey = '', rxHbLastAt = 0;
+function rxHbSync(mod) {
+  if (!mod || RX_IS_GAME) return;
+  const now = performance.now();
+  const cfg = {
+    channel: 'erosclient-hotbar', type: 'config', module: 'hotbar',
+    enabled: !!mod.on,
+    showXp: !!rxSetting(mod, 'Show XP Bar', 1),
+    customSlots: !!rxSetting(mod, 'Custom Slots', 1),
+    numKeys: !!rxSetting(mod, 'Number Keys', 1)
+  };
+  const key = JSON.stringify(cfg);
+  if (key === rxHbLastKey && now - rxHbLastAt < 500) return;
+  if (!rxPost(rxFrame(), cfg)) return;
+  rxHbLastKey = key; rxHbLastAt = now;
+}
+if (typeof register === 'function') {
+  register({
+    game: 'potatoepic',
+    name: 'HotBar',
+    desc: 'Rise 风格自定义快捷栏：数字键直选槽位、重绘血/护甲/饥饿/经验条',
+    cat: 'Visual',
+    nm: { l: 'hotbar', ls: 'hot bar', n: 'HotBar', ns: 'Hot Bar' },
+    alias: ['Hot Bar', '快捷栏'],
+    defaultOn: false,
+    settings: [
+      { t: 'b', n: 'Show XP Bar', k: 'showXp', d: '显示经验条与等级', v: 1 },
+      { t: 'b', n: 'Custom Slots', k: 'customSlots', d: '绘制 Rise 风格圆角槽位（关闭则仅隐藏原版条）', v: 1 },
+      { t: 'b', n: 'Number Keys', k: 'numKeys', d: '数字键 1-9 直接切槽', v: 1 }
+    ],
+    onRender() { rxHbSync(getMod('HotBar')); },
+    onEnable() { rxHbLastKey = ''; rxHbLastAt = 0; rxHbSync(getMod('HotBar')); }
+  });
+}
 
 /* ══════════════════════════════ 游戏帧：原生 API hook ═══════════════════════ */
 if (RX_IS_GAME && window.ErosClientGame && window.ErosClientGame.game === 'potatoepic') {
@@ -1251,19 +1292,20 @@ function nsSetting(mod, key, fallback) {
 
 /* ═══════════════════════════ 父帧：面板模块注册 ═══════════════════════════ */
 if (typeof register === 'function' && !NS_IS_GAME) {
-  const NS_DEF = { enabled: false, capture: true, maxFrames: 200, maxSample: 12 };
+  const NS_DEF = { enabled: false, capture: true, http: true, maxFrames: 200, maxSample: 12 };
 
   register({
     game: 'potatoepic',
     name: 'Net Sniffer',
-    desc: 'WebSocket 发包/收包嗅探与协议画像（只读，默认关）',
+    desc: 'WebSocket / v128188 双线路探针嗅探与协议画像（只读，默认关）',
     cat: 'Misc',
     nm: { l: 'netsniff', ls: 'net sniffer', n: 'NetSniffer', ns: 'Net Sniffer' },
     alias: ['网络嗅探', '抓包', '协议分析', 'NetSniffer'],
     defaultOn: false,
     settings: [
-      { t: 'b', n: 'Master', k: 'enabled', d: '总开关（开启后 hook WebSocket 收发，只读不影响游戏）', v: 0 },
+      { t: 'b', n: 'Master', k: 'enabled', d: '总开关（开启后 hook WebSocket 与 fetch 收发，只读不影响游戏）', v: 0 },
       { t: 'b', n: 'Capture Frames', k: 'capture', d: '记录帧样本与字段结构', v: 1 },
+      { t: 'b', n: 'Capture HTTP', k: 'http', d: '记录 v128188 的 /probe 双线路与 /api/telemetry 请求（只读）', v: 1 },
       { t: 's', n: 'Max Frames', k: 'maxFrames', d: '环形缓冲帧数上限', v: 200, min: 20, max: 2000, step: 20 },
       { t: 's', n: 'Max Sample', k: 'maxSample', d: '每种帧类型保留的字段样本数', v: 12, min: 1, max: 60, step: 1 }
     ],
@@ -1280,6 +1322,7 @@ if (typeof register === 'function' && !NS_IS_GAME) {
       channel: NS_CH, type: 'config',
       enabled: !!mod.on,
       capture: !!nsSetting(mod, 'capture', 1),
+      http: !!nsSetting(mod, 'http', 1),
       maxFrames: Math.max(20, Math.min(2000, Number(nsSetting(mod, 'maxFrames', 200)) || 200)),
       maxSample: Math.max(1, Math.min(60, Number(nsSetting(mod, 'maxSample', 12)) || 12))
     };
@@ -1313,15 +1356,79 @@ if (NS_IS_GAME && window.ErosClientGame && window.ErosClientGame.game === 'potat
 
 function nsInstallGame() {
   const bridge = window.ErosClientGame;
-  const CFG = { enabled: false, capture: true, maxFrames: 200, maxSample: 12 };
+  const CFG = { enabled: false, capture: true, http: true, maxFrames: 200, maxSample: 12 };
   const S = {
     sockets: new Set(), hooked: 0,
     tx: 0, rx: 0, txBytes: 0, rxBytes: 0,
     frames: [],                 // 环形缓冲：最近 N 帧
     types: Object.create(null), // 帧类型 -> { tx, rx, samples: [] }
     handshake: [],              // 首帧样本（hello/host/join/login）
+    http: [],                   // v128188 /probe 双线路与 /api/telemetry 观测
+    httpTypes: Object.create(null),
     firstAt: 0, lastReport: 0
   };
+
+  /* v128188 同步：游戏遥测新增 NET_CONFIG.probe.a/b 双线路探测（14 次 fetch）
+   * 与 /api/telemetry 上报。这里只读观测 URL / 状态 / 耗时，不消费响应体、
+   * 不修改请求参数与返回值，可在面板中看到新探测通道是否触发与被封堵情况。 */
+  let httpHooked = false;
+  function httpKind(rawUrl) {
+    const s = String(rawUrl || '');
+    if (!s) return '';
+    const np = window.NET_CONFIG && window.NET_CONFIG.probe;
+    if (np && np.a && s.indexOf(String(np.a)) === 0) return 'probe:a';
+    if (np && np.b && s.indexOf(String(np.b)) === 0) return 'probe:b';
+    if (/\/probe(?:\?|#|$)/i.test(s)) return 'probe';
+    if (/telemetry/i.test(s)) return 'telemetry';
+    return '';
+  }
+  function recordHttp(kind, url, status, ms, err) {
+    if (!CFG.enabled || !CFG.http || !kind) return;
+    const row = { kind, url: String(url || '').slice(0, 320), status: status || 0, ms: Math.round(ms), at: Date.now() };
+    if (err) row.err = String(err).slice(0, 120);
+    S.http.push(row);
+    if (S.http.length > 60) S.http.shift();
+    const b = S.httpTypes[kind] || (S.httpTypes[kind] = { n: 0, ok: 0, err: 0, sample: row });
+    b.n += 1;
+    if (status >= 200 && status < 400) b.ok += 1;
+    else b.err += 1;
+  }
+  function installHttpHook() {
+    if (httpHooked) return;
+    httpHooked = true;
+    const rawFetch = window.fetch;
+    if (typeof rawFetch === 'function') {
+      window.fetch = function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url);
+        const kind = CFG.enabled && CFG.http ? httpKind(url) : '';
+        if (!kind) return rawFetch.apply(this, arguments);
+        const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        let p;
+        try {
+          p = rawFetch.apply(this, arguments);
+        } catch (e) {
+          recordHttp(kind, url, 0, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0, e && e.message);
+          throw e;
+        }
+        if (p && typeof p.then === 'function') {
+          p.then(
+            (r) => recordHttp(kind, url, r && r.status, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0),
+            (e) => recordHttp(kind, url, 0, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0, e && e.message)
+          );
+        }
+        return p;
+      };
+    }
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    const rawBeacon = nav && nav.sendBeacon && nav.sendBeacon.bind(nav);
+    if (rawBeacon) {
+      nav.sendBeacon = function (url) {
+        const kind = CFG.enabled && CFG.http ? httpKind(url) : '';
+        if (kind) recordHttp(kind, url, 202, 0);
+        return rawBeacon.apply(this, arguments);
+      };
+    }
+  }
 
   function safeStr(v) {
     if (typeof v === 'string') return v;
@@ -1450,6 +1557,7 @@ function nsInstallGame() {
       tx: S.tx, rx: S.rx, txBytes: S.txBytes, rxBytes: S.rxBytes,
       lastUrl: S.lastUrl || '', types, handshake: S.handshake.slice(0, 20),
       recent: S.frames.slice(-Math.min(40, CFG.maxFrames)),
+      http: S.http.slice(-40), httpTypes: { ...S.httpTypes },
       at: Date.now()
     };
   }
@@ -1464,10 +1572,13 @@ function nsInstallGame() {
     const was = CFG.enabled;
     CFG.enabled = !!d.enabled;
     CFG.capture = !!d.capture;
+    CFG.http = d.http !== undefined ? !!d.http : true;
     CFG.maxFrames = Math.max(20, Math.min(2000, Number(d.maxFrames) || 200));
     CFG.maxSample = Math.max(1, Math.min(60, Number(d.maxSample) || 12));
     if (!was && CFG.enabled) scanSockets();
+    if (CFG.enabled && CFG.http) installHttpHook();
   }
+  installHttpHook();
   try { bridge.onConfig(NS_CH, applyConfig); } catch (_) {}
   try {
     window.addEventListener('message', (event) => {

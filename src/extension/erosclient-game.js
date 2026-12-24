@@ -894,9 +894,20 @@
     if (!self.__erosclientNetGuard) {
       self.__erosclientNetGuard = true;
 
+      /* v128188 同步：游戏新增 NET_CONFIG.probe.a/b 双线路探测与 telemetry.probe()
+       * 事件（每轮 2 次 × 7 轮 = 14 次 fetch + /api/telemetry 上报）。这些请求
+       * 不含 "telemetry" 字样，旧 isTel 会整段放行，造成额外流量与线路指纹。
+       * 把它们纳入同一总闸（disaber.telemetry / ACEvasion 遥测开关）统一封堵。 */
       const isTel = function (u) {
         try {
-          return /telemetry/i.test(String(u));
+          const s = String(u || '');
+          if (/telemetry/i.test(s)) return true;
+          const np = self.NET_CONFIG && self.NET_CONFIG.probe;
+          if (np && (np.a || np.b)) {
+            if (np.a && s.indexOf(String(np.a)) === 0) return true;
+            if (np.b && s.indexOf(String(np.b)) === 0) return true;
+          }
+          return /\/probe(?:\?|#|$)/i.test(s);
         } catch {
           return false;
         }
@@ -14047,7 +14058,302 @@ window.__SXSEG='extension/erosclient-extra.js';
     WS.prototype.send = patched;
   }
 
+  /* -------------------------------------------------------------------------
+   * Hot Bar —— 视觉/功能移植自 LoHJG/rise-potatoepic r3.0.1
+   * (modules/Visual/HotBar.js, Apache-2.0)
+   *
+   * 数字键 1-9 直接切槽；开启时抑制原版 heart_/food_/armor_/air/hotbar/xp_
+   * 精灵并在 ui.ctx 上绘制 Rise 风格圆角快捷栏（含物品图标缓存、血/护甲/饥饿/
+   * 经验条）。关闭时完整恢复原版 drawHUD 与 Potato.cardsHook。
+   * ------------------------------------------------------------------------- */
+  const HB = {
+    installed: false, hooked: false, enabled: false,
+    prevCardsHook: null, cardsHooked: false,
+    icons: new Map(), iconSig: ''
+  };
+  const HB_SUPPRESS = /^(heart_|food_|armor_|air|hotbar|xp_|jump_bar)/;
+
+  function hbRound(ctx, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function hbIcon(ui, stack) {
+    let key;
+    try { key = JSON.stringify(stack); } catch (_) { key = String(stack && stack.id) + '|' + String(stack && stack.count); }
+    if (HB.icons.has(key)) return HB.icons.get(key);
+    try {
+      const size = 48;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const cx = c.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      const old = ui.ctx;
+      ui.ctx = cx;
+      try {
+        cx.save();
+        cx.scale(size / 16, size / 16);
+        cx.imageSmoothingEnabled = false;
+        ui.drawItem(stack, 0, 0, {});
+        cx.restore();
+      } catch (_) {
+        try { cx.restore(); } catch (__) {}
+      } finally {
+        ui.ctx = old;
+      }
+      if (HB.icons.size > 160) HB.icons.clear();
+      HB.icons.set(key, c);
+      return c;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function hbDraw(ui, g) {
+    const player = g && g.player;
+    const inv = player && player.inv;
+    if (!player || !inv || !Array.isArray(inv.slots)) return;
+    const ctx = ui.ctx;
+    if (!ctx) return;
+    const touch = Boolean(ui.touch && typeof ui.touch.on === 'function' && ui.touch.on());
+    const safe = typeof ui.safe === 'function' ? ui.safe() : { l: 0, b: 0 };
+    const slot = Math.max(28, Math.min(44, Math.round(ui.w / 22)));
+    const gap = Math.max(2, Math.round(slot * 0.08));
+    const total = slot * 9 + gap * 8;
+    const left = Math.round(ui.w / 2 - total / 2);
+    const bottom = ui.h - (touch ? 16 : 12) - (Number(safe.b) || 0);
+    const top = bottom - slot;
+    const sel = Number(inv.sel) || 0;
+    const accent = (typeof window.ErosClientThemeColor === 'function')
+      ? window.ErosClientThemeColor(0) : [255, 80, 160];
+    const ac = 'rgb(' + Math.round(accent[0]) + ',' + Math.round(accent[1]) + ',' + Math.round(accent[2]) + ')';
+    const customSlots = flag('hotbar', 'customSlots', true);
+    const showXp = flag('hotbar', 'showXp', true);
+
+    ctx.save();
+    try {
+      /* 血 / 护甲 / 饥饿条 */
+      const health = Math.max(0, Number(player.health) || 0);
+      const maxHealth = Math.max(1, Number(player.maxHealth) || 20);
+      const absorption = Math.max(0, Number(player.absorption) || 0);
+      const food = Math.max(0, Number(player.food) || 0);
+      let armor = 0;
+      try { armor = inv.armorPoints ? Number(inv.armorPoints()) || 0 : 0; } catch (_) {}
+      const barW = Math.min(total, 280), barH = 5, barY = top - 12;
+      const bx = Math.round(ui.w / 2 - barW / 2);
+      hbRound(ctx, bx, barY, barW, barH, 2.5);
+      ctx.fillStyle = 'rgba(23,26,33,0.85)'; ctx.fill();
+      const hpRatio = Math.max(0, Math.min(1, (health + absorption) / maxHealth));
+      if (hpRatio > 0) {
+        hbRound(ctx, bx, barY, Math.max(2, barW * hpRatio), barH, 2.5);
+        ctx.fillStyle = hpRatio < 0.3 ? '#ff5252' : '#ff7a9c'; ctx.fill();
+      }
+      if (armor > 0) {
+        const ar = Math.max(0, Math.min(1, armor / 20));
+        hbRound(ctx, bx, barY - 7, Math.max(2, barW * ar), 4, 2);
+        ctx.fillStyle = 'rgba(170,205,255,0.82)'; ctx.fill();
+      }
+      hbRound(ctx, bx + barW - Math.round(barW * Math.min(1, food / 20)), barY,
+        Math.round(barW * Math.min(1, food / 20)), barH, 2.5);
+      ctx.fillStyle = 'rgba(246,184,96,0.82)'; ctx.fill();
+
+      if (customSlots) {
+        for (let i = 0; i < 9; i++) {
+          const x = left + i * (slot + gap);
+          const isSel = i === sel;
+          hbRound(ctx, x, top, slot, slot, Math.max(4, slot * 0.16));
+          ctx.fillStyle = isSel ? 'rgba(32,37,47,0.94)' : 'rgba(18,20,25,0.78)';
+          ctx.fill();
+          ctx.lineWidth = isSel ? 2 : 1;
+          ctx.strokeStyle = isSel ? ac : 'rgba(255,255,255,0.10)';
+          ctx.stroke();
+          if (isSel) {
+            hbRound(ctx, x + 2, top - 2, slot - 4, 2.5, 1.2);
+            ctx.fillStyle = ac; ctx.fill();
+          }
+          const stack = inv.slots[i];
+          if (stack) {
+            const icon = hbIcon(ui, stack);
+            if (icon) ctx.drawImage(icon, x + 3, top + 3, slot - 6, slot - 6);
+            if (Number(stack.count) > 1) {
+              ctx.font = '700 ' + Math.max(9, Math.round(slot * 0.24)) + 'px "Product Sans",sans-serif';
+              ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(String(stack.count), x + slot - 3, top + slot - 2);
+            }
+          }
+        }
+      }
+
+      if (showXp) {
+        let xpRatio = 0, level = 0;
+        try {
+          level = typeof g.xpLevel === 'function' ? Number(g.xpLevel()) || 0 : 0;
+          const needed = Math.max(1e-6, typeof g.xpNeeded === 'function' ? Number(g.xpNeeded(level)) || 1 : 1);
+          const totalXp = typeof g.xpTotalFor === 'function' ? Number(g.xpTotalFor(level)) || 0 : 0;
+          xpRatio = Math.max(0, Math.min(1, ((Number(player.xp) || 0) - totalXp) / needed));
+        } catch (_) {}
+        const xpW = Math.min(total, 320), xpH = 3;
+        const xx = Math.round(ui.w / 2 - xpW / 2), xy = bottom + 5;
+        hbRound(ctx, xx, xy, xpW, xpH, 1.5);
+        ctx.fillStyle = 'rgba(23,26,33,0.85)'; ctx.fill();
+        if (xpRatio > 0) {
+          hbRound(ctx, xx, xy, Math.max(2, xpW * xpRatio), xpH, 1.5);
+          ctx.fillStyle = ac; ctx.fill();
+        }
+        if (level > 0) {
+          ctx.font = '700 10px "Product Sans",sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.fillStyle = '#80ff9c';
+          ctx.fillText(String(level), ui.w / 2, xy + 5);
+        }
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  function hbApplyCards() {
+    const potato = window.Potato;
+    if (!potato) return;
+    function suppressed() { return HB.enabled ? [] : (typeof HB.prevCardsHook === 'function' ? HB.prevCardsHook.apply(this, arguments) : undefined); }
+    if (HB.enabled) {
+      if (!HB.cardsHooked) {
+        HB.prevCardsHook = potato.cardsHook;
+        potato.cardsHook = suppressed;
+        HB.cardsHooked = true;
+      } else if (potato.cardsHook !== suppressed) {
+        HB.prevCardsHook = potato.cardsHook;
+        potato.cardsHook = suppressed;
+      }
+    } else if (HB.cardsHooked) {
+      if (potato.cardsHook === suppressed) potato.cardsHook = HB.prevCardsHook;
+      HB.cardsHooked = false;
+      HB.prevCardsHook = null;
+    }
+  }
+
+  function hbInstall(g) {
+    const ui = g && g.ui;
+    if (!ui) return false;
+    const proto = Object.getPrototypeOf(ui);
+    const orig = proto && proto.drawHUD;
+    if (typeof orig !== 'function' || typeof proto.sprite !== 'function') return false;
+
+    window.addEventListener('keydown', (event) => {
+      if (!HB.enabled || !flag('hotbar', 'numKeys', true) || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      let slot = -1;
+      const m = /^(?:Digit|Numpad)([1-9])$/.exec(event.code || '');
+      if (m) slot = Number(m[1]) - 1;
+      else if (/^[1-9]$/.test(event.key || '')) slot = Number(event.key) - 1;
+      if (slot < 0) return;
+      const cur = window.game;
+      if (!cur || cur.state !== 'play' || !cur.ui || cur.ui.screen || !cur.player || !cur.player.inv) return;
+      if (document.documentElement.hasAttribute('data-erosclient-open')) return;
+      const active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable) && active !== cur.ui.input) return;
+      cur.player.inv.sel = slot;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+
+    proto.drawHUD = function (...args) {
+      if (!HB.enabled) return orig.apply(this, args);
+      const savedSprite = proto.sprite, savedDrawItem = proto.drawItem, savedPart = proto.part;
+      proto.sprite = function (name) {
+        if (typeof name === 'string' && HB_SUPPRESS.test(name)) return;
+        return savedSprite.apply(this, arguments);
+      };
+      if (flag('hotbar', 'customSlots', true)) proto.drawItem = function () {};
+      if (typeof savedPart === 'function') {
+        proto.part = function (id) {
+          if (id === 'potBars' || id === 'potCards') return;
+          return savedPart.apply(this, arguments);
+        };
+      }
+      let result;
+      try { result = orig.apply(this, args); }
+      finally {
+        proto.sprite = savedSprite;
+        proto.drawItem = savedDrawItem;
+        if (typeof savedPart === 'function') proto.part = savedPart;
+      }
+      try { hbDraw(this, this.game || window.game); } catch (_) {}
+      return result;
+    };
+
+    HB.installed = true;
+    HB.hooked = true;
+    return true;
+  }
+
+  function stepHotBar(g) {
+    const enabled = on('hotbar');
+    if (!enabled) {
+      if (HB.enabled) { HB.enabled = false; hbApplyCards(); }
+      return;
+    }
+    HB.enabled = true;
+    if (!HB.installed) { if (!hbInstall(g)) return; }
+    hbApplyCards();
+  }
+
+  /* -------------------------------------------------------------------------
+   * Dot Commands —— 对应上游 README「快捷命令通过 . 呼出」
+   * 在游戏聊天框输入 .help / .bind ... 回车时拦截，不走服务器，
+   * 交给 UI 侧 commands.js 执行，并把结果回显到游戏聊天。
+   * ------------------------------------------------------------------------- */
+  let dotCmdInstalled = false;
+  function stepDotCommands() {
+    if (dotCmdInstalled) return;
+    dotCmdInstalled = true;
+    const parentOrigin = 'https://www.bilibili.com';
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.code !== 'Enter' && event.code !== 'NumpadEnter') return;
+      const cur = window.game;
+      const ui = cur && cur.ui;
+      const input = ui && ui.input;
+      if (!cur || cur.state !== 'play' || !input || document.activeElement !== input) return;
+      const line = String(input.value || '').trim();
+      if (line.charAt(0) !== '.') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      try { input.value = ''; } catch (_) {}
+      try {
+        if (window.self !== window.top && window.parent && window.parent !== window) {
+          window.parent.postMessage({ channel: 'erosclient-cmd', type: 'run', line }, parentOrigin);
+        } else {
+          window.postMessage({ channel: 'erosclient-cmd', type: 'run', line }, '*');
+        }
+      } catch (_) {}
+    }, true);
+
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data || typeof data !== 'object' || data.channel !== 'erosclient-cmd' || data.type !== 'echo') return;
+      const cur = window.game;
+      const ui = cur && cur.ui;
+      if (!ui || !Array.isArray(ui.chat)) return;
+      try {
+        ui.chat.push({ t: performance.now(), text: 'Eros \u00bb ' + String(data.text || ''), color: data.color || '#FFFFFF' });
+      } catch (_) {}
+    });
+  }
+
   const STEPS_EXTRA = [
+    ['dotcmd', stepDotCommands],
+    ['hotbar', stepHotBar],
     ['combattune', stepCombatTune],
     ['silentaim', stepSilentAim],
     ['multiaura', stepMultiAura],

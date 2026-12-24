@@ -26,7 +26,7 @@ const visual = read('erosclient-unified/src/mods/visual.js');
 const main = read('erosclient-unified/src/ui/main.js');
 
 console.log('=== A. 源码级默认值 ===');
-const STYLE_VALS = 'vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise"]';
+const STYLE_VALS = 'vals:["Modern","Fatality","Vesper","Samsara","Moon","Krs","Astolfo","Rise","NextGen"]';
 ok('主题表完整', visual.includes(STYLE_VALS));
 ok('默认值为 Fatality(v:1)', visual.includes('v:1,' + STYLE_VALS));
 ok('默认值不再是 Vesper(v:3)', !visual.includes('v:3,' + STYLE_VALS));
