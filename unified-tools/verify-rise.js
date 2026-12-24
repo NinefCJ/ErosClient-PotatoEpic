@@ -88,9 +88,15 @@ ok('whitelist rise-extra globals', read('erosclient-unified/src/_preamble.js').i
   && read('erosclient-unified/src/extension/erosclient-guard.js').includes("'__erosclientRiseExtra'"));
 
 /* 4. 独有模块 */
-for (const n of ['CookieLogin', 'TEST', 'Rise TargetHUD', '2D ESP', 'BPS Counter', 'UnLock', 'ToggleSounds']) {
+for (const n of ['CookieLogin', 'TEST', 'Rise TargetHUD', '2D ESP', 'BPS Counter', 'UnLock']) {
   ok('module ' + n + ' registered', rise.includes("name:'" + n + "'"));
 }
+const bundleB = C.readSrc('mods/bundle-b.js');
+const bundleA = C.readSrc('mods/bundle-a.js');
+ok('ToggleSounds single register with no dead keys',
+  (bundleB.match(/name:\s*'ToggleSounds'/g) || []).length === 1
+  && !bundleA.includes('name:\'ToggleSounds\'')
+  && !/k:\s*'riseToggle(?:Sound|Vol)'/.test(bundleA + '\n' + bundleB));
 ok('UnLock syncs rise-misc channel', rise.includes("channel:'rise-misc'") && rise.includes("module:'unlock'"));
 ok('KillAura alias to Aura', rise.includes("const _names=['KillAura'") && rise.includes("getMod('Aura')"));
 ok('no duplicate KillAura register', !rise.includes("name:'KillAura'"));

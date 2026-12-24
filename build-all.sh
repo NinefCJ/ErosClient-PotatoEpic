@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ErosClient 一键构建 + 验证入口（Git Bash / macOS / Linux）
-# 用法：./build-all.sh [--version 1.0.3]
+# 用法：./build-all.sh [--version 1.0.4]
 set -euo pipefail
 cd "$(dirname "$0")"
 

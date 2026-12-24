@@ -2354,7 +2354,8 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
     }
   }
 
-  /* ── TriggerBot：隔墙打与满蓄力是两个独立开关，游戏侧 walls / charge 面板上没有 ── */
+  /* ── TriggerBot：游戏侧读 walls；满蓄力已由通用 fullCharge 提供，
+   *    早先补的 charge 键既无人读取又会在面板生成同名「Full Charge」重复行，已移除。 ── */
   if (beside0) {
     const tb = beside0.find((d) => d && d.name === 'TriggerBot');
 
@@ -2365,7 +2366,6 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
       const addB = (n, k, d, v) => { if (!has(k)) tb.settings.push(B(n, k, d, v)); };
 
       addB('Through Walls', 'walls', '射线被方块挡住也照打，服务端校验看它脸色', 0);
-      addB('Full Charge', 'charge', '只有蓄力条满才出手，避免砍半伤', 1);
     }
   }
 

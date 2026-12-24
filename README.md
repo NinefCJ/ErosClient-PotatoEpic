@@ -1,7 +1,7 @@
 # ErosClient for PotatoEpic
 
 > 仓库：[NinefCJ/ErosClient-PotatoEpic](https://github.com/NinefCJ/ErosClient-PotatoEpic)
-> 当前版本：**1.0.3**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
+> 当前版本：**1.0.4**（版本号唯一来源：`erosclient-unified/tools/segments.json`）
 
 《土豆史诗》（POTATO EPIC · VOXEL SHOOTER，B 站小游戏）的浏览器客户端增强包。
 一份源码产出两种形态：**油猴脚本**（桌面 / Via / Kiwi）与**浏览器扩展**（Chrome / Firefox / Mobile / MV2）。
@@ -112,24 +112,24 @@ bomb/roster 同步）。通道统一为 `erosclient-chat` / `erosclient-vltracke
 
 ## 安装
 
-### 零基础一键安装（推荐，v1.0.3 新增）
+### 零基础一键安装（推荐，v1.0.3 引入，v1.0.4 随包更新）
 
-1. 在 Release 只下载一个文件：`ErosClient-v1.0.3-Installer.zip`。
+1. 在 Release 只下载一个文件：`ErosClient-v1.0.4-Installer.zip`。
 2. 解压后双击 **`一键安装.bat`**，等待完成即可。
 
 安装器自动完成：下载/定位扩展包 → 解压并剥离顶层目录（保证 `manifest.json` 在扩展根目录）→
 为 Chrome / Edge / Brave / Chromium 创建独立 `user-data-dir` 与带 `--load-extension` 的桌面快捷方式并拉起游戏页；
 Firefox 写入独立 profile 解除本地签名校验并打开 `about:debugging` 给出载入路径；
-同时保存 userscript 作为 Tampermonkey 兜底。macOS / Linux 使用包内 `ErosClient-v1.0.3-Installer.sh`。
+同时保存 userscript 作为 Tampermonkey 兜底。macOS / Linux 使用包内 `ErosClient-v1.0.4-Installer.sh`。
 
 > 安装器使用**独立浏览器配置**，不改动原有浏览器的书签、密码与插件；
 > 以后玩游戏须从桌面的 `ErosClient-*` 快捷方式启动，否则浏览器会按未签名开发者扩展规则禁用。
-> 详见 [`1.0.3-自动安装器`](erosclient-docs/1.0.3-自动安装器.md)。
+> 详见 [`1.0.4-自动安装器`](erosclient-docs/1.0.4-自动安装器.md)。
 
 ### 手动安装：油猴脚本
 
 1. 安装 Tampermonkey / Violentmonkey（手机端用 Via 的自带脚本管理）。
-2. 打开 `ErosClient-v1.0.3.user.js`（桌面）或 `ErosClient-v1.0.3-Mobile.user.js`（触屏）。
+2. 打开 `ErosClient-v1.0.4.user.js`（桌面）或 `ErosClient-v1.0.4-Mobile.user.js`（触屏）。
 3. 进入 `https://www.bilibili.com/toy/potatoepic` 游戏页。
 
 ### 手动安装：浏览器扩展
@@ -139,7 +139,7 @@ Firefox 写入独立 profile 解除本地签名校验并打开 `about:debugging`
 3. Firefox：`about:debugging` → 临时载入附加组件。
 4. 工具栏图标切换面板；快捷键 `Ctrl+Shift+Y`（工具栏图标被折叠时用这个）。
 
-> 产物包 `ErosClient-v1.0.3-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
+> 产物包 `ErosClient-v1.0.4-All-Plugins.zip` 含四端扩展 + 双脚本 + 文档。
 > 各文件该拿哪个、为什么包里会出现旧版本目录，见 [`erosclient-docs/交付总览.md`](erosclient-docs/交付总览.md)。
 
 ---
@@ -152,14 +152,14 @@ Firefox 写入独立 profile 解除本地签名校验并打开 `about:debugging`
 #           Git Bash / macOS / Linux 执行 ./build-all.sh
 # 等价统一 CLI（一个脚本构建/验证/打包所有版本）：
 node unified-tools/build.js all                     # build → pack → smoke → verify → doctor
-node unified-tools/build.js all --version 1.0.3     # 指定版本跑完整流水线
-node unified-tools/build.js build                   # 仅构建当前版本（erosclient-1.0.3/）
+node unified-tools/build.js all --version 1.0.4     # 指定版本跑完整流水线
+node unified-tools/build.js build                   # 仅构建当前版本（erosclient-1.0.4/）
 node unified-tools/build.js pack                    # 打 All-Plugins 包并生成安装器
-node unified-tools/build.js verify                  # 全套验证（35 脚本）
+node unified-tools/build.js verify                  # 全套验证（43 脚本）
 node unified-tools/build.js doctor                  # 版本一致性/硬编码/产物完整性自检
 node unified-tools/build.js list                    # 列出本地版本产物
 # 也可单独调用（均从 lib/config.js 派生版本，无硬编码）：
-node unified-tools/build-unified.js     # 产出 erosclient-1.0.3/
+node unified-tools/build-unified.js     # 产出 erosclient-1.0.4/
 node unified-tools/verify-unified.js    # 全产物断言
 node unified-tools/smoke-unified.js     # 运行时冒烟
 node unified-tools/smoke-skins.js       # 四套移植 ClickGui 绘制冒烟（mock ctx 真实跑一帧）
@@ -273,8 +273,10 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 
 | 文档 | 内容 |
 | --- | --- |
+| [1.0.4-版本总览](erosclient-docs/1.0.4-版本总览.md) | v1.0.4 正式发版：NextGen/HotBar/点号命令/OTA 基线比对、模块健康守护与段守卫 |
+| [1.0.4-自动安装器](erosclient-docs/1.0.4-自动安装器.md) | 零基础一键安装流程、原理、参数与浏览器限制说明 |
 | [1.0.3-版本总览](erosclient-docs/1.0.3-版本总览.md) | v1.0.3 正式发版：自动安装器、默认关闭与条件门控、帧桥修复与验证基线 |
-| [1.0.3-自动安装器](erosclient-docs/1.0.3-自动安装器.md) | 零基础一键安装流程、原理、参数与浏览器限制说明 |
+| [1.0.3-自动安装器](erosclient-docs/1.0.3-自动安装器.md) | v1.0.3 零基础一键安装流程与说明（历史） |
 | [1.0.2-版本总览](erosclient-docs/1.0.2-版本总览.md) | v1.0.2 正式发版：版本固化范围、汇集增量、机械性变更与验证基线 |
 | [1.0.2-统一构建工具链](erosclient-docs/1.0.2-统一构建工具链.md) | 一个脚本构建所有版本：统一 CLI + 单一配置源、34 处硬编码消除、doctor 自检 |
 | [交付总览](erosclient-docs/交付总览.md) | 产物索引、目录说明、各轮变更 |

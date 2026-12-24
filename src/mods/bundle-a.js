@@ -287,20 +287,8 @@ register({
   onEnable(){riseSyncUnlock();}
 });
 
-/* ---------- ToggleSounds：切换模块时播放音效（Rise 移植） ---------- */
-register({
-  name:'ToggleSounds',
-  desc:'切换模块时播放 Rise 音效（Rise 移植）',
-  cat:'Misc',
-  nm:{l:'togglesounds',ls:'toggle sounds',n:'ToggleSounds',ns:'Toggle Sounds'},
-  alias:['切换音效','Rise 音效'],
-  defaultOn:false,
-  settings:[
-    {t:'e',n:'Sound',d:'音效包',k:'riseToggleSound',v:1,vals:['Smooth','Celestial','Nursultan']},
-    {t:'n',n:'Volume',d:'音量',k:'riseToggleVol',v:1,min:0,max:1,step:0.1}
-  ],
-  onEnable(){}
-});
+/* ToggleSounds 唯一注册在 mods/bundle-b.js；此处原 Rise 移植二次注册含无人读取的
+ * riseToggleSound / riseToggleVol 键，会在面板造成重复「Sound / Volume」设置行，已移除。 */
 
 /* ---------- 诊断出口 ---------- */
 try{

@@ -2869,7 +2869,11 @@ window.drawVesperClickGui = drawVesperClickGui;
 
 /* ===== modules/Visual/Watermark.js ===== */
 try{
-const sevenImg=new Image();
+/* 受限上下文（扩展隔离世界 / 无 DOM 沙箱）可能没有 Image 构造器：
+ * 给一个 inert 占位对象，让整段仍能注册，7 Days 风格自然降级而非整段抛错。 */
+const sevenImg=(typeof Image==='function')
+  ? new Image()
+  : { complete:false, naturalWidth:0, naturalHeight:0, src:'', addEventListener(){} };
 let sevenTimer=0;
 let sevenGlowSprite=null;
 let sevenGlowSize=0;

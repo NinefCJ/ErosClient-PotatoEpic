@@ -5,6 +5,33 @@
 
 ---
 
+## 1.0.4（正式发版）
+
+版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.3` 升为 `1.0.4`，
+产物目录 `erosclient-1.0.4/`、文件名 `ErosClient-v1.0.4-*`，tag `v1.0.4` 与 Release 同步发布
+（11 个资产，大小/SHA256 与本地构建一致）。总览见 `erosclient-docs/1.0.4-版本总览.md`。
+
+标记约定：`[+]` 新增功能 · `[-]` 删除的功能 · `[*]` 在原有基础上增强的功能。
+
+### [+] 新增功能
+- NextGen 7.0.0 ClickGui：`ClickGui → Style` 新增 `NextGen`，7 页玻璃侧栏 + 圆角卡片 + EXPO/QUINT 缓动 + 39 套 `RISE_THEMES` 复用，对齐 `LoHJG/rise-potatoepic r3.0.1` 视觉。
+- `HotBar` 模块（默认关闭）：数字键 1-9 直选槽位、抑制原版血/护甲/饥饿/XP 精灵并重绘 Rise 风格快捷栏，关闭时可逆恢复。
+- 游戏聊天点号快捷命令：`.help` / `.bind` / `.config` / `.transfer` 拦截执行并回显到聊天，不发包到服务器。
+- 只读 OTA 签名基线比对器与版本漂移哨兵 `window.__erosOtaSign`：内嵌 `v128188` 官方 `integrity` 真值（52 个 `f` + 20 个 `i`）与构建锚点，提供 `compare()` / `detectDrift()` / `checkRemote()` / `status()`；零主动联网、不写回 `ic`、不套用上游 `overrides`。
+- `verify-module-health.js` 模块可用性健康守护纳入一键流水线。
+
+### [-] 删除的功能
+- 删除 `ToggleSounds` 冗余二次注册与无人读取的 `riseToggleSound` / `riseToggleVol` 设置键，消除面板重复「Sound / Volume」行。
+- 删除 `TriggerBot` 的死设置 `Full Charge(charge)`，保留游戏侧实际读取的 `fullCharge`。
+
+### [*] 原有基础上增强的功能
+- `Watermark` 增加 `Image` 构造器守卫、`UIDSpoof` 两处增加 `globalThis.crypto` 守卫，段加载异常 `SEG_FAILS` 2 → 0，扩展隔离世界兼容性增强。
+- 一键验证基线扩至 43 个脚本（纳入 NextGen 渲染、r3.0.1 移植、OTA 基线与模块健康专项），全量 0 FAIL，`doctor` OK。
+- 模块列表 215 项全量接线审计：0 无执行体、0 默认开启无执行体、0 设置项同名/同键冲突。
+- NextGen 侧栏与全部外围文档、自动安装器产物同步至 `1.0.4`。
+
+---
+
 ## 1.0.3（正式发版）
 
 版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.2` 升为 `1.0.3`，

@@ -457,7 +457,10 @@ try{
 
     function randomUID() {
       const bytes = new Uint8Array(30);
-      crypto.getRandomValues(bytes);
+      const cr = (typeof globalThis !== 'undefined' && globalThis.crypto && globalThis.crypto.getRandomValues)
+        ? globalThis.crypto : null;
+      if (!cr) return '';
+      cr.getRandomValues(bytes);
       let binary = '';
       for (const byte of bytes) {
         binary += String.fromCharCode(byte);
@@ -635,7 +638,10 @@ try{
 
     function randomUid() {
       const bytes = new Uint8Array(30);
-      crypto.getRandomValues(bytes);
+      const cr = (typeof globalThis !== 'undefined' && globalThis.crypto && globalThis.crypto.getRandomValues)
+        ? globalThis.crypto : null;
+      if (!cr) return '';
+      cr.getRandomValues(bytes);
       let binary = '';
 
       for (const byte of bytes) {

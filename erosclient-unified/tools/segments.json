@@ -1,5 +1,5 @@
 {
-  "version": "1.0.3",
+  "version": "1.0.4",
   "source": "Solstice-v1.9.26.user.js + 1.9.26 extension bundles",
   "preamble": "_preamble.js",
   "userscript": [

@@ -2214,7 +2214,7 @@ function drawNextGenClickGui(a, dt) {
   ngGrad(NAV_X, SIDE_Y + NG_u(3), NAV_W, NG_u(18), NG_u(3.9), acc, riseMix(acc, NG_WHITE, 0.35), 0.22);
   ngT(NAV_X + NG_u(8), SIDE_Y + NG_u(6), 'Rise', acc, 1, true, NG_u(12));
   ngT(NAV_X + NAV_W - NG_u(6) - ngW('NEXTGEN', NG_u(6), true), SIDE_Y + NG_u(9), 'NEXTGEN', NG_WHITE, 0.42, true, NG_u(6));
-  ngT(NAV_X + NG_u(8), SIDE_Y + NG_u(20), 'ErosClient · v1.0.3', NG_WHITE, 0.34, false, NG_u(6.2));
+  ngT(NAV_X + NG_u(8), SIDE_Y + NG_u(20), 'ErosClient · v1.0.4', NG_WHITE, 0.34, false, NG_u(6.2));
   /* 7 页胶囊导航 */
   for (let i = 0; i < NG_PAGES.length; i++) {
     const p = NG_PAGES[i], y = NAV_Y + i * (NAV_H + NAV_GAP), act = NGST.page === i;
