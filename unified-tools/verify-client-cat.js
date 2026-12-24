@@ -20,7 +20,7 @@ function ok(name, cond, detail) {
   else { fails++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
 const ROOT = path.resolve(__dirname, '..');
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 const core = read('src/ui/core.js');
 const visual = read('src/mods/visual.js');
 const low = read('src/modules/Visual/LowEndBoost.js');

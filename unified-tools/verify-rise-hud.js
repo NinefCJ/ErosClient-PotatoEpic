@@ -13,7 +13,7 @@ function ok(name, cond) {
   if (cond) { passes++; console.log('PASS ' + name); }
   else { fails++; console.log('FAIL ' + name); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
 const SEGS = JSON.parse(read('erosclient-unified/tools/segments.json'));
 const hud = read('erosclient-unified/src/modules/Visual/RiseHud.js');
@@ -22,8 +22,8 @@ const pre = read('erosclient-unified/src/_preamble.js');
 const built = read(C.USER_REL);
 
 /* 1. 接线 */
-ok('hud in userscript segments', SEGS.userscript.includes('modules/Visual/RiseHud.js'));
-ok('hud in ui segments', SEGS.ui.includes('modules/Visual/RiseHud.js'));
+ok('hud in userscript segments', C.hasSegment('userscript', 'modules/Visual/RiseHud.js'));
+ok('hud in ui segments', C.hasSegment('ui', 'modules/Visual/RiseHud.js'));
 ok('hud segment marker', hud.includes("window.__SXSEG='modules/Visual/RiseHud.js'"));
 ok('hud whitelist global', pre.includes("'__erosclientRiseHud'"));
 ok('built has hud module', built.includes("name:'Rise Interface'"));

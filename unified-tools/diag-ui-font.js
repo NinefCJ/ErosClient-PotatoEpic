@@ -1,13 +1,14 @@
 /* 诊断：量化各 ClickGui 皮肤 + ArrayList 的实际绘制字号。
  * 用有状态 mock ctx 记录 setFont 的 px 与 scale 调用链，找出"字号特别小"的根因。 */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'src');
 
-function read(p) { return fs.readFileSync(path.join(SRC, p), 'utf8'); }
+function read(p) { return C.readSrc(p); }
 
 function moduleBody(file) {
   let s = read(file);

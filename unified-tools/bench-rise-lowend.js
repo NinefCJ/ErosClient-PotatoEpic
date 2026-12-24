@@ -6,9 +6,9 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
+const CFG = require('./lib/config');
 const SRC0 = path.join(ROOT, 'erosclient-unified', 'src');
-const SRC = fs.existsSync(path.join(SRC0, 'modules', 'Visual', 'RiseHud.js'))
-  ? SRC0 : path.join(ROOT, 'src');
+const SRC = SRC0;
 
 const FRAMES = Number(process.env.BENCH_FRAMES || 600);
 
@@ -115,7 +115,7 @@ const K = 1, W = 1920, H = 1080;
 const S = { open: false };
 
 /* ---------- 加载 RiseHud 段 ---------- */
-const src = fs.readFileSync(path.join(SRC, 'modules/Visual/RiseHud.js'), 'utf8');
+const src = CFG.readSrc('modules/Visual/RiseHud.js');
 const defs = [];
 function register(d) { defs.push(d); }
 const errors = [];

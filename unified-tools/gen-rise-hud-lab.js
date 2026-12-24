@@ -4,7 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const mod = fs.readFileSync(path.join(ROOT, 'erosclient-unified', 'src', 'modules', 'Visual', 'RiseHud.js'), 'utf8');
+const C = require('./lib/config');
+const mod = C.readSrc('modules/Visual/RiseHud.js');
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>Rise HUD Lab</title>
 <style>body{margin:0;background:#223;color:#eee;font-family:system-ui}canvas{display:block}</style></head><body>

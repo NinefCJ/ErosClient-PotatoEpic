@@ -3,6 +3,7 @@
  * 确认分析器不会误判真实抓包结论。
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

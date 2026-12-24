@@ -15,7 +15,7 @@ function ok(name, cond, detail) {
   if (cond) { pass++; console.log('PASS ' + name + (detail ? ' :: ' + detail : '')); }
   else { fail++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 const main = read('erosclient-unified/src/ui/main.js');
 const build = read('unified-tools/build.js');
 const riseLow = read('unified-tools/verify-rise-lowend.js');

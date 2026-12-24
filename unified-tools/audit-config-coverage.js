@@ -47,7 +47,7 @@ for (const file of GAME_FILES) {
 }
 
 /* 3. LEGACY_ID 别名表（src/ext/ui-bridge.js） */
-const bridge = fs.readFileSync(path.join(ROOT, 'src', 'ext', 'ui-bridge.js'), 'utf8');
+const bridge = C.readSrc('ext/ui-bridge.js');
 const aliasBlock = bridge.match(/const LEGACY_ID\s*=\s*\{([\s\S]*?)\};/);
 const aliases = Object.create(null);
 if (aliasBlock) {

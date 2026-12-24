@@ -1,5 +1,6 @@
 /* 生成手机悬浮球 + 全屏重挂载的真实浏览器测试页 */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');

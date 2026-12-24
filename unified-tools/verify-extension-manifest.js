@@ -110,6 +110,8 @@ if (bundles.firefox) {
     chrome: undefined,
     document: { currentScript: { src: 'moz-extension://abc123/extension/ext-bridge.js' } }
   };
+  mainWin.setTimeout = (fn) => { fn(); return 1; };
+  mainWin.clearTimeout = () => {};
   mainWin.window = mainWin; mainWin.self = mainWin;
   vm.createContext(mainWin);
   vm.runInContext(bridgeSrc, mainWin, { filename: 'ext-bridge.js' });

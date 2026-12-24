@@ -307,6 +307,9 @@ function setSliderValue(st,nv){
  * 若只清 S.dragSetting 而漏掉 FT_STATE.drag / VST.drag / SST.dragSetting，
  * 下一帧会继续吃住按压状态，表现为「滑块拖一次后就再也拖不动」。 */
 function clearAllDrag(){
+  /* 右键按压/兜底去重标记也一并释放，防止嵌入环境 pointerup 丢失后
+   * contextmenu 的右键点击被重复消费或永久吞掉 */
+  try{ S.__rightDown=false; }catch(_){}
   try{ S.dragSetting=null; S.pickerDrag=null; }catch(_){}
   try{ if(typeof FT_STATE!=='undefined'&&FT_STATE){ FT_STATE.drag=null; FT_STATE.winDrag=null; } }catch(_){}
   try{ if(typeof VST!=='undefined'&&VST&&VST.drag&&VST.drag.kind!=='scroll') VST.drag=null; }catch(_){}

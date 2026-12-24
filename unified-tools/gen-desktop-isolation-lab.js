@@ -3,6 +3,7 @@
  * 运行：node unified-tools/gen-desktop-isolation-lab.js
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');

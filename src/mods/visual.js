@@ -3941,7 +3941,11 @@ function mpRoundToast(x,y,w,h,msg,al,ac2){
 /* ── 指针交互 ───────────────────────────────────────────────────────────── */
 function mpHandlePointer(dt){
   if(!MP.open){ MP.listHot=-1; return; }
-  const mx=CX+(S.mx-CX)/K, my=CY?(CY+(S.my-CY)/K):S.my/K;
+  /* MusicPlayer 绘制用 ctx.scale(K,K) 的左上角坐标系（LW=W/K, LH=H/K），
+   * 命中必须同为 S.mx/K、S.my/K；误用中心缩放 CX+(S.mx-CX)/K 会偏移
+   * CX*(1-1/K)（1280 宽约 200px），K≠1 时所有按钮/列表/进度条都点不到。 */
+  const ks=Math.max(1e-6,Number.isFinite(K)?K:1);
+  const mx=S.mx/ks, my=S.my/ks;
   const down=S.down&&S.down[0];
   const c0=!!(S.clicked&&S.clicked[0]);
   const click=c0&&!MP.c0;
@@ -4709,8 +4713,9 @@ function idExpanded(g,cfg,alpha,accent,accent2,tg,mu,note){
   /* ① 顶行：标题 + 源 tab */
   text(x+pad,y+Math.round(9*k),'EROSCLIENT ISLAND',[188,184,206],0.5*alpha,false,true,Math.round(8.5*k));
   const tabs=['STATUS','MUSIC','TARGET'];
-  const _mx=(typeof CX==='number')?CX+(S.mx-CX)/K:S.mx;
-  const _my=S.my/K;
+  const _ks=Math.max(1e-6,Number.isFinite(K)?K:1);
+  const _mx=S.mx/_ks;
+  const _my=S.my/_ks;
   const tabFs=Math.max(7,Math.round(8*k));
   const tabH=Math.round(15*k);
   let tabX=x+w-pad;
@@ -5075,7 +5080,8 @@ function drawIsland(dt){
 
   /* tab 点击：在指针处理之前消费掉，避免又被"展开/收起"逻辑吃掉 */
   if(S.clicked[0]&&ID.tabs&&ID.tabs.length&&ID.open>=0.5){
-    const mx=CX+(S.mx-CX)/K, my=S.my/K;
+    const _iks=Math.max(1e-6,Number.isFinite(K)?K:1);
+    const mx=S.mx/_iks, my=S.my/_iks;
     for(let i=0;i<ID.tabs.length;i++){
       const t=ID.tabs[i];
       if(mx>=t.x&&mx<=t.x+t.w&&my>=t.y&&my<=t.y+t.h){
@@ -5093,7 +5099,8 @@ function drawIsland(dt){
 
 /* ── 指针 ───────────────────────────────────────────────────────────────── */
 function idHandlePointer(cfg,g){
-  const mx=CX+(S.mx-CX)/K, my=S.my/K;
+  const _pks=Math.max(1e-6,Number.isFinite(K)?K:1);
+  const mx=S.mx/_pks, my=S.my/_pks;
   const down=S.down&&S.down[0];
   const click=!!S.clicked[0]&&!ID.c0;
   ID.c0=!!S.clicked[0];

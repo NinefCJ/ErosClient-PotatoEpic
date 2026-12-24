@@ -49,6 +49,46 @@ function assetName(variant) { return USER_PREFIX + '-' + variant + '.zip'; }
 function userName() { return USER_PREFIX + '.user.js'; }
 function mobileName() { return USER_PREFIX + '-Mobile.user.js'; }
 
+/* 源码合并兼容层：segments.json 的 bundles 表记录「合并后文件 -> 原段路径列表」。
+ * 历史验证/诊断脚本仍按原段路径读取单段源码，readSrc 优先读磁盘实体文件，
+ * 缺失时按 ;window.__SXSEG='<orig>'; 标记从所属合并文件中精确切回原段内容，
+ * 保证合并只减少文件数，不改变任何单元的可审计性与构建产物字节序。 */
+const BUNDLE_OF = Object.create(null);
+for (const [bundle, items] of Object.entries(SEGS.bundles || {})) {
+  for (const item of items) {
+    if (item !== bundle) BUNDLE_OF[item] = bundle;
+  }
+}
+function normSrc(rel) {
+  return String(rel || '').replace(/\\/g, '/').replace(/^(?:erosclient-unified\/)?src\//, '');
+}
+function hasSrc(rel) {
+  const p = normSrc(rel);
+  return fs.existsSync(path.join(SRC, p)) || Boolean(BUNDLE_OF[p]);
+}
+/* 段表成员判断（兼容合并前原段路径）：原路径直挂、或所属合并文件在该段表中均算命中 */
+function hasSegment(listName, rel) {
+  const p = normSrc(rel);
+  const list = SEGS[listName] || [];
+  if (list.includes(p)) return true;
+  const b = BUNDLE_OF[p];
+  return Boolean(b && list.includes(b));
+}
+function readSrc(rel) {
+  const p = normSrc(rel);
+  const direct = path.join(SRC, p);
+  if (fs.existsSync(direct)) return fs.readFileSync(direct, 'utf8');
+  const bundle = BUNDLE_OF[p];
+  if (!bundle) throw new Error('source segment not found: ' + rel);
+  const text = fs.readFileSync(path.join(SRC, bundle), 'utf8');
+  const marker = ";window.__SXSEG='" + p + "';";
+  const start = text.indexOf(marker);
+  if (start < 0) throw new Error('segment marker missing: ' + p + ' in ' + bundle);
+  let end = text.indexOf(";window.__SXSEG='", start + marker.length);
+  if (end < 0) end = text.length;
+  return text.slice(start, end).replace(/\s*$/, '') + '\n';
+}
+
 /* 让子脚本以某个版本重新解析路径：设置 env 后重新 require 本模块（清缓存）。
  * 统一 CLI 通过子进程 env 传递版本，通常无需调用此函数；此处供高阶用法。 */
 function forVersion(v) {
@@ -58,8 +98,9 @@ function forVersion(v) {
 }
 
 module.exports = {
-  ROOT, UNIFIED, TOOLS, SRC, DOCS, SEGS_PATH, SEGS,
+  ROOT, UNIFIED, TOOLS, SRC, DOCS, SEGS_PATH, SEGS, BUNDLE_OF,
   VERSION, OUT_NAME, OUT, OUT_REL, USER_PREFIX, USER, MOBILE, USER_REL, MOBILE_REL, VARIANTS,
   asset, allZip, allPluginsZip, assetName, userName, mobileName,
+  hasSrc, readSrc, hasSegment,
   normalizeVersion, forVersion
 };

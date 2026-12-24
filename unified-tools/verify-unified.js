@@ -190,7 +190,7 @@ ok('pseudo url enum', u.includes('pseudoUrl') && u.includes('xz.honghemc.cn:8843
 /* 第十一轮修复：模块去重 / LoginSpoof / 小号机后端 / 灵动岛边界 */
 ok('module dedup in core', u.includes('模块级去重') && u.includes('RAW_MODULES.length = 0'));
 ok('loginspoof single def', (fs.readFileSync(path.join(UNIFIED, 'src', 'ui/settings.js'), 'utf8').match(/def\(\s*'LoginSpoof'/g) || []).length === 1);
-ok('account suite in ui bundle', (() => { const j = JSON.parse(fs.readFileSync(path.join(UNIFIED, 'tools/segments.json'), 'utf8')); return j.ui.includes('modules/Misc/AccountSuite.js'); })());
+ok('account suite in ui bundle', (() => { const j = JSON.parse(fs.readFileSync(path.join(UNIFIED, 'tools/segments.json'), 'utf8')); return C.hasSegment('ui', 'modules/Misc/AccountSuite.js'); })());
 ok('farm api backend', u.includes('farmApi') && u.includes('/api/bili/farm') && u.includes('farmViaApi'));
 ok('island inside bounds', u.includes('完整内收') && u.includes('x=clamp(x,mx,Math.max(mx,LW-w-mx))') && u.includes('ctx.rect(cx-2,y,avail,h)'));
 ok('background localhost proxy', (() => { const z = fs.readFileSync(path.join(OUT, 'ErosClient-v' + VERSION + '-chrome.zip')); const zlib = require('zlib'); for (let i = 0; i < z.length - 30; i++) { if (z[i] === 0x50 && z[i + 1] === 0x4b && z[i + 2] === 0x03 && z[i + 3] === 0x04) { const m = z.readUInt16LE(i + 8), cs = z.readUInt32LE(i + 18), nl = z.readUInt16LE(i + 26), el = z.readUInt16LE(i + 28), name = z.slice(i + 30, i + 30 + nl).toString('utf8'); if (name.endsWith('background-360.js')) { const raw = z.slice(i + 30 + nl + el, i + 30 + nl + el + cs); const t = (m === 8 ? zlib.inflateRawSync(raw) : raw).toString('utf8'); return t.includes('8844') && t.includes('Referer') && t.includes('passport.bilibili.com'); } i += 30 + nl + el + cs - 1; } } return false; })());
@@ -593,12 +593,14 @@ for (const v of ['chrome', 'firefox', 'mobile', 'mv2']) {
   ok(v + ' ui serverscope probe enum', uiSrc.includes("'Self HP'") && uiSrc.includes("'Hit Damage'")
     && uiSrc.includes("'Input Flags'"));
 
-  const deep = files.find((p) => path.basename(p) === 'erosclient-deep.js');
-  ok(v + ' deep file present', !!deep && checkSyntax(deep));
-  const acf = files.find((p) => path.basename(p) === 'ACFortify.js');
-  ok(v + ' acf file present', !!acf && checkSyntax(acf));
-  const acct = files.find((p) => path.basename(p) === 'AccountSuite.js');
-  ok(v + ' account file present', !!acct && checkSyntax(acct));
+  /* 源码合并后：独立段收拢进 bundle，仍以 __SXSEG / __SX_FAIL 段标记保留可审计性 */
+  const checkSeg = (bundle, orig) => {
+    const f = files.find((p) => p.replace(/\\/g, '/').endsWith('/' + bundle));
+    return Boolean(f && read(f).includes(orig) && checkSyntax(f));
+  };
+  ok(v + ' deep file present', checkSeg('extension/erosclient-altkey-deep.js', 'extension/erosclient-deep.js'));
+  ok(v + ' acf file present', checkSeg('modules/extra-bundle.js', 'modules/Misc/ACFortify.js'));
+  ok(v + ' account file present', checkSeg('modules/account-bundle.js', 'modules/Misc/AccountSuite.js'));
 
   const bg = files.find((p) => /background.*\.js$/.test(path.basename(p)));
   ok(v + ' cookie bridge', !!bg && read(bg).includes('erosclient-cookie-set'));

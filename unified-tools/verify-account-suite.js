@@ -4,6 +4,7 @@
  * 方法：vm 沙箱真实跑模块 + DOM mock + 状态断言（javascript-testing-patterns）
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -13,7 +14,7 @@ function ok(name, cond, detail) {
   if (cond) { passes++; console.log('PASS ' + name + (detail ? ' :: ' + detail : '')); }
   else { fails++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
 const suite = read('erosclient-unified/src/modules/Misc/AccountSuite.js');
 const ext = read('erosclient-unified/src/mods/extension.js');
@@ -24,8 +25,8 @@ const SEGS = JSON.parse(read('erosclient-unified/tools/segments.json'));
 
 /* ---------------- A. 静态接线 ---------------- */
 console.log('=== A. 静态接线 ===');
-ok('segment in userscript', SEGS.userscript.includes('modules/Misc/AccountSuite.js'));
-ok('segment in ui', SEGS.ui.includes('modules/Misc/AccountSuite.js'));
+ok('segment in userscript', C.hasSegment('userscript', 'modules/Misc/AccountSuite.js'));
+ok('segment in ui', C.hasSegment('ui', 'modules/Misc/AccountSuite.js'));
 ok('segment marker', suite.includes("window.__SXSEG='modules/Misc/AccountSuite.js'"));
 ok('__erosclientAccount export', suite.includes("'__erosclientAccount'"));
 ok('whitelist', pre.includes("'__erosclientAccount'") && guard.includes("'__erosclientAccount'"));

@@ -17,6 +17,7 @@
  * 判定标记：CONFIRMED / REJECTED / NEW / WARN / INFO
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 

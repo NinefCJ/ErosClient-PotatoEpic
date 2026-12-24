@@ -1,5 +1,6 @@
 /* 复现：Via 合成触摸下 click 不派发，页签/快捷菜单按钮是否失效 */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');

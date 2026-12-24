@@ -13,7 +13,7 @@ function eq(label, a, b) {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + ' :: ' + JSON.stringify(a) + (ok ? '' : ' (want ' + JSON.stringify(b) + ')'));
   if (!ok) fail += 1;
 }
-function read(p) { return fs.readFileSync(path.join(SRC, p), 'utf8'); }
+function read(p) { return C.readSrc(p); }
 function tryBody(file) {
   const s = read(file);
   let d = 0, open = -1, close = -1;

@@ -38,17 +38,14 @@ const ZIPPY = path.join(__dirname, 'zip-dir.py');
 // 增量目录（旧版本名的那份）补进根目录的文件，构建结束时打进 build-manifest.json 便于核对
 const MERGED = [];
 
+/* 合并后独立投放文件由 12 个收拢为 5 个（扩展包内文件数同样下降）：
+ *   - modules/account-bundle.js / modules/extra-bundle.js 替代原 11 个 modules/*
+ *   - extension/erosclient-altkey-deep.js 替代原 altkey + deep
+ *   - page-injector / ext-bridge 为 MV2 MAIN world 注入桥，必须独立投放 */
 const STANDALONE = [
-  'modules/Misc/AccountSuite.js',
-  'modules/Misc/ACFortify.js',
-  'modules/Plus/DeepPack.js',
-  'modules/Combat/InfAmmo.js',
-  'modules/Combat/FastShot.js',
-  'modules/Misc/UIDSpoof.js',
-  'modules/Player/CreativeInv.js',
-  'modules/Visual/LevelInfo.js',
-  'modules/Misc/CustomServer.js',
-  'extension/erosclient-deep.js',
+  'modules/account-bundle.js',
+  'modules/extra-bundle.js',
+  'extension/erosclient-altkey-deep.js',
   'extension/page-injector.js',
   'extension/ext-bridge.js'
 ];

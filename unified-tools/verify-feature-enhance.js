@@ -9,7 +9,7 @@ const path = require('path');
 const C = require('./lib/config');
 
 const ROOT = path.resolve(__dirname, '..');
-const rd = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const rd = (p) => (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8');
 let pass = 0;
 let fail = 0;
 const ok = (name, cond, detail) => {

@@ -23,6 +23,7 @@
  * 未开混淆的房间本来就是明文，解出来会原样返回。
  */
 'use strict';
+const C = require('./lib/config');
 
 const fs = require('fs');
 const path = require('path');

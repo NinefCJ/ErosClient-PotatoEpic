@@ -5,6 +5,7 @@
  *  3) wantPush 要求 mode===2，Spoof/Register 模式都不推送 token
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

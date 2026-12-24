@@ -12,7 +12,7 @@ function ok(name, cond, extra) {
   if (cond) { pass++; console.log('PASS', name, extra ? ':: ' + extra : ''); }
   else { fail++; console.log('FAIL', name, extra ? ':: ' + extra : ''); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
 const core = read('src/ui/core.js');
 const visual = read('src/mods/visual.js');
@@ -112,7 +112,8 @@ for (const sc of [0.2, 0.5, 0.8, 0.85, 1.0, 1.3, NaN, -1, 0]) {
 }
 
 console.log('\n=== 6. 右键 contextmenu 兜底（Astolfo 等靠右键展开）===');
-ok('contextmenu 设 clicked[1]', /contextmenu[\s\S]{0,400}S\.clicked\[b\]=true/.test(main));
+ok('contextmenu 去重兜底写 clicked[1]', /contextmenu[\s\S]{0,700}S\.clicked\[1\]=true/.test(main)
+  && !/const b=1;\s*S\.mx=e\.clientX;\s*S\.my=e\.clientY;\s*S\.clicked\[b\]=true;\s*S\.down\[b\]=true/.test(main));
 const ctxMenuBlock = (main.match(/addEventListener\('contextmenu'[\s\S]*?\}\);/) || [''])[0];
 ok('contextmenu 同步坐标', ctxMenuBlock.includes('S.mx=e.clientX'), ctxMenuBlock.slice(0, 80));
 ok('easing p NaN 守卫', /!Number\.isFinite\(e\.p\)\)\s*e\.p=0/.test(main));
@@ -129,7 +130,7 @@ if (fs.existsSync(path.join(ROOT, builtPath))) {
     && b.includes('erosclient.al.v5') && b.includes('alPersistScale(scale)'));
   ok('产物含滑块安全写入与全主题拖动释放', b.includes('function setSliderValue(st,nv)')
     && b.includes('function clearAllDrag()') && b.includes('setSliderValue(setting, sMin + nx * span)'));
-  ok('产物含 contextmenu 兜底', /contextmenu[\s\S]{0,400}S\.clicked\[b\]=true/.test(b));
+  ok('产物含 contextmenu 去重兜底', /contextmenu[\s\S]{0,700}S\.clicked\[1\]=true/.test(b) && b.includes('S.__rightDown=false'));
 } else {
   ok('产物存在（需先 build）', false, builtPath);
 }

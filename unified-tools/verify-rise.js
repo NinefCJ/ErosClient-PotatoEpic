@@ -15,7 +15,7 @@ function ok(name, cond) {
   if (cond) { passes++; console.log('PASS ' + name); }
   else { fails++; console.log('FAIL ' + name); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 function exists(p) { return fs.existsSync(path.join(ROOT, p)); }
 
 const SEGS = JSON.parse(read('erosclient-unified/tools/segments.json'));
@@ -36,10 +36,10 @@ ok('CHANGELOG no memorial note', !changelog.includes('悼念段落按历史事�
 ok('upstream reference kept', changelog.includes('LoHJG/rise-potatoepic'));
 
 /* 2. 段接线 */
-ok('skin in userscript segments', SEGS.userscript.includes('modules/Visual/SkinRise.js'));
-ok('skin in ui segments', SEGS.ui.includes('modules/Visual/SkinRise.js'));
-ok('modules in userscript segments', SEGS.userscript.includes('mods/rise.js'));
-ok('modules in ui segments', SEGS.ui.includes('mods/rise.js'));
+ok('skin in userscript segments', C.hasSegment('userscript', 'modules/Visual/SkinRise.js'));
+ok('skin in ui segments', C.hasSegment('ui', 'modules/Visual/SkinRise.js'));
+ok('modules in userscript segments', C.hasSegment('userscript', 'mods/rise.js'));
+ok('modules in ui segments', C.hasSegment('ui', 'mods/rise.js'));
 ok('skin segment marker', skin.includes("window.__SXSEG='modules/Visual/SkinRise.js'"));
 ok('modules segment marker', rise.includes("window.__SXSEG='mods/rise.js'"));
 
@@ -65,8 +65,8 @@ ok('clickgui dispatches Rise', u.includes("stName==='Rise'&&typeof window.drawRi
 ok('touch dispatch Rise', main.includes('style === 7') && main.includes('window.__erosRiseScrollBy'));
 
 /* 3b. Rise-extra 新模块移植（2026-12 上游续作） */
-ok('rise-extra in userscript segments', SEGS.userscript.includes('mods/rise-extra.js'));
-ok('rise-extra in ui segments', SEGS.ui.includes('mods/rise-extra.js'));
+ok('rise-extra in userscript segments', C.hasSegment('userscript', 'mods/rise-extra.js'));
+ok('rise-extra in ui segments', C.hasSegment('ui', 'mods/rise-extra.js'));
 ok('rise-extra segment marker', riseExtra.includes("window.__SXSEG='mods/rise-extra.js'"));
 for (const n of ['Target Info', 'Chat', 'VL Tracker', 'Possessed AI']) {
   ok('rise-extra module ' + n + ' registered', riseExtra.includes("name: '" + n + "'"));

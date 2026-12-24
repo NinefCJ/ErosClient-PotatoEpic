@@ -20,7 +20,7 @@ const ok = (label, cond, detail) => {
 };
 
 const root = C.ROOT;
-const read = (p) => fs.readFileSync(require('path').join(root, p), 'utf8');
+const read = (p) => (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(require('path').join(root, p), 'utf8');
 const USER = fs.readFileSync(C.USER, 'utf8');
 
 /* ---------- 1. 源码级断言 ---------- */

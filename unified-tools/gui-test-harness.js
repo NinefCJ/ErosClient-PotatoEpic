@@ -12,7 +12,7 @@ const OUT = path.join(C.ROOT, 'artifacts', 'browser', 'gui-lab');
 fs.mkdirSync(OUT, { recursive: true });
 
 function moduleBody(file) {
-  let s = fs.readFileSync(path.join(SRC, file), 'utf8');
+  let s = C.readSrc(file);
   s = s.replace(/;?\s*window\.__SXSEG='[^']*';/, '');
   const t1 = s.indexOf('try {'), t2 = s.indexOf('try{');
   const tStart = t1 >= 0 ? t1 : t2;

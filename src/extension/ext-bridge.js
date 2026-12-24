@@ -16,21 +16,33 @@
     var p = String(path || '').replace(/^\/+/, '');
     return base ? base + p : '';
   }
+  var TIMEOUT_MS = 15000;
+  function settle(id, res) {
+    var cb = pending[id];
+    if (!cb) return;
+    delete pending[id];
+    try { clearTimeout(cb.__t); } catch (_) {}
+    try { cb(res); } catch (_) {}
+  }
   function sendMessage(msg, cb) {
     var id = ++seq;
-    if (typeof cb === 'function') pending[id] = cb;
+    if (typeof cb === 'function') {
+      cb.__t = setTimeout(function () {
+        settle(id, { ok: false, error: 'bridge timeout' });
+      }, TIMEOUT_MS);
+      pending[id] = cb;
+    }
     try {
       window.postMessage({ channel: CH, dir: 'req', id: id, msg: msg }, '*');
     } catch (e) {
-      if (typeof cb === 'function') { delete pending[id]; cb({ ok: false, error: String(e) }); }
+      settle(id, { ok: false, error: String(e) });
     }
   }
   window.addEventListener('message', function (e) {
     if (e.source && e.source !== window) return;
     var d = e.data;
     if (!d || d.channel !== CH || d.dir !== 'res') return;
-    var cb = pending[d.id];
-    if (cb) { delete pending[d.id]; cb(d.res); }
+    settle(d.id, d.res);
   });
 
   var host = self.chrome || (self.chrome = {});

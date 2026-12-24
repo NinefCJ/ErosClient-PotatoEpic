@@ -27,7 +27,7 @@ function ok(name, cond, detail) {
   if (cond) { pass++; console.log('PASS ' + name + (detail ? ' :: ' + detail : '')); }
   else { fail++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 const visual = read('src/mods/visual.js');
 
 console.log('=== A. 源码静态断言 ===');

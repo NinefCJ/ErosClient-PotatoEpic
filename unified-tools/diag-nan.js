@@ -1,5 +1,6 @@
 /* 诊断：数值设置项为何变 NaN。复刻四套主题的写入公式，逐个检查边界输入。 */
 'use strict';
+const C = require('./lib/config');
 const clamp = (v, a, b) => v < a ? a : (v > b ? b : v); // 与真实 core.js 一致
 const clampSafe = (v, a, b) => !Number.isFinite(v) ? a : (v < a ? a : (v > b ? b : v));
 

@@ -2,7 +2,8 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = require('./lib/config').SRC;
+const C = require('./lib/config');
+const SRC = C.SRC;
 let fail = 0;
 function eq(label, a, b) {
   const ok = JSON.stringify(a) === JSON.stringify(b);
@@ -10,7 +11,7 @@ function eq(label, a, b) {
   if (!ok) fail += 1;
 }
 function grab(file, name) {
-  const s = fs.readFileSync(path.join(SRC, file), 'utf8');
+  const s = C.readSrc(file);
   const m = new RegExp('function ' + name + '\\b').exec(s);
   if (!m) throw new Error('missing ' + name);
   let d = 0, end = -1;
@@ -160,7 +161,7 @@ eq('cap fallback to def', magCap({}, {}, { cap: 30 }), 30);
 eq('cap zero when nothing', magCap({}, {}, null), 0);
 
 // wire 字段表：确定性映射，必须 41 字段 / 23 类型且双射
-const scopeSrc = fs.readFileSync(path.join(SRC, 'extension/erosclient-game.js'), 'utf8');
+const scopeSrc = C.readSrc('extension/erosclient-game.js');
 const tableBlock = scopeSrc.slice(
   scopeSrc.indexOf('const SCOPE_FIELDS'),
   scopeSrc.indexOf('function scopeEncode')
@@ -490,7 +491,7 @@ eq('uplink bz trusted', (UP.find((r) => r.t === 'bz') || {}).v, 'trusted');
 eq('uplink rows all documented', UP.every((r) => r.v && r.n), true);
 
 // 油猴脚本版模块开关：gameFrame 必须认出「当前窗即游戏页」，否则 config 永远发不出去
-const bridgeSrc = fs.readFileSync(path.join(SRC, 'ext/ui-bridge.js'), 'utf8');
+const bridgeSrc = C.readSrc('ext/ui-bridge.js');
 const gfBlock = bridgeSrc.slice(
   bridgeSrc.indexOf('function gameFrame()'),
   bridgeSrc.indexOf('function snapshot()')
@@ -518,7 +519,7 @@ eq('outer page finds game iframe', withIframe.gameFrame(), iframe);
 eq('iframe target origin stays game origin', withIframe.frameOrigin(iframe), 'https://www.bilibilitoy.com');
 
 // 灵动岛弹簧：临界阻尼（无过冲）+ 帧率无关，替换旧的线性 animate
-const visualSrc = fs.readFileSync(path.join(SRC, 'mods/visual.js'), 'utf8');
+const visualSrc = C.readSrc('mods/visual.js');
 const springSrc = visualSrc.slice(visualSrc.indexOf('function idSpring('), visualSrc.indexOf('function idPrefGet('));
 const spring = new Function(springSrc + '\nreturn { idSpring, idSpring2 };')();
 let sc = 0, sv = 0, smax = 0;
@@ -537,7 +538,7 @@ eq('island spring2 writes back', holder.a > 0 && holder.va > 0, true);
 
 // ── GodMode Creative Mode：直接调用游戏原生创造模式 ────────────────────────
 // 用真实函数验证：应用 → POTATO 每帧降级后重断言 → 关闭恢复原模式
-const gsrc = fs.readFileSync(path.join(SRC, 'extension/erosclient-game.js'), 'utf8');
+const gsrc = C.readSrc('extension/erosclient-game.js');
 function grabRange(a, b) {
   const i = gsrc.indexOf(a), j = gsrc.indexOf(b, i);
   if (i < 0 || j < 0) throw new Error('range missing ' + a + ' .. ' + b);
@@ -596,7 +597,7 @@ eq('bridge has heartbeat re-send', /lastBeat|HEARTBEAT/.test(pushSrc), true);
 // ── ACEvasion v3：DataChannel flag 拦截行为 ────────────────────────────────
 // 复现 ACF 的盲区：ACF 只 hook WebSocket.prototype.send，P2P 的 link.send 走 DataChannel。
 // 这里验证 ACEvasion 的 hookLink 能把 {t:'flag'} 拦下、把其它帧原样透传。
-const aceSrc = fs.readFileSync(path.join(SRC, 'modules/Misc/ACEvasion.js'), 'utf8');
+const aceSrc = C.readSrc('modules/Misc/ACEvasion.js');
 const hookLinkSrc = (() => {
   const m = /function hookLink\(link\) \{/.exec(aceSrc);
   if (!m) throw new Error('missing hookLink');
@@ -624,7 +625,7 @@ eq('ACE idempotent hook', (() => { const before = rawLink.send; mkLink(rawLink);
 
 // ── Silent Aim：不瞄准自动打的选择门 ───────────────────────────────────────
 // 复现：目标在视野外且被墙挡住。默认 aura 应过滤掉，Silent Aim 应仍选中。
-const auraSrc = fs.readFileSync(path.join(SRC, 'ext/plus-aura.js'), 'utf8');
+const auraSrc = C.readSrc('ext/plus-aura.js');
 const pickSrc = (() => {
   const m = /function pick\(g, p, o\) \{/.exec(auraSrc);
   if (!m) throw new Error('missing pick');
@@ -726,9 +727,9 @@ eq('samsara hit inside', samHit(5, 5, 0, 0, 10, 10), true);
 eq('samsara hit outside', samHit(11, 5, 0, 0, 10, 10), false);
 
 // Moon/Krs 色板取自各自源码常量
-const moonSrc = fs.readFileSync(path.join(SRC, 'modules/Visual/SkinMoon.js'), 'utf8');
+const moonSrc = C.readSrc('modules/Visual/SkinMoon.js');
 eq('moon material seeds present', /Seed1:\[103,80,164\]/.test(moonSrc) && /Seed2:\[33,150,180\]/.test(moonSrc), true);
-const krsSrc = fs.readFileSync(path.join(SRC, 'modules/Visual/SkinKrs.js'), 'utf8');
+const krsSrc = C.readSrc('modules/Visual/SkinKrs.js');
 eq('krs nanovg accent', /acc:\[26,30,36\]/.test(krsSrc) && /pTop:\[255,255,255\]/.test(krsSrc), true);
 
 /* ── Fatality 增强：指数阻尼收敛 + 瀑布流侧栏定位算法 ── */

@@ -19,7 +19,7 @@ function eq(label, a, b) {
   console.log((good ? 'PASS ' : 'FAIL ') + label + ' :: ' + JSON.stringify(a) + (good ? '' : ' (want ' + JSON.stringify(b) + ')'));
   if (!good) fail += 1;
 }
-function read(p) { return fs.readFileSync(path.join(SRC, p), 'utf8'); }
+function read(p) { return C.readSrc(p); }
 
 /* ---------- 1. 中文映射 ---------- */
 const visual = read('mods/visual.js');

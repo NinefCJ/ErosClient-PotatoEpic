@@ -3,7 +3,8 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SRC = require('./lib/config').SRC;
+const C = require('./lib/config');
+const SRC = C.SRC;
 let fail = 0;
 function ok(label, cond, extra) {
   console.log((cond ? 'PASS ' : 'FAIL ') + label + (extra ? ' :: ' + extra : ''));
@@ -12,7 +13,7 @@ function ok(label, cond, extra) {
 
 // 提取文件中一个函数（按大括号配平）
 function grab(file, name) {
-  const s = fs.readFileSync(path.join(SRC, file), 'utf8');
+  const s = C.readSrc(file);
   const m = new RegExp('function ' + name + '\\b').exec(s);
   if (!m) throw new Error('missing ' + name);
   let d = 0, end = -1;
@@ -25,7 +26,7 @@ function grab(file, name) {
 }
 // 提取模块体：去掉 __SXSEG 标记与最外层 try/catch，让 const 常量与函数处于同一作用域
 function moduleBody(file) {
-  let s = fs.readFileSync(path.join(SRC, file), 'utf8');
+  let s = C.readSrc(file);
   s = s.replace(/;?\s*window\.__SXSEG='[^']*';/, '');
   const t1 = s.indexOf('try {'), t2 = s.indexOf('try{');
   const tStart = t1 >= 0 ? t1 : t2;

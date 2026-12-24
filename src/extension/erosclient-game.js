@@ -490,6 +490,13 @@
     }
 
     let dYaw = tYaw - p.yaw;
+    /* 游戏内存被改坏时 p.yaw 可能是 ±Infinity：裸 while 归一化会死循环卡死整页。
+     * 非有限直接归零；超大有限值先用取模收敛到 +/-2π，再进 while。 */
+    if (!Number.isFinite(dYaw)) {
+      dYaw = 0;
+    } else if (Math.abs(dYaw) > Math.PI * 2) {
+      dYaw = dYaw % (Math.PI * 2);
+    }
 
     while (dYaw > Math.PI) {
       dYaw -= Math.PI * 2;
@@ -1240,6 +1247,13 @@
     // trainer 的公式：k = dt * speed，speed 直接就是速度系数
     const k = smooth <= 0 ? 1 : Math.min(1, dt * smooth);
     let dYaw = tYaw - p.yaw;
+    /* 游戏内存被改坏时 p.yaw 可能是 ±Infinity：裸 while 归一化会死循环卡死整页。
+     * 非有限直接归零；超大有限值先用取模收敛到 +/-2π，再进 while。 */
+    if (!Number.isFinite(dYaw)) {
+      dYaw = 0;
+    } else if (Math.abs(dYaw) > Math.PI * 2) {
+      dYaw = dYaw % (Math.PI * 2);
+    }
 
     while (dYaw > Math.PI) {
       dYaw -= Math.PI * 2;

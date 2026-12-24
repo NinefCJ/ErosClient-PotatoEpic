@@ -23,7 +23,7 @@ function ok(name, cond, detail) {
   if (cond) { pass++; console.log('PASS ' + name + (detail ? ' :: ' + detail : '')); }
   else { fail++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 const core = read('src/ui/core.js');
 const visual = read('src/mods/visual.js');
 const main = read('src/ui/main.js');
@@ -31,7 +31,8 @@ const main = read('src/ui/main.js');
 console.log('=== A. 源码静态断言 ===');
 ok('snapSetting 用 clampN 兜底', /const snapSetting=\(v,min,max,step,cur\)=>\{[\s\S]{0,320}return clampN\(/.test(core));
 ok('setSliderValue 存在且自愈 min/max/step', /function setSliderValue\(st,nv\)\{[\s\S]{0,500}if\(!Number\.isFinite\(st\.v\)\) st\.v=cur;/.test(core));
-ok('clearAllDrag 跨主题释放', /function clearAllDrag\(\)\{[\s\S]{0,320}SST\.dragSetting=null/.test(core));
+ok('clearAllDrag 跨主题释放', /function clearAllDrag\(\)\{[\s\S]{0,500}SST\.dragSetting=null/.test(core)
+  && /function clearAllDrag\(\)\{[\s\S]{0,200}S\.__rightDown=false/.test(core));
 ok('Modern 拖动使用 setSliderValue', /S\.dragSetting===st&&S\.down\[0\][\s\S]{0,420}setSliderValue\(st,nv\)/.test(visual));
 ok('Modern sliderEase / sliderPos 走 clampN', /const sliderPos=clampN\(/.test(visual) && /st\.sliderEase=clampN\(animate\(sliderPos/.test(visual));
 ok('Fatality 拖动与滚轮使用 setSliderValue', /FT_STATE\.drag === setting[\s\S]{0,220}setSliderValue\(setting, sMin \+ nx \* span\)/.test(visual)

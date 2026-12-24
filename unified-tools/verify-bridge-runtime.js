@@ -5,6 +5,7 @@
  * 两个 handler 的行为，而不是只做源码字符串匹配。
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

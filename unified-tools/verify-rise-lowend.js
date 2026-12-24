@@ -3,19 +3,19 @@
  * 证明：(1) 功能/绘制调用不变；(2) 每帧热点调用显著下降；(3) 投影数学等价。
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const ROOT = process.env.EROSCLIENT_ROOT || path.resolve(__dirname, '..');
 const SRC0 = path.join(ROOT, 'erosclient-unified', 'src');
-const SRC = fs.existsSync(path.join(SRC0, 'modules', 'Visual', 'RiseHud.js'))
-  ? SRC0 : path.join(ROOT, 'src');
+const SRC = SRC0;
 let fail = 0;
 function ok(label, cond, detail) {
   const good = !!cond;
   console.log((good ? 'PASS ' : 'FAIL ') + label + (detail !== undefined && !good ? ' :: ' + detail : ''));
   if (!good) fail++;
 }
-function read(p) { return fs.readFileSync(path.join(SRC, p), 'utf8'); }
+function read(p) { return C.readSrc(p); }
 
 /* ------------------------------------------------ 1. 源码优化标记 */
 const hud = read('modules/Visual/RiseHud.js');

@@ -4,7 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const skin = fs.readFileSync(path.join(ROOT, 'erosclient-unified', 'src', 'modules', 'Visual', 'SkinRise.js'), 'utf8');
+const C = require('./lib/config');
+const skin = C.readSrc('modules/Visual/SkinRise.js');
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>Rise Skin Lab</title>
 <style>body{margin:0;background:#0c0d12;color:#eee;font-family:system-ui}canvas{display:block}</style></head><body>

@@ -9,8 +9,9 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
+const C = require('./lib/config');
 const OUT = path.join(ROOT, 'artifacts', 'promo');
-const skin = fs.readFileSync(path.join(ROOT, 'erosclient-unified', 'src', 'modules', 'Visual', 'SkinRise.js'), 'utf8');
+const skin = C.readSrc('modules/Visual/SkinRise.js');
 
 const html = `<!doctype html><html><head><meta charset="utf-8">
 <title>ErosClient · Promo Showcase</title>

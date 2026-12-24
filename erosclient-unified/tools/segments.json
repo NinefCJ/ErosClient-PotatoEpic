@@ -5,46 +5,22 @@
   "userscript": [
     "extension/erosclient-game.js",
     "extension/potato-game-bridge.js",
-    "extension/erosclient-altkey.js",
-    "extension/erosclient-deep.js",
+    "extension/erosclient-altkey-deep.js",
     "ext/combat.js",
     "ext/plus-aura.js",
     "extension/games-map.js",
     "_shell-mid.js",
     "ui/core.js",
-    "extension/module-kit.js",
     "mods/gameplay.js",
     "mods/visual.js",
-    "mods/rise.js",
-    "mods/rise-extra.js",
-    "mods/p2p-exploit.js",
-    "mods/net-sniffer.js",
-    "mods/misc.js",
-    "mods/extension.js",
-    "mods/plus.js",
-    "modules/Plus/DeepPack.js",
-    "modules/Visual/SkinSamsara.js",
-    "modules/Visual/SkinMoon.js",
-    "modules/Visual/SkinKrs.js",
-    "modules/Visual/SkinAstolfo.js",
-    "modules/Visual/SkinRise.js",
-    "modules/Visual/RiseHud.js",
-    "modules/Visual/LowEndBoost.js",
+    "mods/bundle-a.js",
+    "mods/bundle-b.js",
+    "modules/visual-bundle.js",
     "ui/settings.js",
-    "modules/Misc/AccountSuite.js",
-    "modules/Combat/InfAmmo.js",
-    "modules/Combat/FastShot.js",
-    "modules/Misc/UIDSpoof.js",
-    "modules/Player/CreativeInv.js",
-    "modules/Visual/LevelInfo.js",
-    "modules/Misc/CustomServer.js",
-    "modules/Misc/ACFortify.js",
-    "modules/Misc/ACEvasion.js",
-    "modules/Misc/ModBridge.js",
-    "modules/Misc/OpsgDiag.js",
+    "modules/account-bundle.js",
+    "modules/extra-bundle.js",
     "mods/impl-fill.js",
     "ui/main.js",
-    "ext/ui-bridge.js",
     "_shell-end.js"
   ],
   "game": [
@@ -52,38 +28,73 @@
     "extension/erosclient-game.js",
     "extension/erosclient-real.js",
     "ext/plus-aura.js",
-    "extension/erosclient-altkey.js",
-    "extension/erosclient-deep.js",
+    "extension/erosclient-altkey-deep.js",
     "ext/combat.js",
     "mods/impl-fill.js"
   ],
   "ui": [
     "extension/games-map.js",
     "ui/core.js",
-    "extension/module-kit.js",
     "mods/gameplay.js",
     "mods/visual.js",
-    "mods/rise.js",
-    "mods/rise-extra.js",
-    "mods/p2p-exploit.js",
-    "mods/net-sniffer.js",
-    "mods/misc.js",
-    "mods/extension.js",
-    "mods/plus.js",
-    "modules/Plus/DeepPack.js",
-    "modules/Visual/SkinSamsara.js",
-    "modules/Visual/SkinMoon.js",
-    "modules/Visual/SkinKrs.js",
-    "modules/Visual/SkinAstolfo.js",
-    "modules/Visual/SkinRise.js",
-    "modules/Visual/RiseHud.js",
-    "modules/Visual/LowEndBoost.js",
+    "mods/bundle-a.js",
+    "mods/bundle-b.js",
+    "modules/visual-bundle.js",
     "ui/settings.js",
-    "modules/Misc/AccountSuite.js",
+    "modules/account-bundle.js",
     "mods/impl-fill.js",
-    "ui/main.js",
-    "ext/ui-bridge.js"
+    "ui/main.js"
   ],
   "base": "1.9.27",
-  "note": "合并后段表；每个 ext/ mods/ ui/ 文件都由若干原单元拼成，见文件头注释。"
+  "note": "合并后段表；每个 ext/ mods/ ui/ 文件都由若干原单元拼成，见文件头注释。",
+  "bundles": {
+    "mods/gameplay.js": [
+      "extension/module-kit.js",
+      "mods/gameplay.js"
+    ],
+    "mods/bundle-b.js": [
+      "mods/misc.js",
+      "mods/extension.js",
+      "mods/plus.js",
+      "modules/Plus/DeepPack.js"
+    ],
+    "modules/visual-bundle.js": [
+      "modules/Visual/SkinSamsara.js",
+      "modules/Visual/SkinMoon.js",
+      "modules/Visual/SkinKrs.js",
+      "modules/Visual/SkinAstolfo.js",
+      "modules/Visual/SkinRise.js",
+      "modules/Visual/RiseHud.js",
+      "modules/Visual/LowEndBoost.js"
+    ],
+    "modules/extra-bundle.js": [
+      "modules/Combat/InfAmmo.js",
+      "modules/Combat/FastShot.js",
+      "modules/Misc/UIDSpoof.js",
+      "modules/Player/CreativeInv.js",
+      "modules/Visual/LevelInfo.js",
+      "modules/Misc/CustomServer.js",
+      "modules/Misc/ACFortify.js",
+      "modules/Misc/ACEvasion.js",
+      "modules/Misc/ModBridge.js",
+      "modules/Misc/OpsgDiag.js"
+    ],
+    "mods/bundle-a.js": [
+      "mods/rise.js",
+      "mods/rise-extra.js",
+      "mods/p2p-exploit.js",
+      "mods/net-sniffer.js"
+    ],
+    "extension/erosclient-altkey-deep.js": [
+      "extension/erosclient-altkey.js",
+      "extension/erosclient-deep.js"
+    ],
+    "ui/main.js": [
+      "ui/main.js",
+      "ext/ui-bridge.js"
+    ],
+    "modules/account-bundle.js": [
+      "modules/Misc/AccountSuite.js"
+    ]
+  }
 }

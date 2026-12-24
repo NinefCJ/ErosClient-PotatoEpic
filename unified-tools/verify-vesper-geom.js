@@ -8,6 +8,7 @@
    用法：node unified-tools/verify-vesper-geom.js
    ═══════════════════════════════════════════════════════════════════════════ */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 

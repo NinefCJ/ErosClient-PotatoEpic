@@ -16,7 +16,7 @@ function ok(label, cond) {
   console.log((cond ? 'PASS ' : 'FAIL ') + label);
   if (cond) pass++; else fail++;
 }
-function read(p) { return fs.readFileSync(path.join(SRC, p), 'utf8'); }
+function read(p) { return C.readSrc(p); }
 
 /* ---------- 1. 多重移动端检测逻辑（抽函数体在沙箱里跑真实分支） ---------- */
 const core = read('ui/core.js');

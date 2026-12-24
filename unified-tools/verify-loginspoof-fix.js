@@ -9,12 +9,13 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
+const C = require('./lib/config');
 let fails = 0, passes = 0;
 function ok(name, cond, detail) {
   if (cond) { passes++; console.log('PASS ' + name + (detail ? ' :: ' + detail : '')); }
   else { fails++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 const suite = read('src/modules/Misc/AccountSuite.js');
 const ext = read('src/mods/extension.js');
 

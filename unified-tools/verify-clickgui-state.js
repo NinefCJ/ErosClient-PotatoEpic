@@ -6,6 +6,7 @@
  * 运行环境连续跑多帧，断言每帧结束后画布状态回到基线。
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -17,7 +18,7 @@ function ok(label, cond, extra) {
   if (cond) { pass++; console.log('PASS ' + label + (extra ? ' :: ' + extra : '')); }
   else { fail++; console.log('FAIL ' + label + (extra ? ' :: ' + extra : '')); }
 }
-function readSrc(rel) { return fs.readFileSync(path.join(SRC, rel), 'utf8'); }
+function readSrc(rel) { return C.readSrc(rel); }
 function moduleBody(src) {
   const t1 = src.indexOf('try {'), t2 = src.indexOf('try{');
   const tStart = t1 >= 0 ? t1 : t2;
@@ -144,7 +145,7 @@ for (const t of THEMES) {
 
 console.log('\n=== 测试 2：触摸点击同帧交付（全主题共享 frame 输入生命周期） ===');
 {
-  const main = fs.readFileSync(path.join(SRC, 'ui', 'main.js'), 'utf8');
+  const main = C.readSrc(('ui' + '/' + 'main.js'));
   const promoteMatch = /S\.clicked\[0\]\s*=\s*Boolean\(S\.clicked\[0\]\|\|__tclk\[0\]\)/.exec(main);
   const renderAt = main.indexOf('m.onRender(dt)');
   ok('触摸队列在渲染前兑现', !!promoteMatch && promoteMatch.index < renderAt,

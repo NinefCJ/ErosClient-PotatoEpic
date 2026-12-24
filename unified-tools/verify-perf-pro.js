@@ -18,10 +18,10 @@ function ok(name, cond, detail) {
   else { fails++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
 const ROOT = path.resolve(__dirname, '..');
-const core = fs.readFileSync(path.join(ROOT, 'src/ui/core.js'), 'utf8');
-const low = fs.readFileSync(path.join(ROOT, 'src/modules/Visual/LowEndBoost.js'), 'utf8');
-const pre = fs.readFileSync(path.join(ROOT, 'src/_preamble.js'), 'utf8');
-const guard = fs.readFileSync(path.join(ROOT, 'src/extension/erosclient-guard.js'), 'utf8');
+const core = C.readSrc('src/ui/core.js');
+const low = C.readSrc('src/modules/Visual/LowEndBoost.js');
+const pre = C.readSrc('src/_preamble.js');
+const guard = C.readSrc('src/extension/erosclient-guard.js');
 const build = fs.readFileSync(C.USER, 'utf8');
 
 /* ------------------------------------------------------------------ *

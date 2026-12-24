@@ -5,6 +5,7 @@
  *    （javascript-testing-patterns：状态断言 + 错误路径 + mock 外部依赖）
  */
 'use strict';
+const C = require('./lib/config');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -14,7 +15,7 @@ function ok(name, cond, detail) {
   if (cond) { passes++; console.log('PASS ' + name + (detail ? ' :: ' + detail : '')); }
   else { fails++; console.log('FAIL ' + name + (detail ? ' :: ' + detail : '')); }
 }
-function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }
+function read(p) { return (p.includes("/src/") || p.startsWith("src/")) ? C.readSrc(p) : fs.readFileSync(path.join(ROOT, p), 'utf8'); }
 
 const SEGS = JSON.parse(read('erosclient-unified/tools/segments.json'));
 const mod = read('erosclient-unified/src/mods/net-sniffer.js');
@@ -24,8 +25,8 @@ const guard = read('erosclient-unified/src/extension/erosclient-guard.js');
 
 /* ---------------- A. 静态接线 ---------------- */
 console.log('=== A. 静态接线 ===');
-ok('segment in userscript', SEGS.userscript.includes('mods/net-sniffer.js'));
-ok('segment in ui', SEGS.ui.includes('mods/net-sniffer.js'));
+ok('segment in userscript', C.hasSegment('userscript', 'mods/net-sniffer.js'));
+ok('segment in ui', C.hasSegment('ui', 'mods/net-sniffer.js'));
 ok('segment marker', mod.includes("window.__SXSEG='mods/net-sniffer.js'"));
 ok('segment footer', mod.includes("window.__SX_SEGS.push('mods/net-sniffer.js')"));
 ok('module registered', mod.includes("name: 'Net Sniffer'"));
