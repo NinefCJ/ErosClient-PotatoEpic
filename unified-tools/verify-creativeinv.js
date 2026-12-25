@@ -46,7 +46,11 @@ ok('电脑端 E 键监听（父页 + 游戏帧捕获）',
   src.includes("window.addEventListener('keydown', (e) => {")
   && src.includes("window.addEventListener('keydown', onGameKey, true)")
   && src.includes('function onGameKey(e)') && src.includes("'KeyE'")
-  && src.includes('function toggleOnce()') && src.includes('if (!godBound) return;'));
+  && src.includes('function toggleOnce()') && src.includes('if (!effectiveGod()) return;'));
+ok('同窗 GodMode 双来源与游戏自带输入框豁免',
+  src.includes('function localGodOn()') && src.includes('function effectiveGod()')
+  && src.includes('function isGameFrameHere()') && src.includes('mode: \'game\'')
+  && src.includes('ae === g.ui.input') && src.includes('diag: () =>'));
 ok('手机端 open 命令与公开入口', src.includes('function sendOpen()')
   && src.includes('function enableAndOpen()') && src.includes('window.__erosclientCreativeInv')
   && src.includes("if (data.type === 'open')") && src.includes('function openOnce()')
@@ -72,6 +76,8 @@ const timers = { parent: [], game: [] };
 const registry = Object.create(null);
 let parentMod = null;
 let godMod = { name: 'GodMode', on: false };
+let frameLocalGod = { name: 'GodMode', on: false };
+let frameDoc = null;
 let clock = 1000;
 let panelOpen = false;
 
@@ -130,6 +136,7 @@ function makeSandbox(win, isParent) {
     },
     querySelectorAll: () => (isParent ? [{ src: GAME_ORIGIN + '/toy/potatoepic/v128188/', contentWindow: frameWin }] : [])
   };
+  if (!isParent) frameDoc = document;
   const sandbox = {
     window: win,
     location: win.location,
@@ -147,7 +154,7 @@ function makeSandbox(win, isParent) {
     clearTimeout: () => {},
     console,
     register(def) { registry[def.name] = def; if (def.name === 'CreativeInv') parentMod = def; },
-    getMod(n) { return n === 'GodMode' ? godMod : (registry[n] || null); },
+    getMod(n) { return n === 'GodMode' ? (isParent ? godMod : frameLocalGod) : (registry[n] || null); },
     setModuleOn(mod, on) { mod.on = Boolean(on); }
   };
   sandbox.globalThis = sandbox;
@@ -216,14 +223,31 @@ ok('GodMode 关闭后镜像模块自动 off 且按钮入口失效',
   parentMod.on === false && api.enableAndOpen() === false && api.open() === false);
 ok('GodMode 关闭后按 E 无效', pressE() === false && gameObj.ui.screen === null);
 
-console.log('=== C. 构建产物取证 ===');
+console.log('=== C. 同窗 userscript 形态与游戏输入框焦点 ===');
+/* userscript 的 UI 链只在游戏 iframe 启动，没有父页 config 发送端；
+ * 此时 GodMode 在同窗可见，E 键与手机按钮必须靠 localGodOn() 生效。 */
+frameLocalGod.on = true;
+gameObj.ui.input = { tagName: 'INPUT', isContentEditable: false };
+frameDoc.activeElement = gameObj.ui.input;
+gameObj.ui.screen = null;
+ok('同窗 GodMode 且焦点在游戏自带输入框时按 E 可打开',
+  pressE() === true && gameObj.ui.screen instanceof CreativeScreen);
+const gameApi = frameWin.__erosclientCreativeInv;
+ok('同窗游戏侧公开入口与诊断可用', Boolean(gameApi) && gameApi.mode === 'game'
+  && typeof gameApi.diag === 'function' && gameApi.diag().god === true);
+ok('同窗手机按钮入口可切换背包', gameApi.enableAndOpen() === true && gameObj.ui.screen === null);
+frameDoc.activeElement = null;
+frameLocalGod.on = false;
+
+console.log('=== D. 构建产物取证 ===');
 const USER = C.USER;
 if (fs.existsSync(USER)) {
   const u = fs.readFileSync(USER, 'utf8');
   ok('用户脚本含完整创背实现', u.includes("name: 'CreativeInv'") && u.includes('openDirect(g, new C(g))'));
   ok('用户脚本含手机端创背按钮', u.includes('erosclient-creative-btn') && u.includes('function openOnce()'));
   ok('用户脚本含 GodMode 强绑定与 E 键', u.includes('function onGameKey(e)')
-    && u.includes('godBound') && u.includes('api.isGodOn'));
+    && u.includes('godBound') && u.includes('api.isGodOn')
+    && u.includes('function localGodOn()') && u.includes('ae === g.ui.input'));
 } else {
   ok('用户脚本产物存在', false, 'missing ' + USER);
 }
@@ -247,7 +271,8 @@ for (const v of C.VARIANTS) {
     && uiJs.includes("getMod('GodMode')"));
   ok(v + ' __bundle-game.js 具备游戏侧安装与 E 键', gameJs.includes('openDirect(g, new C(g))')
     && gameJs.includes("data.module !== 'creativeinv'") && gameJs.includes('function onGameKey(e)')
-    && gameJs.includes('godBound'));
+    && gameJs.includes('godBound') && gameJs.includes('function localGodOn()')
+    && gameJs.includes('ae === g.ui.input'));
 }
 
 console.log('=== RESULT pass=' + pass + ' fail=' + fail + ' ===');

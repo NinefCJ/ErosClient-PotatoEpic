@@ -21,7 +21,36 @@ try{
     return PARENT_ORIGIN;
   }
 
-  if (location.hostname === 'www.bilibilitoy.com' && location.pathname.startsWith('/toy/potatoepic/')) {
+  /* 同窗直接读 GodMode 状态，不依赖 postMessage config。
+   * userscript 的 UI 链只在游戏 iframe 启动（_shell-mid 顶层 return），
+   * 此时父页 config 发送端根本不存在；游戏帧必须能本地判定 GodMode，
+   * 否则 godBound 永远为 false，E 键与手机按钮都失效。 */
+  function localGodOn() {
+    try {
+      if (typeof getMod === 'function') {
+        const m = getMod('GodMode');
+        if (m && typeof m.on === 'boolean') return Boolean(m.on);
+      }
+    } catch (_) {}
+    try {
+      if (typeof window.__erosclientGod === 'function') {
+        const d = window.__erosclientGod();
+        if (d && typeof d.on === 'boolean') return Boolean(d.on);
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function isGameFrameHere() {
+    try {
+      if (typeof ErosClientGames !== 'undefined' && ErosClientGames.isGameFrameLocation) {
+        return ErosClientGames.isGameFrameLocation(location);
+      }
+    } catch (_) {}
+    return location.hostname === 'www.bilibilitoy.com' && location.pathname.startsWith('/toy/potatoepic/');
+  }
+
+  if (isGameFrameHere()) {
     bootGame();
     return;
   }
@@ -35,10 +64,9 @@ try{
   function isGodOn() {
     try {
       const god = getMod('GodMode');
-      return Boolean(god && god.on);
-    } catch {
-      return false;
-    }
+      if (god && typeof god.on === 'boolean') return Boolean(god.on);
+    } catch (_) {}
+    return localGodOn();
   }
 
   function isUiOpen() {
@@ -160,12 +188,17 @@ try{
   }
 
   window.__erosclientCreativeInv = {
+    mode: 'parent',
     open: sendOpen,
     enableAndOpen,
     hasFrame: () => Boolean(findGameFrame()),
     isOn: () => isGodOn(),
     isGodOn,
-    isUiOpen
+    isUiOpen,
+    diag: () => ({
+      mode: 'parent', god: isGodOn(), localGod: localGodOn(),
+      uiOpen: isUiOpen(), hasFrame: Boolean(findGameFrame())
+    })
   };
 
   /* 电脑端 E 键：焦点在父页文档时直接发 open 命令；焦点在游戏 iframe 内时
@@ -850,12 +883,20 @@ try{
       }
     }
 
+    /* 跨帧 config 与同窗 GodMode 双来源：userscript 只在游戏 iframe 启动 UI 链，
+     * 没有父页发 config，必须能读同窗 GodMode，否则 E 键永远失效。 */
+    function effectiveGod() {
+      return godBound || localGodOn();
+    }
+
     /* 强绑定 GodMode：只更新待命状态，不再「开关一开就自动弹背包」；
      * 呼出统一走电脑端 E 键或手机端「创背」按钮。GodMode 关闭时自动收起。 */
     function setEnabled(next, god, panelOpen) {
-      godBound = Boolean(god);
+      const local = localGodOn();
+      godBound = Boolean(god) || local;
       uiOpen = Boolean(panelOpen);
-      enabled = Boolean(next) && godBound;
+      /* 同窗 GodMode 优先于可能滞后的跨帧 config，避免过期 enabled:false 误关背包。 */
+      enabled = (Boolean(next) && godBound) || local;
 
       if (!enabled) {
         closeIfOpen();
@@ -863,7 +904,7 @@ try{
     }
 
     function openOnce() {
-      if (!godBound) return;
+      if (!effectiveGod()) return;
       enabled = true;
       done = false;
       autoOpened = false;
@@ -889,20 +930,22 @@ try{
     }
 
     /* 游戏 iframe 内的 E 键不会冒泡到父文档，因此在游戏帧捕获阶段直接接手；
-     * 仅在 GodMode 开启、ClickGUI 关闭、对局中且非输入态时拦截，避免误吞原版交互。 */
+     * 仅在 GodMode 开启、ClickGUI 关闭、对局中且非输入态时拦截。
+     * 游戏常把焦点留在自带的 g.ui.input 上（聊天/按键采集），不能把它当文本输入排除。 */
     function onGameKey(e) {
-      if (!godBound || uiOpen) return;
+      if (!effectiveGod() || uiOpen) return;
       if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
       if ((e.code || '') !== 'KeyE' && String(e.key || '').toLowerCase() !== 'e') return;
 
+      const g = game();
+
       try {
         const ae = document.activeElement;
-        if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '') || ae.isContentEditable)) return;
+        if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '') || ae.isContentEditable)
+          && !(g && g.ui && ae === g.ui.input)) return;
       } catch {
 
       }
-
-      const g = game();
 
       if (!g || g.state !== 'play' || !g.player || !g.ui) return;
 
@@ -914,6 +957,26 @@ try{
     }
 
     window.addEventListener('keydown', onGameKey, true);
+
+    /* 同窗 userscript 形态下父页 API 未挂载，这里补一份游戏侧入口供手机按钮与控制台使用。 */
+    window.__erosclientCreativeInv = {
+      mode: 'game',
+      open: () => { if (!effectiveGod()) return false; toggleOnce(); return true; },
+      enableAndOpen: () => { if (!effectiveGod()) return false; toggleOnce(); return true; },
+      hasFrame: () => true,
+      isOn: effectiveGod,
+      isGodOn: effectiveGod,
+      isUiOpen: () => uiOpen,
+      diag: () => {
+        const g = game();
+        return {
+          mode: 'game', god: effectiveGod(), localGod: localGodOn(),
+          godBound, uiOpen, state: g && g.state,
+          activeTag: (document.activeElement && document.activeElement.tagName) || '',
+          screen: (g && g.ui && g.ui.screen && g.ui.screen.constructor && g.ui.screen.constructor.name) || ''
+        };
+      }
+    };
 
     window.addEventListener('message', (event) => {
       if (event.origin !== PARENT_ORIGIN && event.origin !== location.origin) {
@@ -951,6 +1014,7 @@ try{
         installXzeIcons();
         hookDrop(g);
         hookRender(g);
+        if (!effectiveGod() && g.ui && isCreative(g.ui.screen)) closeIfOpen();
       }
     }, 500);
   }
