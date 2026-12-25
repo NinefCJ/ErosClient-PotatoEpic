@@ -20,10 +20,12 @@
 - `verify-v105-hud-mobile.js`、`verify-creativeinv.js`、`verify-clickgui-scroll.js` 专项验证纳入一键流水线（创背含双帧闭环与手机端按钮取证，滚动含 8 主题方向验证与 Fatality 拖动闭环）。
 - 源码仓库内新增 `dist/` 发布副本：当前版本 11 个发布资产与 `SHA256SUMS.txt` 纳入版本控制，与 GitHub Release 逐字节一致。
 - Fatality 按住内容区上下拖动滚动（`FT_STATE.listDrag`）；Rise / NextGen 桌面鼠标拖动滚动。
-- 手机端创背打开按钮 `#erosclient-creative-btn`：`CreativeInv` 功能开启且存在游戏帧时显示在 `E` 悬浮球上方，点击直接呼出原生创造背包，跟随悬浮球拖动定位，click/touchend 共享 400ms 去抖。
+- 手机端创背打开按钮 `#erosclient-creative-btn`：绑定 `GodMode`，上帝模式开启且存在游戏帧时显示在 `E` 悬浮球上方，点击切换原生创造背包，跟随悬浮球拖动定位，click/touchend 共享 400ms 去抖。
+- 电脑端按 `E` 键直接打开/关闭创造背包（父页与游戏帧捕获阶段双端接管，仅 GodMode 开启、ClickGUI 关闭、对局中且非输入态时生效）。
 
 ### [-] 删除的功能
 - 移除 `erosclient.al.v5` 旧迁移标记，升级为 `v6` 并清理独立字号键残留的历史默认值 0.5 / 0.8 / 0.85。
+- 移除 `CreativeInv` 独立开启与「开一次自动关开关」语义：现由 `GodMode` 强绑定并通过 `E` 键 / 手机悬浮按钮切换。
 
 ### [*] 原有基础上增强的功能
 - ArrayList 屏幕目标字号 25→30px（下限 20→24px，上限 48→56px），中文行量宽/渐变绘制/行高/命中框同源使用逐行 `lineFs`。
@@ -31,6 +33,8 @@
 - 修复 iOS / iPadOS 触摸后合成鼠标导致的悬浮球双次切换（手机端展不开）：900ms 合成鼠标屏蔽、touchend 阻断默认合成、快捷菜单 click/touchend 共享 400ms 去抖。
 - 平板适配：FAB 52→64px、页签 40→44px、卡片居中限宽 760px、行高 44px、DPR 上限 2x。
 - 创背 `CreativeInv` 拆为独立段并纳入 `userscript` / 扩展 `ui` / 扩展 `game` 三段，补齐 Chrome/MV3、MV2、Firefox Mobile 扩展版此前完全缺失的创造背包功能；游戏帧改为自承载 `postMessage` 配置与一次性 `open` 命令，不再依赖 `window.ErosClientGame` 桥，父页帧路由改用 `ErosClientGames.isGameFrame`，`opened` 回执按真实父 origin 发送。
+- 创背与 `GodMode` 强绑定：`GodMode` 为唯一总开关，`CreativeInv` 面板项作为镜像自动跟随；config 增加 `god` / `uiOpen` 门控，GodMode 关闭时自动收起已打开的创造背包并禁用 `E` 键与手机按钮；打开背包后不再收起开关，可反复切换。
+- `verify-creativeinv.js` 扩展至 49 PASS，覆盖 GodMode 强绑定、`E` 键开关、ClickGUI 屏蔽与手机按钮切换。
 - 修复默认 `Fatality` 主题 ClickGUI 滑不动：统一 `__scrollDispatch(delta, s)` 符号约定（`delta > 0` 为向下浏览），按各主题 scroll 存储方向分派；滑条拖动 `FT_STATE.drag` 与标题栏拖窗口 `FT_STATE.winDrag` 优先，位移超过 3px 才作废点击。
 - NextGen 滚动出口独立为 `window.__erosNextGenScrollBy`，不再覆写 `window.__erosRiseScrollBy`；`__dragBusy()` 纳入 `FT_STATE.winDrag` 与 `__erosRiseDragBusy()`，避免拖窗口/调值被抢滚动。
 - 一键流水线扩为 `build → pack → smoke → verify → dist → doctor`：每次构建自动同步当前版本发布资产进 `dist/` 并精确清理过期副本，`doctor` 增加 `dist/` SHA256 一致性自检；支持 `node unified-tools/build.js dist` 单独执行。

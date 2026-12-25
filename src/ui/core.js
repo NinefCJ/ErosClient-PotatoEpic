@@ -2408,8 +2408,8 @@ window.__erosSyncSearch = function (show) {
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onEnd);
 
-  /* 手机端创背打开按钮：仅 CreativeInv 功能处于开启态且存在游戏帧时出现，
-   * 点击直接向游戏帧发一次性 open 命令呼出原生创造背包。跟随 FAB 定位，
+  /* 手机端创背打开按钮：强绑定 GodMode，仅上帝模式开启且存在游戏帧时出现，
+   * 点击直接向游戏帧发一次性 open 命令切换原生创造背包。跟随 FAB 定位，
    * click/touchend 共享 400ms 去抖，规避 iOS 合成点击二次触发。 */
   const CREATIVE_ID = 'erosclient-creative-btn';
   const cb = document.createElement('button');
@@ -2454,8 +2454,11 @@ window.__erosSyncSearch = function (show) {
       const api = window.__erosclientCreativeInv;
       if (api && typeof api.enableAndOpen === 'function') api.enableAndOpen();
       else {
-        const mod = typeof getMod === 'function' ? getMod('CreativeInv') : null;
-        if (mod && typeof setModuleOn === 'function') setModuleOn(mod, true);
+        const god = typeof getMod === 'function' ? getMod('GodMode') : null;
+        if (god && god.on) {
+          const mod = typeof getMod === 'function' ? getMod('CreativeInv') : null;
+          if (mod && typeof setModuleOn === 'function') setModuleOn(mod, true);
+        }
       }
     } catch (_) {}
   }
@@ -2465,10 +2468,10 @@ window.__erosSyncSearch = function (show) {
   function syncCreativeBtn() {
     const api = window.__erosclientCreativeInv;
     let on = false;
-    if (api && typeof api.isOn === 'function') on = Boolean(api.isOn());
+    if (api && typeof api.isGodOn === 'function') on = Boolean(api.isGodOn());
     else {
-      const mod = typeof getMod === 'function' ? getMod('CreativeInv') : null;
-      on = Boolean(mod && mod.on);
+      const god = typeof getMod === 'function' ? getMod('GodMode') : null;
+      on = Boolean(god && god.on);
     }
     const hasFrame = !api || typeof api.hasFrame !== 'function' || api.hasFrame();
     const visible = isMobile && on && hasFrame;

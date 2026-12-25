@@ -28,6 +28,45 @@ try{
 
   let lastSentKey = '';
   let lastSentAt = 0;
+  let lastParentKey = 0;
+
+  /* 创背强绑定 GodMode：GodMode 是唯一总开关，
+   * CreativeInv 模块仅作为面板镜像显示，不能独立开启。 */
+  function isGodOn() {
+    try {
+      const god = getMod('GodMode');
+      return Boolean(god && god.on);
+    } catch {
+      return false;
+    }
+  }
+
+  function isUiOpen() {
+    try {
+      return document.documentElement.hasAttribute('data-erosclient-open');
+    } catch {
+      return false;
+    }
+  }
+
+  function isTyping() {
+    try {
+      const ae = document.activeElement;
+      return Boolean(ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '') || ae.isContentEditable));
+    } catch {
+      return false;
+    }
+  }
+
+  function syncMirror() {
+    const inv = getMod('CreativeInv');
+    if (!inv || typeof setModuleOn !== 'function') return;
+    if (isGodOn()) {
+      if (!inv.on) setModuleOn(inv, true);
+    } else if (inv.on) {
+      setModuleOn(inv, false);
+    }
+  }
 
   function findGameFrame() {
     if (typeof ErosClientGames !== 'undefined' && ErosClientGames.isGameFrameLocation(location)) {
@@ -48,18 +87,15 @@ try{
   }
 
   function syncConfig(force = false) {
-    const module = getMod('CreativeInv');
-
-    if (!module) {
-      return;
-    }
-
+    const godOn = isGodOn();
     const now = performance.now();
     const config = {
       channel: CHANNEL,
       type: 'config',
       module: 'creativeinv',
-      enabled: Boolean(module.on)
+      enabled: godOn,
+      god: godOn,
+      uiOpen: isUiOpen()
     };
     const key = JSON.stringify(config);
 
@@ -81,24 +117,29 @@ try{
   register({
     game: 'potatoepic',
     name: 'CreativeInv',
-    desc: 'Opens the creative inventory once, then turns itself off.',
+    desc: '绑定 GodMode：开启上帝模式后，电脑按 E、手机点「创背」按钮即可打开/关闭创造背包。',
     cat: 'Player',
     nm: { l: 'creativeinv', ls: 'creative inv', n: 'CreativeInv', ns: 'Creative Inv' },
     disp: '',
     settings: [],
-    onRender: () => syncConfig(),
+    onRender: () => { syncMirror(); syncConfig(); },
     onEnable() {
+      if (!isGodOn()) {
+        if (typeof setModuleOn === 'function') setModuleOn(this, false);
+        return;
+      }
       lastSentKey = '';
       lastSentAt = 0;
       syncConfig(true);
     }
   });
 
-  setInterval(() => syncConfig(), 250);
+  setInterval(() => { syncMirror(); syncConfig(); }, 250);
 
-  /* 手机端创背按钮的公开入口：发送一次性 open 命令，绕过 CreativeInv
-   * 「开一次即自动关开关」的语义，让按钮在功能开启态内随时可直接呼出背包。 */
+  /* 手机端悬浮按钮与电脑端 E 键的统一入口：仅 GodMode 开启时生效，
+   * 发送一次性 open 命令，由游戏帧做打开/关闭切换。 */
   function sendOpen() {
+    if (!isGodOn()) return false;
     const frame = findGameFrame();
 
     if (!frame?.contentWindow) {
@@ -114,12 +155,7 @@ try{
   }
 
   function enableAndOpen() {
-    const module = getMod('CreativeInv');
-
-    if (module && typeof setModuleOn === 'function' && !module.on) {
-      setModuleOn(module, true);
-    }
-
+    if (!isGodOn()) return false;
     return sendOpen();
   }
 
@@ -127,8 +163,25 @@ try{
     open: sendOpen,
     enableAndOpen,
     hasFrame: () => Boolean(findGameFrame()),
-    isOn: () => Boolean(getMod('CreativeInv') && getMod('CreativeInv').on)
+    isOn: () => isGodOn(),
+    isGodOn,
+    isUiOpen
   };
+
+  /* 电脑端 E 键：焦点在父页文档时直接发 open 命令；焦点在游戏 iframe 内时
+   * 由游戏帧自己的 keydown 监听接手（iframe 内的按键不会冒泡到父页）。 */
+  window.addEventListener('keydown', (e) => {
+    if (!isGodOn() || isUiOpen()) return;
+    if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    if ((e.code || '') !== 'KeyE' && String(e.key || '').toLowerCase() !== 'e') return;
+    if (isTyping()) return;
+
+    try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+    const now = performance.now();
+    if (now - lastParentKey < 350) return;
+    lastParentKey = now;
+    sendOpen();
+  }, true);
 
   window.addEventListener('message', (event) => {
     if (event.origin !== GAME_ORIGIN && event.origin !== location.origin) {
@@ -152,12 +205,9 @@ try{
       return;
     }
 
-    const module = getMod('CreativeInv');
-
-    if (module && typeof setModuleOn === 'function') {
-      setModuleOn(module, false);
-      syncConfig(true);
-    }
+    /* 强绑定下 GodMode 仍是总开关，背包打开/关闭不收起 GodMode 与镜像模块，
+     * 保证 E 键和手机端「创背」按钮可持续使用。 */
+    syncConfig(true);
   });
 
   /* 自承载消息通道：扩展 content_scripts 的游戏帧没有 window.ErosClientGame，
@@ -179,6 +229,9 @@ try{
     let xzeCreativeKeys = [];
     let xzeIconIds = new Set();
     let xzeIconHooked = false;
+    let godBound = false;
+    let uiOpen = false;
+    let lastGameKey = 0;
     const xzeIconCache = new Map();
     let blankItemIcon = null;
     const BLANK_ICON = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
@@ -781,49 +834,36 @@ try{
       finish();
     }
 
-    function setEnabled(next) {
-      const wasEnabled = enabled;
-      enabled = Boolean(next);
-
-      if (!enabled) {
-        stopRetry();
-        opening = false;
-
-        if (autoOpened) {
-          return;
-        }
-
-        done = false;
-
-        const g = game();
-
-        if (g?.ui && isCreative(g.ui.screen)) {
-          try {
-            g.ui.close();
-          } catch {
-
-          }
-        }
-
-        return;
-      }
-
-      if (wasEnabled) {
-        return;
-      }
-
+    function closeIfOpen() {
+      stopRetry();
+      opening = false;
       done = false;
       autoOpened = false;
-      tick();
+      const g = game();
 
-      if (!done && !retryTimer) {
-        retryTimer = setInterval(tick, 250);
+      if (g?.ui && isCreative(g.ui.screen)) {
+        try {
+          g.ui.close();
+        } catch {
+
+        }
       }
     }
 
-    /* 手机端按钮一次性呼出：不受 setEnabled 的 wasEnabled 门控限制，
-     * 且不改变父页模块的开关状态（opened 回执仍会按原语义收尾）。 */
+    /* 强绑定 GodMode：只更新待命状态，不再「开关一开就自动弹背包」；
+     * 呼出统一走电脑端 E 键或手机端「创背」按钮。GodMode 关闭时自动收起。 */
+    function setEnabled(next, god, panelOpen) {
+      godBound = Boolean(god);
+      uiOpen = Boolean(panelOpen);
+      enabled = Boolean(next) && godBound;
+
+      if (!enabled) {
+        closeIfOpen();
+      }
+    }
+
     function openOnce() {
+      if (!godBound) return;
       enabled = true;
       done = false;
       autoOpened = false;
@@ -835,6 +875,45 @@ try{
         retryTimer = setInterval(tick, 250);
       }
     }
+
+    /* E 键 / 手机按钮统一切换：背包已打开时按一次关闭，否则打开。 */
+    function toggleOnce() {
+      const g = game();
+
+      if (g?.ui && isCreative(g.ui.screen)) {
+        closeIfOpen();
+        return;
+      }
+
+      openOnce();
+    }
+
+    /* 游戏 iframe 内的 E 键不会冒泡到父文档，因此在游戏帧捕获阶段直接接手；
+     * 仅在 GodMode 开启、ClickGUI 关闭、对局中且非输入态时拦截，避免误吞原版交互。 */
+    function onGameKey(e) {
+      if (!godBound || uiOpen) return;
+      if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if ((e.code || '') !== 'KeyE' && String(e.key || '').toLowerCase() !== 'e') return;
+
+      try {
+        const ae = document.activeElement;
+        if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '') || ae.isContentEditable)) return;
+      } catch {
+
+      }
+
+      const g = game();
+
+      if (!g || g.state !== 'play' || !g.player || !g.ui) return;
+
+      try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+      const now = performance.now();
+      if (now - lastGameKey < 350) return;
+      lastGameKey = now;
+      toggleOnce();
+    }
+
+    window.addEventListener('keydown', onGameKey, true);
 
     window.addEventListener('message', (event) => {
       if (event.origin !== PARENT_ORIGIN && event.origin !== location.origin) {
@@ -852,7 +931,7 @@ try{
       }
 
       if (data.type === 'open') {
-        openOnce();
+        toggleOnce();
         return;
       }
 
@@ -860,7 +939,8 @@ try{
         return;
       }
 
-      setEnabled(data.enabled);
+      const god = data.god != null ? data.god : data.enabled;
+      setEnabled(data.enabled, god, data.uiOpen);
     });
 
     setInterval(() => {
