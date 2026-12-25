@@ -38,7 +38,7 @@ ok('旧逐帧前缀 tw 已移除', !/cursor\+=tw\(text\.slice\(0,i\+1\),fs,true\
 
 console.log('\n=== B. 消除重复量宽 ===');
 ok('prepared 缓存 nameW/suffW', /nameW:nameW,suffW:suffW,nl:raw\.length/.test(visual));
-ok('排位复用 p.nameW', /const nameW=p\.nameW, suffW=p\.suffW;/.test(visual));
+ok('排位复用 p.nameW', /const nameW=p\.nameW, suffW=p\.suffW, lineFs=p\.lineFs;/.test(visual));
 ok('排位无重复 tw(p.name)', !/tw\(p\.name,FS,true\)/.test(visual));
 ok('排序用预存 nl', /return b\.nl-a\.nl/.test(visual));
 ok('比较器无 String 重算 nameLen', !/const nameLen=p=>/.test(visual));

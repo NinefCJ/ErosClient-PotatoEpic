@@ -90,7 +90,7 @@ try{
         step: 0.1
       }
     ],
-    defaultOn: true,
+    defaultOn: false,
     onEnable() {}
   });
 })();

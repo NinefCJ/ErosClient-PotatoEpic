@@ -186,6 +186,7 @@
     worldTime: null,
     caps: null,
     gameReady: false,
+    playing: false,
     fresh: false,
     at: 0
   };
@@ -201,6 +202,24 @@
   };
   window.__erosStatusCaps = function () {
     return window.__erosStatusFresh() ? (state.caps || null) : null;
+  };
+
+  /* 父帧 HUD 专用「Only In Game」门控：
+   * 游戏侧 gates 只作用于 iframe 内模块，父帧 canvas 上的 ArrayList / Watermark /
+   * DynamicIsland / MusicPlayer / Notifications 以前在大厅也照画不误，占满主界面。
+   * 这里统一读模块自己的 Only In Game 开关（默认 true）+ 游戏帧 playing 心跳，
+   * 未进入对局或心跳过期时一律不画，杜绝大厅堆满无用的叠加层。 */
+  window.__erosHudInGame = function (modName, fallback) {
+    let only = fallback === undefined ? true : !!fallback;
+    try {
+      if (typeof getMod === 'function' && modName) {
+        const m = getMod(modName);
+        const s = m && m.settings ? m.settings.find((x) => x && x.n === 'Only In Game') : null;
+        if (s) only = !!s.v;
+      }
+    } catch (_) {}
+    if (!only) return true;
+    return Boolean(state.playing && window.__erosStatusFresh(1500));
   };
 
   window.addEventListener('message', (event) => {
@@ -560,8 +579,11 @@ function sxFontName(){
    所以不会把旧字体带到新位图上。绘制结果逐像素不变。 */
 let _lastFont='';
 function setFont(px,bold,icons){
+  /* 中文回退链：Product Sans 不含汉字，旧链直接落到 system-ui 的 CJK 回退字形，
+   * 在 iPadOS / Android 上字面视觉高度明显偏小。显式列出各平台黑体，
+   * 保证 ArrayList 的中文字形与拉丁字形同 em 对齐，不再发虚发小。 */
   const f = icons? `400 ${px}px "Tenacity Icons", monospace`
-                 : `${bold?'700':'400'} ${px}px "${sxFontName()}", system-ui, sans-serif`;
+                 : `${bold?'700':'400'} ${px}px "${sxFontName()}", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif`;
   if(f!==_lastFont){ _lastFont=f; ctx.font=f; }
   if(ctx.textBaseline!=='top') ctx.textBaseline='top';
 }
@@ -1040,10 +1062,38 @@ const EROSCLIENT_MOBILE = (() => {
 
   return false;
 })();
+/* 平板/iPad 判定：iPadOS Safari 的 UA 伪装为 Macintosh，不能只看 UA；
+ * 用「移动判定 + 粗指针 + 短边 ≥700px」组合识别，支持外层显式覆盖。 */
+const EROSCLIENT_TABLET = (() => {
+  try {
+    if (window.EROSCLIENT_TABLET === true || window.EROSCLIENT_TABLET === '1') return EROSCLIENT_MOBILE || true;
+    if (window.EROSCLIENT_TABLET === false || window.EROSCLIENT_TABLET === '0') return false;
+  } catch (_) {}
+  if (!EROSCLIENT_MOBILE) return false;
+  try {
+    const ua = String((navigator && navigator.userAgent) || '');
+    if (/iPad|Tablet|Pad\b|PlayBook|Silk/i.test(ua)) return true;
+  } catch (_) {}
+  try {
+    let coarse = false;
+    if (window.matchMedia) {
+      coarse = window.matchMedia('(pointer:coarse)').matches ||
+        window.matchMedia('(any-pointer:coarse)').matches;
+    }
+    const short = Math.min(Number(window.innerWidth) || 0, Number(window.innerHeight) || 0);
+    return coarse && short >= 700;
+  } catch (_) {
+    return false;
+  }
+})();
+
 /* 对外暴露最终判定（覆盖外层注入的原值），并提供运行时诊断/强制入口 */
 window.EROSCLIENT_MOBILE = EROSCLIENT_MOBILE;
+window.EROSCLIENT_TABLET = EROSCLIENT_TABLET;
+window.__erosclientIsTablet = () => EROSCLIENT_TABLET;
 window.__erosclientDetectMobile = () => ({
   mobile: EROSCLIENT_MOBILE,
+  tablet: EROSCLIENT_TABLET,
   forced: window.__erosclientMobileForced || null,
   ua: (typeof navigator !== 'undefined' && navigator.userAgent) || '',
   maxTouchPoints: (typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0,
@@ -1052,8 +1102,10 @@ window.__erosclientDetectMobile = () => ({
 });
 
 /* 手机默认压一档画质：Via 实测 dpr=2.75，1476x528 的画布每帧 clearRect + 全量重绘
-   直接把帧率打穿，面板拖不动、看着像卡死。用户手动设过就不动。 */
-if (EROSCLIENT_MOBILE && !(Number(window.EROSCLIENT_DPR_CAP) > 0)) window.EROSCLIENT_DPR_CAP = 1.5;
+   直接把帧率打穿，面板拖不动、看着像卡死。平板/iPad 性能足够且屏幕大，保留原生 2x。 */
+if (EROSCLIENT_MOBILE && !(Number(window.EROSCLIENT_DPR_CAP) > 0)) {
+  window.EROSCLIENT_DPR_CAP = EROSCLIENT_TABLET ? 2 : 1.5;
+}
 
 /* 视口高度不足 620px 时也按紧凑布局处理（分屏、横屏手机） */
 const EROSCLIENT_COMPACT = EROSCLIENT_MOBILE || (typeof innerHeight === 'number' && innerHeight < 620);
@@ -1062,12 +1114,32 @@ let CAT_W = 200, CAT_H = 30, CAT_GAP = 40;
 const MOBILE_MARGIN = 10;
 let EROSCLIENT_ACTIVE_CAT = 0;
 
+/* iOS 刘海/灵动岛安全区探测：CSS env() 在 JS 里读不到，放一个隐藏探针读 offsetHeight。
+ * 用户显式设置 window.EROSCLIENT_SAFE_TOP 时以用户值为准，不自动覆盖。 */
+let _safeProbe = null;
+function probeSafeArea() {
+  if (!EROSCLIENT_MOBILE || (Number(window.EROSCLIENT_SAFE_TOP) > 0)) return;
+  try {
+    if (!_safeProbe) {
+      _safeProbe = document.createElement('div');
+      _safeProbe.setAttribute('data-pot', '1');
+      _safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;z-index:-1';
+      (document.body || document.documentElement).appendChild(_safeProbe);
+    }
+    const h = Number(_safeProbe.offsetHeight) || 0;
+    if (h > 0) window.EROSCLIENT_SAFE_TOP = h;
+  } catch (_) {}
+}
+probeSafeArea();
+window.addEventListener('resize', probeSafeArea);
+window.addEventListener('orientationchange', () => setTimeout(probeSafeArea, 120));
+
 function mobileSafeTop() {
   const v = Number(window.EROSCLIENT_SAFE_TOP);
   return Number.isFinite(v) && v >= 0 ? v : 8;
 }
 function mobileCardTop() {
-  /* 页签条由 mobile-shell.js 用 HTML 画在顶部（条高 52px，见 BAR_H），
+  /* 页签条由 mobile-shell.js 用 HTML 画在顶部（条高 52px + 安全区，见 BAR_H），
      卡片让出它的高度+2px 呼吸位，避免顶部一行被遮住 */
   return mobileSafeTop() + (EROSCLIENT_MOBILE ? 54 : 0);
 }
@@ -1086,16 +1158,18 @@ function mobileLayoutCats() {
      固定 38px 行高一屏只塞得下 4~5 行，模块等于点不到（点到的全是滚动） */
   const _vh = Math.max(120, Math.round((Number(H) > 0 ? Number(H) : 0) || window.innerHeight || 600));
   const _tight = _vh < 460;
-  CAT_W = Math.max(180, Math.round(W - MOBILE_MARGIN * 2));
-  CAT_H = _tight ? 36 : 42;
+  /* 平板/iPad：卡片居中限宽，避免 1024~1366px 横屏下模块行被拉成一条过长的细线 */
+  const _mx = EROSCLIENT_TABLET ? Math.max(12, Math.round((W - 760) / 2)) : MOBILE_MARGIN;
+  CAT_W = EROSCLIENT_TABLET ? Math.min(760, Math.max(320, W - 24)) : Math.max(180, Math.round(W - MOBILE_MARGIN * 2));
+  CAT_H = EROSCLIENT_TABLET ? 48 : (_tight ? 36 : 42);
   CAT_GAP = 10;
-  T = _tight ? 34 : 38;  /* 触屏行高：30px 太细，一行只有拇指面积的 1/3 */
+  T = EROSCLIENT_TABLET ? 44 : (_tight ? 34 : 38);  /* 触屏行高：30px 太细，一行只有拇指面积的 1/3 */
   const top = mobileCardTop();
   for (let i = 0; i < CATS.length; i++) {
     const cp = S.cats[i];
     if (!cp) continue;
     const act = (i === EROSCLIENT_ACTIVE_CAT);
-    cp.x = MOBILE_MARGIN;
+    cp.x = _mx;
     cp.y = act ? top : -20000;
     cp.extended = act;
     cp.wasExtended = act;
@@ -1622,7 +1696,9 @@ window.__erosSyncSearch = function (show) {
       'left:0',
       'right:0',
       'top:0',
-      'height:' + BAR_H + 'px',
+      /* iPadOS 刘海/灵动岛：高度必须把 env(safe-area-inset-top) 加进来，
+         否则固定 52px 会被顶部 padding 吃掉，40px 页签按钮被裁到不可点。 */
+      'height:calc(' + BAR_H + 'px + env(safe-area-inset-top, 0px))',
       'box-sizing:border-box',
       'padding:calc(env(safe-area-inset-top, 0px) + 4px) 6px 4px 6px',
       'display:none',
@@ -1648,16 +1724,17 @@ window.__erosSyncSearch = function (show) {
        按钮仍完整落在页签条内（含上下 4px padding），命中面积提升 ~18% 且不挤压画布。
        必须返回 cssText 字符串：build() 用 `styleTab(b)+';'+IDLE` 拼接，若只设置
        el.style 而不返回，拼出来就是 "undefined;..." → 几何样式全被浏览器丢弃。 */
+    const tablet = (typeof window.__erosclientIsTablet === 'function') && window.__erosclientIsTablet();
     const css = [
       'flex:0 0 auto',
-      'height:40px',
-      'min-width:44px',
+      'height:' + (tablet ? '44px' : '40px'),
+      'min-width:' + (tablet ? '56px' : '44px'),
       'padding:0 12px',
       'border-radius:9px',
       'border:1px solid rgba(120,170,255,.22)',
       'background:rgba(24,28,40,.85)',
       'color:#c8d4ec',
-      'font:600 13px/40px system-ui,-apple-system,"Segoe UI",sans-serif',
+      'font:600 ' + (tablet ? '14px/44px' : '13px/40px') + ' system-ui,-apple-system,"Segoe UI",sans-serif',
       'letter-spacing:.03em',
       'text-align:center',
       'pointer-events:auto',
@@ -2028,6 +2105,9 @@ window.__erosSyncSearch = function (show) {
   const isMobile = (typeof window.__erosclientIsMobile === 'function')
     ? window.__erosclientIsMobile()
     : (typeof EROSCLIENT_MOBILE !== 'undefined' && EROSCLIENT_MOBILE);
+  const isTablet = (typeof window.__erosclientIsTablet === 'function')
+    ? window.__erosclientIsTablet() : false;
+  const FAB_SIZE = isTablet ? 64 : 52;
 
   if (!isMobile) {
     window.__erosclientFab = { el: () => null, show() {}, mobile: false };
@@ -2052,16 +2132,16 @@ window.__erosSyncSearch = function (show) {
     'position:fixed',
     'right:14px',
     'bottom:calc(16px + env(safe-area-inset-bottom, 0px))',
-    'width:52px',
-    'height:52px',
-    'line-height:52px',
+    'width:' + FAB_SIZE + 'px',
+    'height:' + FAB_SIZE + 'px',
+    'line-height:' + FAB_SIZE + 'px',
     'text-align:center',
     'border-radius:50%',
     'background:linear-gradient(145deg,rgba(88,132,255,.92),rgba(48,84,196,.92))',
     'border:1px solid rgba(190,214,255,.75)',
     'box-shadow:0 4px 16px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)',
     'color:#fff',
-    'font:700 24px/52px "Product Sans",system-ui,sans-serif',
+    'font:700 ' + (isTablet ? '28px' : '24px') + '/' + FAB_SIZE + 'px "Product Sans",system-ui,sans-serif',
     'z-index:2147482800',
     'pointer-events:auto',
     'touch-action:none',
@@ -2112,25 +2192,28 @@ window.__erosSyncSearch = function (show) {
       b.type = 'button';
       b.textContent = label;
       b.setAttribute('data-pot', '1');
+      const bh = isTablet ? 46 : 40;
       b.style.cssText = [
-        'flex:0 0 auto', 'min-width:44px', 'height:40px', 'padding:0 10px',
+        'flex:0 0 auto', 'min-width:' + (isTablet ? '54px' : '44px'), 'height:' + bh + 'px', 'padding:0 10px',
         'border-radius:9px', 'border:1px solid rgba(120,170,255,.25)',
         'background:rgba(30,38,56,.95)', 'color:#dce6ff',
-        'font:600 13px/40px system-ui,sans-serif', 'touch-action:manipulation'
+        'font:600 ' + (isTablet ? '14px/' + bh + 'px' : '13px/40px') + ' system-ui,sans-serif',
+        'touch-action:manipulation'
       ].join(';');
-      /* 同页签：Via 合成触摸可能只来 touchend，补双通道 + 去抖，避免菜单点了没反应 */
+      /* 双通道必须在 fire() 内部共享去抖：iOS 触摸后还会合成 click，
+         旧版只在 touchend 记时间戳，合成的 click 会再调一次 fn() →
+         「面板」按钮瞬间开又关，表现正是手机端点了展不开。 */
+      let lastFire = 0;
       const fire = (ev) => {
+        const now = Date.now();
+        if (now - lastFire < 400) return;
+        lastFire = now;
         if (ev) { ev.preventDefault(); ev.stopPropagation(); }
         try { fn(); } catch (_) {}
         hideQuick();
       };
       b.addEventListener('click', fire, { passive: false });
-      b.addEventListener('touchend', (ev) => {
-        const now = Date.now();
-        if (now - (b.__lastTouch || 0) < 240) return;
-        b.__lastTouch = now;
-        fire(ev);
-      }, { passive: false });
+      b.addEventListener('touchend', fire, { passive: false });
       q.appendChild(b);
     };
     mk('面板', () => {
@@ -2176,7 +2259,7 @@ window.__erosSyncSearch = function (show) {
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
     const vw = window.innerWidth || document.documentElement.clientWidth;
     const vh = window.innerHeight || document.documentElement.clientHeight;
-    const size = 52;
+    const size = FAB_SIZE;
     const x = Math.max(2, Math.min(Math.max(2, vw - size - 2), p.x));
     const y = Math.max(2, Math.min(Math.max(2, vh - size - 2), p.y));
     fab.style.left = x + 'px';
@@ -2188,7 +2271,7 @@ window.__erosSyncSearch = function (show) {
   window.addEventListener('resize', () => {
     const vw = window.innerWidth || document.documentElement.clientWidth;
     const vh = window.innerHeight || document.documentElement.clientHeight;
-    const size = 52;
+    const size = FAB_SIZE;
     const x = parseFloat(fab.style.left), y = parseFloat(fab.style.top);
     if (Number.isFinite(x)) fab.style.left = Math.max(2, Math.min(Math.max(2, vw - size - 2), x)) + 'px';
     if (Number.isFinite(y)) fab.style.top = Math.max(2, Math.min(Math.max(2, vh - size - 2), y)) + 'px';
@@ -2207,7 +2290,18 @@ window.__erosSyncSearch = function (show) {
     return { x: e.clientX, y: e.clientY };
   }
 
+  /* iOS Safari / iPadOS 在 touchend 后会合成 mousedown/mouseup。
+   * 旧版两个通道都直接驱动 onStart/onEnd，于是一次轻点执行两次 core.toggle()：
+   * 面板刚展开就被合成鼠标关掉，用户看到的正是「手机端不能展开」。
+   * 触摸通道打时间戳，900ms 内忽略合成鼠标通道；touchend 非 passive 阻断默认合成。 */
+  let lastTouchAt = 0;
+  function fromSyntheticMouse(e) {
+    return e && /^mouse/.test(String(e.type || '')) && Date.now() - lastTouchAt < 900;
+  }
+
   function onStart(e) {
+    if (fromSyntheticMouse(e)) return;
+    if (e && /^touch/.test(String(e.type || ''))) lastTouchAt = Date.now();
     const p = pointOf(e);
     startX = p.x;
     startY = p.y;
@@ -2228,7 +2322,7 @@ window.__erosSyncSearch = function (show) {
   }
 
   function onMove(e) {
-    if (!dragging) {
+    if (!dragging || fromSyntheticMouse(e)) {
       return;
     }
 
@@ -2249,7 +2343,7 @@ window.__erosSyncSearch = function (show) {
 
     const vw = window.innerWidth || document.documentElement.clientWidth;
     const vh = window.innerHeight || document.documentElement.clientHeight;
-    const size = 52;
+    const size = FAB_SIZE;
     let x = baseX + dx;
     let y = baseY + dy;
     x = Math.max(2, Math.min(vw - size - 2, x));
@@ -2262,8 +2356,8 @@ window.__erosSyncSearch = function (show) {
     fab.style.bottom = 'auto';
   }
 
-  function onEnd() {
-    if (!dragging) {
+  function onEnd(e) {
+    if (!dragging || fromSyntheticMouse(e)) {
       return;
     }
 
@@ -2303,7 +2397,10 @@ window.__erosSyncSearch = function (show) {
 
   fab.addEventListener('touchstart', onStart, { passive: true });
   fab.addEventListener('touchmove', onMove, { passive: false });
-  fab.addEventListener('touchend', onEnd, { passive: true });
+  fab.addEventListener('touchend', (e) => {
+    if (dragging && !moved && e.cancelable) e.preventDefault();
+    onEnd(e);
+  }, { passive: false });
   fab.addEventListener('touchcancel', onEnd, { passive: true });
   fab.addEventListener('mousedown', (e) => { e.preventDefault(); onStart(e); });
   window.addEventListener('mousemove', onMove);

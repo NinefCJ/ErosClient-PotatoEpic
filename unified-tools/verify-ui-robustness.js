@@ -95,15 +95,15 @@ for (const f of ['SkinSamsara.js', 'SkinMoon.js', 'SkinKrs.js', 'SkinAstolfo.js'
 }
 
 console.log('\n=== 5. ArrayList 屏幕字号下限（防 K 缩放与历史默认值回弹）===');
-ok('屏幕字号 clamp(25*scale,20,48)', /const SCREEN_FS=clamp\(25\*scale,20,48\)/.test(visual));
+ok('屏幕字号 clamp(30*scale,24,56)', /const SCREEN_FS=clamp\(30\*scale,24,56\)/.test(visual));
 ok('FS 按 K 反算', /const FS=SCREEN_FS\/KSAFE/.test(visual));
 ok('Scale NaN 三重兜底', /Number\.isFinite\(_scRaw\)&&_scRaw>0\?_scRaw:1\.0/.test(visual));
 ok('历史默认值仅用于一次性迁移', /function alIsLegacyScale\(v\)/.test(visual) && !/if\(alIsLegacyScale\(scale\)\) scale=1\.0/.test(visual));
-ok('迁移标记 v5（含存档落盘）', /erosclient\.al\.v5/.test(visual)
+ok('迁移标记 v6（含存档落盘）', /erosclient\.al\.v6/.test(visual)
   && /localStorage\.setItem\('erosclient\.configs',JSON\.stringify\(cfgs\)\)/.test(visual));
 ok('用户自选字号独立持久化键', /AL_SCALE_KEY='erosclient\.al\.scale'/.test(visual)
   && /alPersistScale\(scale\)/.test(visual));
-// 状态断言：屏幕字号公式保证任何合法刻度均 >=20px，K≈0.64 不再塌成 15px
+// 状态断言：屏幕字号公式保证任何合法刻度均 >=24px，中文行 ×1.18，K≈0.64 不再塌成 15px
 for (const sc of [0.2, 0.5, 0.8, 0.85, 1.0, 1.3, NaN, -1, 0]) {
   const rawNum = Number(sc);
   const scale = Math.min(2, Math.max(0.2, Number.isFinite(rawNum) && rawNum > 0 ? rawNum : 1.0));
@@ -125,9 +125,9 @@ if (fs.existsSync(path.join(ROOT, builtPath))) {
   const b = read(builtPath);
   ok('产物含 clampN', b.includes('const clampN='));
   ok('产物含 snapSetting', b.includes('const snapSetting='));
-  ok('产物含屏幕字号公式', b.includes('SCREEN_FS=clamp(25*scale,20,48)'));
-  ok('产物含字号持久化与 v5 存档迁移', b.includes("AL_SCALE_KEY='erosclient.al.scale'")
-    && b.includes('erosclient.al.v5') && b.includes('alPersistScale(scale)'));
+  ok('产物含屏幕字号公式', b.includes('SCREEN_FS=clamp(30*scale,24,56)'));
+  ok('产物含字号持久化与 v6 存档迁移', b.includes("AL_SCALE_KEY='erosclient.al.scale'")
+    && b.includes('erosclient.al.v6') && b.includes('alPersistScale(scale)'));
   ok('产物含滑块安全写入与全主题拖动释放', b.includes('function setSliderValue(st,nv)')
     && b.includes('function clearAllDrag()') && b.includes('setSliderValue(setting, sMin + nx * span)'));
   ok('产物含 contextmenu 去重兜底', /contextmenu[\s\S]{0,700}S\.clicked\[1\]=true/.test(b) && b.includes('S.__rightDown=false'));

@@ -5,6 +5,32 @@
 
 ---
 
+## 1.0.5（正式发版）
+
+版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.4` 升为 `1.0.5`，
+产物目录 `erosclient-1.0.5/`、文件名 `ErosClient-v1.0.5-*`，tag `v1.0.5` 与 Release 同步发布
+（11 个资产，大小/SHA256 与本地构建一致）。总览见 `erosclient-docs/1.0.5-版本总览.md`。
+
+标记约定：`[+]` 新增功能 · `[-]` 删除的功能 · `[*]` 在原有基础上增强的功能。
+
+### [+] 新增功能
+- ArrayList 逐行 CJK 字形补偿（`alLineFs`，中文/假名/韩文行 ×1.18）与跨 iOS/Android/Windows 的中文字体回退链。
+- 父帧统一 `Only In Game` 门控 `window.__erosHudInGame` 与游戏心跳 `playing` 字段，大厅与心跳过期自动收起叠加层。
+- 平板/iPad 判定 `EROSCLIENT_TABLET`、iOS 安全区探针与页签条安全区高度自适应。
+- `verify-v105-hud-mobile.js` 专项验证纳入一键流水线。
+
+### [-] 删除的功能
+- 移除 `erosclient.al.v5` 旧迁移标记，升级为 `v6` 并清理独立字号键残留的历史默认值 0.5 / 0.8 / 0.85。
+
+### [*] 原有基础上增强的功能
+- ArrayList 屏幕目标字号 25→30px（下限 20→24px，上限 48→56px），中文行量宽/渐变绘制/行高/命中框同源使用逐行 `lineFs`。
+- `Watermark` / `MusicPlayer` / `DynamicIsland` / `Notifications` / `ToggleSounds` 改为默认关闭；核心引擎模块与受大厅门控的 Arraylist 保持默认开启。
+- 修复 iOS / iPadOS 触摸后合成鼠标导致的悬浮球双次切换（手机端展不开）：900ms 合成鼠标屏蔽、touchend 阻断默认合成、快捷菜单 click/touchend 共享 400ms 去抖。
+- 平板适配：FAB 52→64px、页签 40→44px、卡片居中限宽 760px、行高 44px、DPR 上限 2x。
+- 一键验证基线扩至 44 个脚本，全量 0 FAIL，`doctor` OK；216 运行时模块 0 无执行体、0 段加载异常。
+
+---
+
 ## 1.0.4（正式发版）
 
 版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.3` 升为 `1.0.4`，

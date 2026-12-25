@@ -10032,9 +10032,34 @@
 
     store.statusAt = now;
 
+    /* 目标源按实际宿主选择：
+     * - userscript / 扩展直注游戏页时 parent === self，写死 bilibili.com 会
+     *   因 targetOrigin 不匹配被浏览器丢弃，UI 侧 ErosClientStatus 永远停在
+     *   初始值 0（Visual 模块据此显示假数据或空白）。同窗自发自收必须用 '*'。
+     * - 嵌入主站 iframe 时优先取父帧真实 origin；跨域读不到时回退主站域名。 */
+    let statusOrigin = 'https://www.bilibili.com';
+    try {
+      if (!window.parent || window.parent === window) {
+        statusOrigin = '*';
+      } else if (window.parent.location && window.parent.location.origin) {
+        statusOrigin = window.parent.location.origin;
+      }
+    } catch (_) {
+      // 跨域父帧无法读 origin，沿用主站默认值
+    }
+
     const p = g.player;
 
     if (!p || !p.pos) {
+      /* 在大厅/未进入对局时也要推 playing:false，父帧 HUD 的 Only In Game
+       * 门控才能及时收起，不会把上一局的 ArrayList / 水印留在主界面占位置。 */
+      try {
+        window.parent.postMessage({
+          channel: 'erosclient-status', type: 'tick',
+          gameReady: false, playing: false, fresh: false,
+          mode: String((g && g.mode) || '')
+        }, statusOrigin);
+      } catch (_) {}
       return;
     }
 
@@ -10056,27 +10081,12 @@
 
     const held = p.inv && p.inv.held ? String(p.inv.held.id || '') : '';
 
-    /* 目标源按实际宿主选择：
-     * - userscript / 扩展直注游戏页时 parent === self，写死 bilibili.com 会
-     *   因 targetOrigin 不匹配被浏览器丢弃，UI 侧 ErosClientStatus 永远停在
-     *   初始值 0（Visual 模块据此显示假数据或空白）。同窗自发自收必须用 '*'。
-     * - 嵌入主站 iframe 时优先取父帧真实 origin；跨域读不到时回退主站域名。 */
-    let statusOrigin = 'https://www.bilibili.com';
-    try {
-      if (!window.parent || window.parent === window) {
-        statusOrigin = '*';
-      } else if (window.parent.location && window.parent.location.origin) {
-        statusOrigin = window.parent.location.origin;
-      }
-    } catch (_) {
-      // 跨域父帧无法读 origin，沿用主站默认值
-    }
-
     try {
       window.parent.postMessage({
         channel: 'erosclient-status',
         type: 'tick',
         gameReady: true,
+        playing: Boolean(g && g.state === 'play'),
         health: Number(p.health) || 0,
         armor: Number(p.armor) || 0,
         held,

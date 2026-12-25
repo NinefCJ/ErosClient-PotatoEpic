@@ -29,10 +29,10 @@ ok('Gradient Spread 设置项', /\{t:"n",n:"Gradient Spread"/.test(visual) && /m
 ok('读取渐变设置', /gradS=alSet\('Gradient Text',cfg\)/.test(visual) && /gradSpreadS=alSet\('Gradient Spread',cfg\)/.test(visual));
 ok('grad 默认开', /const grad=gradS\?!!gradS\.v:true/.test(visual));
 ok('spread NaN 兜底', /const gradSpread=clampN\(gradSpreadS\?Number\(gradSpreadS\.v\):3,0\.5,24,3\)/.test(visual));
-ok('绘制分支存在', /if\(grad && r\.name\)/.test(visual) && /alGradientText\(r\.name,r\.tx,r\.y,FS,r\.anim,i\*3\.7,gradSpread\)/.test(visual));
+ok('绘制分支存在', /if\(grad && r\.name\)/.test(visual) && /alGradientText\(r\.name,r\.tx,r\.y,r\.lineFs,r\.anim,i\*3\.7,gradSpread\)/.test(visual));
 ok('关闭回退单行 fillText', /\}else\{\s*ctx\.fillStyle=rgb\(r\.color,r\.anim\);\s*ctx\.fillText\(r\.name,r\.tx,r\.y\);/.test(visual));
-ok('字号按屏幕像素补偿 K', /const SCREEN_FS=clamp\(25\*scale,20,48\)/.test(visual) && /const FS=SCREEN_FS\/KSAFE/.test(visual));
-ok('命中 rect 仍用整串量宽', /let nameW=tw\(name,FS,true\)/.test(visual) && /const nameW=p\.nameW, suffW=p\.suffW;/.test(visual));
+ok('字号按屏幕像素补偿 K', /const SCREEN_FS=clamp\(30\*scale,24,56\)/.test(visual) && /const FS=SCREEN_FS\/KSAFE/.test(visual));
+ok('命中 rect 仍用整串量宽', /let nameW=tw\(name,lineFs,true\)/.test(visual) && /const nameW=p\.nameW, suffW=p\.suffW, lineFs=p\.lineFs;/.test(visual));
 ok('渐变辅助函数存在', /function alGradientText\(text,x,y,fs,alpha,seed,spread\)/.test(visual));
 
 /* ---------------- 提取 alGradientText 源码 ---------------- */

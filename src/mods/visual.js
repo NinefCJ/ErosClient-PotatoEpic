@@ -2921,6 +2921,8 @@ function sevenGlow(width){
 }
 
 function drawWatermark(dt){
+  /* 大厅不显示：遵循模块自己的 Only In Game 开关 */
+  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('Watermark',true)) return;
   ctx.save(); ctx.scale(K,K);
   const wm=getMod('Watermark');
   wm.anim=clamp(animate(wm.on?1:0,wm.anim,dt*10),0,1);
@@ -3045,7 +3047,7 @@ register({
   ],
   renderOrder:2,
   onRender:drawWatermark,
-  defaultOn:true,
+  defaultOn:false,
   onEnable(){}
 });
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/Watermark.js')}catch(_){};__SX_ERRS.push('SEG@modules/Visual/Watermark.js: '+(_e&&_e.message));}
@@ -3682,6 +3684,8 @@ function mpMarquee(str,px,bold,maxW,alpha,color){
 
 /* ── 主绘制 ─────────────────────────────────────────────────────────────── */
 function drawMusic(dt){
+  /* 大厅不显示：遵循模块自己的 Only In Game 开关 */
+  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('MusicPlayer',true)) return;
   dt=Math.min(dt||0.016,0.05);
   MP.marquee+=dt*(MP.playing?1:0.35);
   const mm=getMod('MusicPlayer');
@@ -4034,7 +4038,7 @@ register({
   ],
   renderOrder:900,
   onRender:drawMusic,
-  defaultOn:true,
+  defaultOn:false,
   onEnable(){},
   onInit(){}
 });
@@ -4966,6 +4970,8 @@ function idExpanded(g,cfg,alpha,accent,accent2,tg,mu,note){
 
 /* ── 主绘制 ─────────────────────────────────────────────────────────────── */
 function drawIsland(dt){
+  /* 大厅不显示：遵循模块自己的 Only In Game 开关 */
+  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('DynamicIsland',true)) return;
   dt=Math.min(dt||0.016,0.05);
   const m=getMod('DynamicIsland');
   if(!m) return;
@@ -5288,7 +5294,7 @@ register({
   ],
   renderOrder:940,
   onRender:drawIsland,
-  defaultOn:true,
+  defaultOn:false,
   onInit(){ idSyncToggles(); }
 });
 
@@ -5830,6 +5836,17 @@ function alGradientText(text,x,y,fs,alpha,seed,spread){
     cursor+=adv[i];
   }
 }
+/* 中文/日文/韩文字形在 canvas 里视觉高度普遍低于拉丁大写字母：
+ * 同一 px 下 Product Sans 的 "A" 接近满 em，而汉字的字面框在 iPadOS/Android
+ * 回退黑体上只剩 ~0.78em，于是「模块列表 / 水印」看起来比英文小一号。
+ * 这里按行内容给 CJK 行统一乘 1.18 补偿，量宽/绘制/命中共用同一个 lineFs，
+ * 既不会再出现中文偏小，也不会让命中框与文字脱节。 */
+const AL_CJK=/[\u2E80-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]/;
+function alLineFs(baseFs,text){
+  const f=Number(baseFs);
+  if(!Number.isFinite(f)||f<=0) return 16;
+  return AL_CJK.test(String(text||'')) ? Math.round(f*1.18*100)/100 : f;
+}
 /* 单向截断：超宽就往回砍字符，末尾补省略号，保证手机窄屏也读得到名字 */
 function alFit(text,maxW,fs){
   if(!text) return '';
@@ -5872,7 +5889,7 @@ function alMigrateScale(){
   _alScaleMig=true;
   try{
     let done=false;
-    try{ done=localStorage.getItem('erosclient.al.v5')==='1'; }catch(_){}
+    try{ done=localStorage.getItem('erosclient.al.v6')==='1'; }catch(_){}
     if(!done){
       const s=alSet('Scale');
       if(s&&alIsLegacyScale(s.v)) s.v=1.0;
@@ -5897,7 +5914,16 @@ function alMigrateScale(){
           if(dirty) localStorage.setItem('erosclient.configs',JSON.stringify(cfgs));
         }
       }catch(_){}
-      try{ localStorage.setItem('erosclient.al.v5','1'); }catch(_){}
+      /* v6：清理 v5 之前落在独立字号键里的历史默认值 0.5/0.8/0.85，
+       * 否则用户即使升到新版，独立键仍把屏幕字号压到 20px 下限，中文依旧偏小。
+       * 非历史默认（用户特意拖到 0.35 / 1.4 等）一律原样保留。 */
+      let savedScale=null;
+      try{ savedScale=localStorage.getItem(AL_SCALE_KEY); }catch(_){}
+      if(savedScale!==null&&alIsLegacyScale(savedScale)){
+        try{ localStorage.setItem(AL_SCALE_KEY,'1.0'); }catch(_){}
+        savedScale='1.0';
+      }
+      try{ localStorage.setItem('erosclient.al.v6','1'); }catch(_){}
     }
     /* 用户最后一次自选字号优先于任何默认配置，跨刷新稳定恢复 */
     let saved=null;
@@ -5910,6 +5936,8 @@ function alMigrateScale(){
 function drawArrayList(dt){
   const cfg=alCfg();
   if(!cfg) return;
+  /* 大厅/心跳过期不画：Only In Game 默认开，用户可在设置里关掉以强制常显 */
+  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('Arraylist',true)) return;
   for(const m of MODS) m.animList=clamp(animate(m.on?1:0,m.animList,dt*12),0,1);
   if(!cfg.on) return;
   alMigrateScale();
@@ -5949,13 +5977,13 @@ function drawArrayList(dt){
   const MOBILE=!!window.EROSCLIENT_MOBILE;
   /* 字号按屏幕 CSS 像素给定，再除以 K 换算回逻辑坐标：
    * 绘制在 ctx.scale(K,K) 里进行，屏幕实际字号 = FS × K ≈ SCREEN_FS。
-   * 旧代码 FS=max(13,25*scale) 是逻辑值，K≈0.64 时屏幕只剩 ~13px（用户实测 15px）。
-   * 现在屏幕目标字号 SCREEN_FS=clamp(25*scale,20,48)：
-   *   scale 默认 1.0 → 屏幕 25px；最大 2.0 → 48px；下限 20px（从 16 抬高，
-   *   给 K 取整/钳位留安全余量，历史值即便漏归也算 20px，绝不再回到 15px）。
-   * FS 仍用于量宽/绘制/命中，三者同源，不会错位。 */
+   * 旧代码 FS=max(13,25*scale) 是逻辑值，K≈0.64 时屏幕只剩 ~13px（用户实测 15px）；
+   * v1.0.4 抬到 25px/20px 后中文在 iPad 回退黑体上仍偏小，实测反馈依旧。
+   * 现在屏幕目标字号 SCREEN_FS=clamp(30*scale,24,56)：
+   *   scale 默认 1.0 → 屏幕 30px（中文行再乘 1.18 → ~35px）；
+   *   下限 24px，最大 56px。CJK 行用 alLineFs() 单独补偿并共用同一量宽/命中 fs。 */
   const KSAFE=(Number.isFinite(K)&&K>0.05)?K:1;
-  const SCREEN_FS=clamp(25*scale,20,48);
+  const SCREEN_FS=clamp(30*scale,24,56);
   const FS=SCREEN_FS/KSAFE;
   const LH=MOBILE?Math.max(FS+2,Math.round(FS*1.12)):Math.max(FS+1,Math.round(FS*1.06));
 
@@ -5986,24 +6014,25 @@ function drawArrayList(dt){
     const raw=modName(m)||m.name||'';
     const dTxt=renderMode?modDisplayText(m):'';
     let name=raw, suff=dTxt?(' '+dTxt):'';
-    let nameW=tw(name,FS,true);
-    let suffW=suff?tw(suff,FS,true):0;
+    const lineFs=alLineFs(FS,raw+suff);
+    let nameW=tw(name,lineFs,true);
+    let suffW=suff?tw(suff,lineFs,true):0;
     let w=nameW+suffW;
     if(w>maxTextW){
       if(suff&&nameW<maxTextW){
         let s=suff;
-        while(s.length>2&&tw(name+s,FS,true)>maxTextW) s=s.slice(0,-1);
+        while(s.length>2&&tw(name+s,lineFs,true)>maxTextW) s=s.slice(0,-1);
         suff=s+'\u2026';
-        suffW=tw(suff,FS,true);
+        suffW=tw(suff,lineFs,true);
         w=nameW+suffW;
       }else{
-        name=alFit(name,maxTextW,FS); suff='';
-        nameW=tw(name,FS,true); suffW=0; w=nameW;
+        name=alFit(name,maxTextW,lineFs); suff='';
+        nameW=tw(name,lineFs,true); suffW=0; w=nameW;
       }
     }
     /* 量宽结果缓存到 prepared，排位阶段直接复用；排序按名字长度也预存 nl，
      * 避免比较器里对每个比较都重算 String(...).length。 */
-    return {m:m,name:name,suff:suff,w:w,nameW:nameW,suffW:suffW,nl:raw.length};
+    return {m:m,name:name,suff:suff,w:w,nameW:nameW,suffW:suffW,nl:raw.length,lineFs:lineFs};
   });
 
   /* ③ 先排序再截断。5 种排列方式：
@@ -6031,17 +6060,18 @@ function drawArrayList(dt){
     if(a<=0.004) continue;
     const color=themed(y*2);
     /* 宽度在 prepared 阶段已量过，直接复用，排位阶段零 measureText */
-    const nameW=p.nameW, suffW=p.suffW;
+    const nameW=p.nameW, suffW=p.suffW, lineFs=p.lineFs;
+    const lh=MOBILE?Math.max(lineFs+2,Math.round(lineFs*1.12)):Math.max(lineFs+1,Math.round(lineFs*1.06));
     /* 左对齐时从左缘滑入，右对齐时从右缘滑入；两种都用同一个 a */
     const tx=align==='Left'
       ? lerp(-nameW-suffW-14,10,a)
       : lerp(AW+14,AW-10-rightPad-nameW-suffW,a);
     rows.push({
       m:p.m, name:p.name, suff:p.suff, color:color,
-      tx:tx, nameW:nameW, suffW:suffW, y:y, anim:a,
-      rect:{x:tx-3, y:y, w:tx+nameW+suffW+4, h:y+LH-1}
+      tx:tx, nameW:nameW, suffW:suffW, y:y, anim:a, lh:lh, lineFs:lineFs,
+      rect:{x:tx-3, y:y, w:tx+nameW+suffW+4, h:y+lh-1}
     });
-    y+=LH;
+    y+=lh;
   }
 
   /* ⑤ 画：两个模糊半径与行无关，提到循环外只算一次 */
@@ -6058,11 +6088,11 @@ function drawArrayList(dt){
       ctx.shadowColor=rgb(r.color,0.5*r.anim);
       ctx.shadowBlur=glowBlur;
     }
-    setFont(FS,true);
+    setFont(r.lineFs,true);
     if(grad && r.name){
       /* 字内彩虹流动：seed 用行序号 i*3.7，逐字按 gradSpread 递增相位。
        * 量宽/命中 rect 仍用整串 tw()（见 ④），这里只是分字符上色，不位移。 */
-      alGradientText(r.name,r.tx,r.y,FS,r.anim,i*3.7,gradSpread);
+      alGradientText(r.name,r.tx,r.y,r.lineFs,r.anim,i*3.7,gradSpread);
     }else{
       ctx.fillStyle=rgb(r.color,r.anim);
       ctx.fillText(r.name,r.tx,r.y);
@@ -6074,7 +6104,7 @@ function drawArrayList(dt){
     ctx.restore();
 
     if(mode==='Split'){
-      const lx=rect.w+2, ly=r.y+4, lh=Math.max(3,LH-8);
+      const lx=rect.w+2, ly=r.y+4, lh=Math.max(3,r.lh-8);
       fillRR(lx,ly,4,lh,3,r.color,r.anim,0);
       if(glow){
         ctx.save();
@@ -6086,12 +6116,12 @@ function drawArrayList(dt){
     }else if(mode==='Bar'){
       ctx.save();
       ctx.fillStyle=rgb(r.color,r.anim);
-      ctx.fillRect(rect.w-2,r.y,4,LH-2);
+      ctx.fillRect(rect.w-2,r.y,4,r.lh-2);
       ctx.restore();
     }
 
-    if(gmx>=rect.x&&gmx<=rect.w&&gmy>=r.y&&gmy<r.y+LH){
-      fillRR(rect.x,rect.y,rect.w-rect.x,LH-1,0,[255,255,255],0.1,0);
+    if(gmx>=rect.x&&gmx<=rect.w&&gmy>=r.y&&gmy<r.y+r.lh){
+      fillRR(rect.x,rect.y,rect.w-rect.x,r.lh-1,0,[255,255,255],0.1,0);
       if(S.clicked[0]&&!S.picker&&!r.m.__clicked){
         setModuleOn(r.m,!r.m.on);
         r.m.__clicked=true;
@@ -6140,7 +6170,7 @@ register({
     {t:"b",n:"Render Mode",d:"Renders the module mode next to the module name",v:1},
     {t:"b",n:"Glow",d:"Enables glow",v:1},
     {t:"n",n:"Glow Strength",d:"The strength of the glow",v:1.0,min:0.5,max:1.0,step:0.1},
-    {t:"n",n:"Scale",d:"列表字号（屏幕像素，1.0 = 25px，下限 20px）",v:1.0,min:0.2,max:2.0,step:0.05},
+    {t:"n",n:"Scale",d:"列表字号（屏幕像素，1.0 = 30px，下限 24px；中文行额外 ×1.18 补偿字形）",v:1.0,min:0.2,max:2.0,step:0.05},
     {t:"b",n:"Gradient Text",d:"逐字彩虹流动（字内渐变，随主题色流动）",v:1},
     {t:"n",n:"Gradient Spread",d:"相邻字符的色相差（越大过渡越快）",v:3.0,min:0.5,max:24.0,step:0.5},
     {t:"n",n:"Opacity",d:"List opacity",v:1.0,min:0.0,max:1.0,step:0.05},
@@ -7096,6 +7126,8 @@ try{
 
   function draw(dt) {
     const module = getMod('Notifications');
+  /* 大厅不显示：遵循模块自己的 Only In Game 开关 */
+  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('Notifications',true)) return;
 
     if (!module?.on) {
       return;
@@ -7206,7 +7238,7 @@ try{
     ],
     renderOrder: 2,
     onRender: draw,
-    defaultOn: true,
+    defaultOn: false,
     onEnable() {}
   });
 })();

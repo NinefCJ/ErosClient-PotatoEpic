@@ -1,4 +1,4 @@
-/* ArrayList 字号「回弹」根因专项验证（v5 持久化迁移 + 用户字号独立落盘）。
+/* ArrayList 字号「回弹」根因专项验证（v6 持久化迁移 + 用户字号独立落盘）。
  *
  * 历史回弹链路（两处，缺一不可）：
  *   ① alMigrateScale 只改内存 setting.v 并打一次性标记，不写回 localStorage['erosclient.configs']；
@@ -7,9 +7,9 @@
  *      滑块数值与屏幕字号脱节，一拖到这些刻度就"弹回 25px"。
  *
  * 修复：
- *   ① v5 一次性把 configs 中所有历史默认 Scale 改写为 1.0 并落盘；
+ *   ① v6 一次性把 configs 中所有历史默认 Scale 改写为 1.0 并落盘；
  *   ② 用户自选字号独立写入 erosclient.al.scale，启动优先于任何存档默认值恢复；
- *   ③ 逐帧只兜非有限/<=0，不再改写用户合法刻度；屏幕字号恒 >=20px。
+ *   ③ 逐帧只兜非有限/<=0，不再改写用户合法刻度；屏幕字号恒 >=24px。
  *
  * 本脚本做三层验证：
  *   A. 源码静态断言
@@ -35,13 +35,13 @@ ok('共享判据 alIsLegacyScale 存在', /function alIsLegacyScale\(v\)\{/.test
 ok('判据覆盖 0.5/0.8/0.85', /Math\.abs\(n-0\.5\)<1e-6\|\|Math\.abs\(n-0\.8\)<1e-6\|\|Math\.abs\(n-0\.85\)<1e-6/.test(visual));
 ok('判据覆盖 NaN 与 <=0', /!Number\.isFinite\(n\)\|\|n<=0/.test(visual));
 ok('逐帧读取层不再用历史判据改写', !/if\(alIsLegacyScale\(scale\)\) scale=1\.0/.test(visual));
-ok('迁移标记已升级 v5', /getItem\('erosclient\.al\.v5'\)/.test(visual) && /setItem\('erosclient\.al\.v5','1'\)/.test(visual));
+ok('迁移标记已升级 v6', /getItem\('erosclient\.al\.v6'\)/.test(visual) && /setItem\('erosclient\.al\.v6','1'\)/.test(visual));
 ok('旧 v3/v4 标记不再使用', !/erosclient\.al\.v3/.test(visual) && !/erosclient\.al\.v4/.test(visual));
 ok('存档 configs 中的历史值落盘迁移', /localStorage\.setItem\('erosclient\.configs',JSON\.stringify\(cfgs\)\)/.test(visual));
 ok('用户字号独立持久化键', /AL_SCALE_KEY='erosclient\.al\.scale'/.test(visual) && /alPersistScale\(scale\)/.test(visual));
-ok('字号下限 20px', /const SCREEN_FS=clamp\(25\*scale,20,48\)/.test(visual));
+ok('字号下限 24px', /const SCREEN_FS=clamp\(30\*scale,24,56\)/.test(visual));
 ok('FS 用 KSAFE 反算', /const FS=SCREEN_FS\/KSAFE/.test(visual));
-ok('设置项描述标注 20px 下限', /列表字号（屏幕像素，1\.0 = 25px，下限 20px）/.test(visual));
+ok('设置项描述标注 24px 下限', /列表字号（屏幕像素，1\.0 = 30px，下限 24px；中文行额外 ×1\.18/.test(visual));
 
 console.log('\n=== B. vm 沙箱真实执行回弹闭环 ===');
 /* 从真实源码中切出 Scale 判据/迁移/持久化函数块，不复制实现 */
@@ -86,11 +86,11 @@ if (a >= 0 && b > a) {
   });
   sandbox.alMigrateScale();
   const cfgs = JSON.parse(sandbox.localStorage.getItem('erosclient.configs'));
-  ok('v5 迁移把 main 存档 0.5 改为 1.0', cfgs.main.modules[0].settings[0].value === 1.0);
-  ok('v5 迁移把 alt 存档 0.85 改为 1.0', cfgs.alt.modules[0].settings[0].value === 1.0);
+  ok('v6 迁移把 main 存档 0.5 改为 1.0', cfgs.main.modules[0].settings[0].value === 1.0);
+  ok('v6 迁移把 alt 存档 0.85 改为 1.0', cfgs.alt.modules[0].settings[0].value === 1.0);
   ok('非 Scale 项不被误改', cfgs.main.modules[0].settings[1].value === 1);
   ok('内存 setting.v 同步纠到 1.0', setting.v === 1.0);
-  ok('v5 标记已落盘', sandbox.localStorage.getItem('erosclient.al.v5') === '1');
+  ok('v6 标记已落盘', sandbox.localStorage.getItem('erosclient.al.v6') === '1');
   ok('首次绘制后屏幕 25px', screenFs(setting.v) === 25, setting.v + ' -> ' + screenFs(setting.v) + 'px');
 
   /* 用户主动拖到 0.5 / 0.8 / 0.85：逐帧不再改写，且独立落盘 */
@@ -127,9 +127,9 @@ const U = read(C.USER_REL), M = read(C.MOBILE_REL);
 for (const [n, s] of [['user.js', U], ['Mobile', M]]) {
   ok(n + ' 含共享判据', s.includes('function alIsLegacyScale(v)'));
   ok(n + ' 无逐帧历史值归一', !s.includes('if(alIsLegacyScale(scale)) scale=1.0'));
-  ok(n + ' 含 v5 存档迁移', s.includes('erosclient.al.v5') && !s.includes('erosclient.al.v4'));
+  ok(n + ' 含 v6 存档迁移', s.includes('erosclient.al.v6') && !s.includes('erosclient.al.v4'));
   ok(n + ' 含用户字号持久化', s.includes("AL_SCALE_KEY='erosclient.al.scale'") && s.includes('alPersistScale(scale)'));
-  ok(n + ' 含 20px 下限', s.includes('SCREEN_FS=clamp(25*scale,20,48)'));
+  ok(n + ' 含 24px 下限', s.includes('SCREEN_FS=clamp(30*scale,24,56)'));
 }
 
 console.log('\nRESULT: PASS ' + pass + ' / FAIL ' + fail);
