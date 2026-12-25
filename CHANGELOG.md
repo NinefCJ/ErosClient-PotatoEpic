@@ -17,7 +17,8 @@
 - ArrayList 逐行 CJK 字形补偿（`alLineFs`，中文/假名/韩文行 ×1.18）与跨 iOS/Android/Windows 的中文字体回退链。
 - 父帧统一 `Only In Game` 门控 `window.__erosHudInGame` 与游戏心跳 `playing` 字段，大厅与心跳过期自动收起叠加层。
 - 平板/iPad 判定 `EROSCLIENT_TABLET`、iOS 安全区探针与页签条安全区高度自适应。
-- `verify-v105-hud-mobile.js` 专项验证纳入一键流水线。
+- `verify-v105-hud-mobile.js`、`verify-creativeinv.js` 专项验证纳入一键流水线（后者含双帧闭环与手机端按钮取证）。
+- 手机端创背打开按钮 `#erosclient-creative-btn`：`CreativeInv` 功能开启且存在游戏帧时显示在 `E` 悬浮球上方，点击直接呼出原生创造背包，跟随悬浮球拖动定位，click/touchend 共享 400ms 去抖。
 
 ### [-] 删除的功能
 - 移除 `erosclient.al.v5` 旧迁移标记，升级为 `v6` 并清理独立字号键残留的历史默认值 0.5 / 0.8 / 0.85。
@@ -27,7 +28,8 @@
 - `Watermark` / `MusicPlayer` / `DynamicIsland` / `Notifications` / `ToggleSounds` 改为默认关闭；核心引擎模块与受大厅门控的 Arraylist 保持默认开启。
 - 修复 iOS / iPadOS 触摸后合成鼠标导致的悬浮球双次切换（手机端展不开）：900ms 合成鼠标屏蔽、touchend 阻断默认合成、快捷菜单 click/touchend 共享 400ms 去抖。
 - 平板适配：FAB 52→64px、页签 40→44px、卡片居中限宽 760px、行高 44px、DPR 上限 2x。
-- 一键验证基线扩至 44 个脚本，全量 0 FAIL，`doctor` OK；216 运行时模块 0 无执行体、0 段加载异常。
+- 创背 `CreativeInv` 拆为独立段并纳入 `userscript` / 扩展 `ui` / 扩展 `game` 三段，补齐 Chrome/MV3、MV2、Firefox Mobile 扩展版此前完全缺失的创造背包功能；游戏帧改为自承载 `postMessage` 配置与一次性 `open` 命令，不再依赖 `window.ErosClientGame` 桥，父页帧路由改用 `ErosClientGames.isGameFrame`，`opened` 回执按真实父 origin 发送。
+- 一键验证基线扩至 45 个脚本，全量 0 FAIL，`doctor` OK；216 运行时模块 0 无执行体、0 段加载异常。
 
 ---
 

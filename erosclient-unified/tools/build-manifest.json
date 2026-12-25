@@ -18,6 +18,7 @@
     "ui/settings.js",
     "modules/account-bundle.js",
     "modules/extra-bundle.js",
+    "modules/creative-inv.js",
     "mods/impl-fill.js",
     "ui/main.js",
     "_shell-end.js"
@@ -30,7 +31,8 @@
     "extension/erosclient-altkey-deep.js",
     "ext/combat.js",
     "extension/otasign.js",
-    "mods/impl-fill.js"
+    "mods/impl-fill.js",
+    "modules/creative-inv.js"
   ],
   "ui": [
     "extension/games-map.js",
@@ -42,6 +44,7 @@
     "modules/visual-bundle.js",
     "ui/settings.js",
     "modules/account-bundle.js",
+    "modules/creative-inv.js",
     "mods/impl-fill.js",
     "ui/main.js"
   ],

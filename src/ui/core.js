@@ -2354,6 +2354,7 @@ window.__erosSyncSearch = function (show) {
     fab.style.top = y + 'px';
     fab.style.right = 'auto';
     fab.style.bottom = 'auto';
+    syncCreativeBtn();
   }
 
   function onEnd(e) {
@@ -2370,6 +2371,7 @@ window.__erosSyncSearch = function (show) {
       const x = parseFloat(fab.style.left);
       const y = parseFloat(fab.style.top);
       if (Number.isFinite(x) && Number.isFinite(y)) savePos(x, y);
+      syncCreativeBtn();
       return;
     }
 
@@ -2406,14 +2408,85 @@ window.__erosSyncSearch = function (show) {
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onEnd);
 
+  /* 手机端创背打开按钮：仅 CreativeInv 功能处于开启态且存在游戏帧时出现，
+   * 点击直接向游戏帧发一次性 open 命令呼出原生创造背包。跟随 FAB 定位，
+   * click/touchend 共享 400ms 去抖，规避 iOS 合成点击二次触发。 */
+  const CREATIVE_ID = 'erosclient-creative-btn';
+  const cb = document.createElement('button');
+  cb.id = CREATIVE_ID;
+  cb.type = 'button';
+  cb.setAttribute('data-pot', '1');
+  cb.textContent = '创背';
+  cb.setAttribute('aria-label', '打开创造背包');
+  cb.style.cssText = [
+    'position:fixed', 'display:none',
+    'width:' + (isTablet ? 58 : 48) + 'px',
+    'height:' + (isTablet ? 46 : 40) + 'px',
+    'padding:0', 'border-radius:12px',
+    'background:linear-gradient(145deg,rgba(85,196,148,.94),rgba(38,140,104,.94))',
+    'border:1px solid rgba(180,255,220,.7)',
+    'box-shadow:0 4px 12px rgba(0,0,0,.42)',
+    'color:#fff', 'font:700 ' + (isTablet ? '15px' : '13px') + '/1 system-ui,sans-serif',
+    'z-index:2147482801', 'pointer-events:auto',
+    'touch-action:manipulation', 'user-select:none', '-webkit-user-select:none',
+    '-webkit-tap-highlight-color:transparent'
+  ].join(';');
+  (document.body || document.documentElement).appendChild(cb);
+
+  function positionCreativeBtn() {
+    const r = fab.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const w = isTablet ? 58 : 48;
+    const h = isTablet ? 46 : 40;
+    const left = Math.max(4, Math.min(Math.max(4, vw - w - 4), r.left + (FAB_SIZE - w) / 2));
+    const top = Math.max(4, r.top - h - 8);
+    cb.style.left = left + 'px';
+    cb.style.top = top + 'px';
+  }
+
+  let lastCreativeFire = 0;
+  function fireCreative(ev) {
+    const now = Date.now();
+    if (now - lastCreativeFire < 400) return;
+    lastCreativeFire = now;
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    try {
+      const api = window.__erosclientCreativeInv;
+      if (api && typeof api.enableAndOpen === 'function') api.enableAndOpen();
+      else {
+        const mod = typeof getMod === 'function' ? getMod('CreativeInv') : null;
+        if (mod && typeof setModuleOn === 'function') setModuleOn(mod, true);
+      }
+    } catch (_) {}
+  }
+  cb.addEventListener('click', fireCreative, { passive: false });
+  cb.addEventListener('touchend', fireCreative, { passive: false });
+
+  function syncCreativeBtn() {
+    const api = window.__erosclientCreativeInv;
+    let on = false;
+    if (api && typeof api.isOn === 'function') on = Boolean(api.isOn());
+    else {
+      const mod = typeof getMod === 'function' ? getMod('CreativeInv') : null;
+      on = Boolean(mod && mod.on);
+    }
+    const hasFrame = !api || typeof api.hasFrame !== 'function' || api.hasFrame();
+    const visible = isMobile && on && hasFrame;
+    cb.style.display = visible ? 'block' : 'none';
+    if (visible) positionCreativeBtn();
+  }
+  try { document.addEventListener('erosclient:module-toggle', syncCreativeBtn); } catch (_) {}
+
   /* 面板打开时半透明，避免挡住右下角的设置行；关闭后恢复。
    * 由 250ms 常驻轮询改为属性观察：属性一变立刻更新（比轮询快至多 250ms），
    * 且面板静止时零定时器空转，移动端更省电。老 WebView 无 MO 时退回轮询。 */
   function syncFabOpacity() {
     const open = document.documentElement.hasAttribute('data-erosclient-open');
     fab.style.opacity = open ? '0.28' : '1';
+    syncCreativeBtn();
   }
   syncFabOpacity();
+  setInterval(syncCreativeBtn, 250);
   try {
     const op = new MutationObserver(syncFabOpacity);
     op.observe(document.documentElement, {

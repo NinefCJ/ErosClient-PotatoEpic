@@ -88,7 +88,7 @@
     '__erosclientAuraNet', '__erosclientAuraStatus', '__erosclientBacktrackAt',
     '__erosclientBacktrackRestore', '__erosclientBootAt', '__erosclientBridge',
     '__erosclientCatCount', '__erosclientCatNames', '__erosclientCatCN', '__erosclientClient',
-    '__erosclientConsoleHint', '__erosclientCore', '__erosclientDetect',
+    '__erosclientConsoleHint', '__erosclientCore', '__erosclientCreativeInv', '__erosclientDetect',
     '__erosclientDeep', '__erosclientDiag', '__erosclientEnemy', '__erosclientExtra',
     '__erosclientExtraRuntime', '__erosclientFab', '__erosclientFullscreenHost',
     '__erosclientFpsHist', '__erosclientFt',

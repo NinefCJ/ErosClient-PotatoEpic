@@ -20,6 +20,7 @@
     "ui/settings.js",
     "modules/account-bundle.js",
     "modules/extra-bundle.js",
+    "modules/creative-inv.js",
     "mods/impl-fill.js",
     "ui/main.js",
     "_shell-end.js"
@@ -32,7 +33,8 @@
     "extension/erosclient-altkey-deep.js",
     "ext/combat.js",
     "extension/otasign.js",
-    "mods/impl-fill.js"
+    "mods/impl-fill.js",
+    "modules/creative-inv.js"
   ],
   "ui": [
     "extension/games-map.js",
@@ -44,6 +46,7 @@
     "modules/visual-bundle.js",
     "ui/settings.js",
     "modules/account-bundle.js",
+    "modules/creative-inv.js",
     "mods/impl-fill.js",
     "ui/main.js"
   ],
@@ -73,7 +76,6 @@
       "modules/Combat/InfAmmo.js",
       "modules/Combat/FastShot.js",
       "modules/Misc/UIDSpoof.js",
-      "modules/Player/CreativeInv.js",
       "modules/Visual/LevelInfo.js",
       "modules/Misc/CustomServer.js",
       "modules/Misc/ACFortify.js",
@@ -97,6 +99,9 @@
     ],
     "modules/account-bundle.js": [
       "modules/Misc/AccountSuite.js"
+    ],
+    "modules/creative-inv.js": [
+      "modules/Player/CreativeInv.js"
     ]
   }
 }

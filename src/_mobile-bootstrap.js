@@ -64,7 +64,8 @@
     function applyTouchCSS() {
       var css = 'html[data-erosmobile="1"] #erosclient-root,' +
         'html[data-erosmobile="1"] #erosclient-mobile-shell,' +
-        'html[data-erosmobile="1"] #erosclient-fab{' +
+        'html[data-erosmobile="1"] #erosclient-fab,' +
+        'html[data-erosmobile="1"] #erosclient-creative-btn{' +
         '-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;' +
         '-webkit-tap-highlight-color:transparent;touch-action:manipulation}';
       var st = document.getElementById('erosclient-mobile-touchcss');
