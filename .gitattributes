@@ -1,0 +1,3 @@
+# dist/ 是与 GitHub Release 逐字节一致的发布副本，禁止换行符转换与文本 diff
+dist/** binary
+ErosClient-v*.user.js binary
