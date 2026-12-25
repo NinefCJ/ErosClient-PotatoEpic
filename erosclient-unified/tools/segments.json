@@ -16,6 +16,7 @@
     "mods/visual.js",
     "mods/bundle-a.js",
     "mods/bundle-b.js",
+    "modules/unlock.js",
     "modules/visual-bundle.js",
     "ui/settings.js",
     "modules/account-bundle.js",
@@ -34,7 +35,8 @@
     "ext/combat.js",
     "extension/otasign.js",
     "mods/impl-fill.js",
-    "modules/creative-inv.js"
+    "modules/creative-inv.js",
+    "modules/unlock.js"
   ],
   "ui": [
     "extension/games-map.js",
@@ -43,6 +45,7 @@
     "mods/visual.js",
     "mods/bundle-a.js",
     "mods/bundle-b.js",
+    "modules/unlock.js",
     "modules/visual-bundle.js",
     "ui/settings.js",
     "modules/account-bundle.js",
@@ -62,6 +65,9 @@
       "mods/extension.js",
       "mods/plus.js",
       "modules/Plus/DeepPack.js"
+    ],
+    "modules/unlock.js": [
+      "modules/Misc/UnLock.js"
     ],
     "modules/visual-bundle.js": [
       "modules/Visual/SkinSamsara.js",

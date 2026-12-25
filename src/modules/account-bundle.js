@@ -925,12 +925,39 @@ try{
       for (const p of paths) { try { const a = p(); if (a && typeof a === 'object') return a; } catch (_) {} }
       return null;
     }
+    function fashionOwned() {
+      const ids = new Set();
+      try {
+        if (typeof Cosmetics !== 'undefined' && Array.isArray(Cosmetics.LIST)) {
+          for (const x of Cosmetics.LIST) if (x && x.id) ids.add(x.id);
+        }
+      } catch (_) {}
+      try {
+        if (typeof Capes !== 'undefined' && Array.isArray(Capes.list)) {
+          for (const x of Capes.list) if (x && x.id) ids.add('cape:' + x.id);
+        }
+      } catch (_) {}
+      for (const id of [
+        'cape:whalesong', 'cape:auroranight', 'pet:cloudwhale', 'pet:chest',
+        'cape:coinchest', 'cape:frost', 'hat:frostxmas', 'pet:snowfox'
+      ]) ids.add(id);
+      return [...ids];
+    }
+    function fashionSkin(d) {
+      return Object.assign({
+        skin: null, slim: false, cape: null, hat: null, pet: null, pre: null
+      }, d && d.skin && typeof d.skin === 'object' ? d.skin : {});
+    }
     function makeData(token) {
       if (token && token.account && typeof token.account === 'object') {
         const d = Object.assign({}, token.account);
         /* 满足 gate 全放行与 super 判定（account.js has()/tripleOk()） */
         d.super = true;
         d.unlocks = Object.assign({}, d.unlocks || {}, { follow: true, triple: true, anim: true });
+        /* 时装系统判权数据源：Cosmetics.owned() / Capes.unlocked() 读 owned/super，
+         * WardrobeScreen / PotatoWardrobe 读 skin 六字段；补齐但不覆盖已选外观 */
+        d.owned = Array.from(new Set([...(Array.isArray(d.owned) ? d.owned : []), ...fashionOwned()]));
+        d.skin = fashionSkin(d);
         if (token.mid != null && d.uid == null) d.uid = token.mid;
         if (!d.name) d.name = token.email || 'Player';
         return d;
@@ -939,6 +966,8 @@ try{
       return {
         uid, id: uid, name: (token && token.email) || 'Player',
         super: true, unlocks: { follow: true, triple: true, anim: true },
+        owned: fashionOwned(),
+        skin: fashionSkin(null),
         settings: {}
       };
     }

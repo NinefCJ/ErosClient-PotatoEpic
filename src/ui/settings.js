@@ -1267,7 +1267,7 @@ S('Lead', 'lead', 0, 0, 1, 0.02, '按目标速度提前瞄准的提前量（秒�
     loginspoof: [
       B('Logged In', 'loggedIn', '强制 Account.loggedIn 为真', 1),
       B('Super Account', 'super', 'data.super / data.admin 置真', 1),
-      B('Unlock All Cosmetics', 'unlocks', 'has() / tripleOk() / allUnlocked() 恒为真', 1),
+      B('Unlock All Cosmetics', 'unlocks', 'has() / tripleOk() / allUnlocked() 恒为真；伪造 Account.data.owned/skin 全量角色时装数据', 1),
       B('Bypass Gate', 'gate', '跳过 /api/gate 关注三连闸门', 1),
       B('Offline Fallback', 'net', '接口 401 或断网时返回本地伪造响应', 1),
       B('Restore On Disable', 'restore', '关闭时还原被改写的 Account 成员', 1)

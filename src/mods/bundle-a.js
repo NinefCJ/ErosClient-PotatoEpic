@@ -276,7 +276,7 @@ function riseSyncUnlock(){
 }
 register({
   name:'UnLock',
-  desc:'解锁受限武器与外观（Rise 移植）',
+  desc:'解锁受限武器、枪皮与角色时装（帽子/宠物/前缀/披风/皮肤），并广播联机外观',
   cat:'Misc',
   nm:{l:'unlock',ls:'un lock',n:'UnLock',ns:'Un Lock'},
   alias:['解锁','Rise 解锁'],

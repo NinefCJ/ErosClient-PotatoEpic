@@ -57,7 +57,7 @@
 
 `GodMode`（含 **Creative Mode** 直调游戏原生创造模式 + NoClip）、`CreativeInv`、`LevelInfo`、
 `AutoDodge`、`Speed`、`Fly`、`NoClip`、`KillSound` 等。
-ClickGUI 打开键为**右 Shift**（`RightShift`，避开游戏 Tab 比分表与潜行冲突）；开启 `GodMode` 后创背强绑定生效：电脑端按 `G` 打开/关闭创造背包，手机端点右下角「创背」悬浮按钮切换。
+ClickGUI 打开键为**右 Shift**（`RightShift`，避开游戏 Tab 比分表与潜行冲突）；开启 `GodMode` 后创背强绑定生效：电脑端按 `G` 打开/关闭创造背包，手机端点右下角「创背」悬浮按钮切换。`UnLock` 覆盖受限武器、枪皮与角色时装（帽子/宠物/前缀/披风/皮肤），`LoginSpoof` 同步伪造全量时装权威数据。
 
 ### 账号、网络与对抗
 

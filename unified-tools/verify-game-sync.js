@@ -37,7 +37,7 @@ function grab(code, startPat, open, close) {
 
 const game = read('src/extension/erosclient-game.js');
 const netSniff = read('src/mods/bundle-a.js');
-const cosmetic = read('src/mods/bundle-b.js');
+const cosmetic = read('src/modules/unlock.js');
 const gameplay = read('src/mods/gameplay.js');
 const gamesMap = read('src/extension/games-map.js');
 

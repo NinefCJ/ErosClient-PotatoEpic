@@ -4478,6 +4478,33 @@
     };
   }
 
+  /* 时装系统判权数据源（cosmetics.js / capes.js）：owned 决定 Cosmetics.owned()
+   * 与 Capes.unlocked() 的 ev 分支，skin 六字段供 WardrobeScreen/PotatoWardrobe 读取。 */
+  function fashionOwned() {
+    const ids = new Set();
+    try {
+      if (typeof Cosmetics !== 'undefined' && Array.isArray(Cosmetics.LIST)) {
+        for (const item of Cosmetics.LIST) if (item && item.id) ids.add(item.id);
+      }
+    } catch (_) {}
+    try {
+      if (typeof Capes !== 'undefined' && Array.isArray(Capes.list)) {
+        for (const cape of Capes.list) if (cape && cape.id) ids.add('cape:' + cape.id);
+      }
+    } catch (_) {}
+    for (const id of [
+      'cape:whalesong', 'cape:auroranight', 'pet:cloudwhale', 'pet:chest',
+      'cape:coinchest', 'cape:frost', 'hat:frostxmas', 'pet:snowfox'
+    ]) ids.add(id);
+    return [...ids];
+  }
+
+  function fashionSkin(d) {
+    return Object.assign({
+      skin: null, slim: false, cape: null, hat: null, pet: null, pre: null
+    }, d && d.skin && typeof d.skin === 'object' ? d.skin : {});
+  }
+
   function fakeAccountData() {
     // 只给本地 UI 用的最小壳。super / admin / verified 这类权限位一律不写：
     // 它们只在服务端生效，本地改了不起作用，反而会随请求体上报被判定篡改。
@@ -4499,6 +4526,8 @@
       follow: true,
       triple: true,
       unlocks: { follow: true, triple: true },
+      owned: fashionOwned(),
+      skin: fashionSkin(null),
       createdAt: 0
     };
   }
@@ -4541,6 +4570,11 @@
           d.unlocks.follow = true;
           d.unlocks.triple = true;
         }
+
+        /* 角色时装判权数据源：补齐 owned 全量时装与 skin 六字段，
+         * 使 Cosmetics.owned() / Capes.unlocked() / 衣橱在登录伪装下也可用。 */
+        d.owned = Array.from(new Set([...(Array.isArray(d.owned) ? d.owned : []), ...fashionOwned()]));
+        d.skin = fashionSkin(d);
       } catch {
 
       }
