@@ -387,11 +387,12 @@ window.addEventListener('keydown',e=>{
   // 长按的自动重复一律丢掉：以前按住一下就是几十次 keydown，面板开-关-开-关地闪
   if(e.repeat||e.isComposing) return;
   if(!document.getElementById('erosclient-root')) return;
-  const isToggleKey=(e.key==='Tab'||e.code==='Tab'||e.key==='Insert'||e.code==='Insert');
+  const isToggleKey=(e.code==='ShiftRight'||(e.key==='Shift'&&e.location===2));
   if(isToggleKey&&!isTypingEl(document.activeElement)){
     e.preventDefault();
     // 统一走 uiToggle，禁止裸写 S.open：裸写不会同步 data-erosclient-open 和
     // pointer-events，面板关掉之后鼠标还被覆盖层抓着就是这个原因
+    // 右 Shift 兼作 ClickGUI 开关（避开游戏 Tab 比分表 / E 交互键）
     if(!S.binding){ uiToggle(); killHint(); }
     return;
   }
@@ -952,8 +953,9 @@ requestAnimationFrame(frame);
 
     const stored = normalizeCode(key);
 
+    // 右 Shift 已专属 ClickGUI，左右 Shift 必须区分，避免与游戏潜行键互相误触发
     if (stored === 'ShiftLeft' || stored === 'ShiftRight') {
-      return code === 'ShiftLeft' || code === 'ShiftRight';
+      return code === stored;
     }
 
     if (stored === 'ControlLeft' || stored === 'ControlRight') {
@@ -998,7 +1000,7 @@ requestAnimationFrame(frame);
   }
 
   function triggerBound(code) {
-    if (!code || code === 'Tab' || code === 'Escape') {
+    if (!code || code === 'Tab' || code === 'Escape' || code === 'ShiftRight') {
       return;
     }
 
@@ -1576,7 +1578,7 @@ requestAnimationFrame(frame);
       return;
     }
 
-    if (detail.key === 'Tab' || detail.key === 'Insert') {
+    if (detail.key === 'ShiftRight') {
       if (!S.binding && !S.bindBool) {
         toggle();
       }

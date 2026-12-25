@@ -77,7 +77,7 @@ const VERIFY = [
   'verify-mobile-friendly.js', 'verify-game-sync.js',
   'verify-rise-r301.js', 'verify-nextgen-render.js', 'verify-otasign.js',
   'verify-module-health.js', 'verify-v105-hud-mobile.js', 'verify-creativeinv.js',
-  'verify-clickgui-scroll.js'
+  'verify-clickgui-scroll.js', 'verify-keybinds.js'
 ];
 const GEN = [
   'gen-module-catalog.js', 'gen-mobile-lab.js', 'gen-mobile-friendly-lab.js',

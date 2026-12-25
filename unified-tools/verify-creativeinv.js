@@ -1,6 +1,6 @@
 /* 创背（CreativeInv / 创造背包）专项验证。
  *   A. 段表与源码静态断言（用户脚本 / 扩展 ui+game 三路均包含）
- *   B. vm 双帧真实执行：GodMode 强绑定 → 电脑 E 键切换 → 手机按钮切换
+ *   B. vm 双帧真实执行：GodMode 强绑定 → 电脑 G 键切换 → 手机按钮切换
  *      → ClickGUI 打开时屏蔽 → GodMode 关闭自动收起并禁用
  *   C. 已构建产物的扩展与用户脚本取证
  */
@@ -42,10 +42,10 @@ ok('强绑定 GodMode：config 下发 god/uiOpen 且禁用独立开启',
   && src.includes('uiOpen: isUiOpen()') && src.includes('function isGodOn()')
   && src.includes('function syncMirror()') && src.includes('if (!isGodOn()) return false;')
   && src.includes('if (!isGodOn()) {'));
-ok('电脑端 E 键监听（父页 + 游戏帧捕获）',
+ok('电脑端 G 键监听（父页 + 游戏帧捕获）',
   src.includes("window.addEventListener('keydown', (e) => {")
   && src.includes("window.addEventListener('keydown', onGameKey, true)")
-  && src.includes('function onGameKey(e)') && src.includes("'KeyE'")
+  && src.includes('function onGameKey(e)') && src.includes("'KeyG'")
   && src.includes('function toggleOnce()') && src.includes('if (!effectiveGod()) return;'));
 ok('同窗 GodMode 双来源与游戏自带输入框豁免',
   src.includes('function localGodOn()') && src.includes('function effectiveGod()')
@@ -68,7 +68,7 @@ ok('移动 bootstrap 触控样式覆盖创背按钮', bootstrap.includes('#erosc
 ok('全局名白名单收录 __erosclientCreativeInv',
   preamble.includes("'__erosclientCreativeInv'") && guard.includes("'__erosclientCreativeInv'"));
 
-console.log('=== B. 双帧运行时闭环（GodMode 强绑定 + E 键 + 手机按钮） ===');
+console.log('=== B. 双帧运行时闭环（GodMode 强绑定 + G 键 + 手机按钮） ===');
 const PARENT_ORIGIN = 'https://www.bilibili.com';
 const GAME_ORIGIN = 'https://www.bilibilitoy.com';
 const listeners = { parent: [], game: [] };
@@ -165,11 +165,11 @@ vm.runInNewContext(src, makeSandbox(parentWin, true), { filename: 'CreativeInv-p
 vm.runInNewContext(src, makeSandbox(frameWin, false), { filename: 'CreativeInv-game.js' });
 
 function parentTick() { for (const fn of timers.parent.slice()) fn(); }
-function pressE() {
+function pressG() {
   clock += 400;
   let prevented = false;
   deliver('game', 'keydown', {
-    code: 'KeyE', key: 'e', repeat: false, isComposing: false,
+    code: 'KeyG', key: 'g', repeat: false, isComposing: false,
     preventDefault() { prevented = true; }, stopPropagation() {}
   });
   return prevented;
@@ -184,22 +184,22 @@ parentMod.onEnable();
 parentTick();
 ok('GodMode 关闭时 CreativeInv 被拉回 off', parentMod.on === false);
 ok('GodMode 关闭时不自动弹出创造背包', !(gameObj.ui.screen instanceof CreativeScreen));
-ok('GodMode 关闭时按 E 无效', pressE() === false && !(gameObj.ui.screen instanceof CreativeScreen));
+ok('GodMode 关闭时按 G 无效', pressG() === false && !(gameObj.ui.screen instanceof CreativeScreen));
 
-/* 2. GodMode 开启：待命，由 E 键 / 手机按钮呼出 */
+/* 2. GodMode 开启：待命，由 G 键 / 手机按钮呼出 */
 godMod.on = true;
 parentTick();
 ok('GodMode 开启时镜像模块自动跟随 on', parentMod.on === true);
 ok('GodMode 开启仅下发待命状态不自动弹背包', !(gameObj.ui.screen instanceof CreativeScreen));
-ok('电脑端按 E 打开原生创造背包', pressE() === true
+ok('电脑端按 G 打开原生创造背包', pressG() === true
   && gameObj.ui.screen instanceof CreativeScreen && gameObj.ui.screen.laidOut);
-ok('电脑端再按 E 关闭创造背包', pressE() === true && gameObj.ui.screen === null);
-ok('电脑端再按 E 可重复打开', pressE() === true && gameObj.ui.screen instanceof CreativeScreen);
+ok('电脑端再按 G 关闭创造背包', pressG() === true && gameObj.ui.screen === null);
+ok('电脑端再按 G 可重复打开', pressG() === true && gameObj.ui.screen instanceof CreativeScreen);
 
-/* 3. ClickGUI 打开时 E 键不抢占 */
+/* 3. ClickGUI 打开时 G 键不抢占 */
 panelOpen = true;
 parentTick();
-ok('ClickGUI 打开时 E 键不拦截也不切换', pressE() === false
+ok('ClickGUI 打开时 G 键不拦截也不切换', pressG() === false
   && gameObj.ui.screen instanceof CreativeScreen);
 panelOpen = false;
 parentTick();
@@ -221,17 +221,17 @@ parentTick();
 ok('GodMode 关闭自动收起已打开的创造背包', gameObj.ui.screen === null);
 ok('GodMode 关闭后镜像模块自动 off 且按钮入口失效',
   parentMod.on === false && api.enableAndOpen() === false && api.open() === false);
-ok('GodMode 关闭后按 E 无效', pressE() === false && gameObj.ui.screen === null);
+ok('GodMode 关闭后按 G 无效', pressG() === false && gameObj.ui.screen === null);
 
 console.log('=== C. 同窗 userscript 形态与游戏输入框焦点 ===');
 /* userscript 的 UI 链只在游戏 iframe 启动，没有父页 config 发送端；
- * 此时 GodMode 在同窗可见，E 键与手机按钮必须靠 localGodOn() 生效。 */
+ * 此时 GodMode 在同窗可见，G 键与手机按钮必须靠 localGodOn() 生效。 */
 frameLocalGod.on = true;
 gameObj.ui.input = { tagName: 'INPUT', isContentEditable: false };
 frameDoc.activeElement = gameObj.ui.input;
 gameObj.ui.screen = null;
-ok('同窗 GodMode 且焦点在游戏自带输入框时按 E 可打开',
-  pressE() === true && gameObj.ui.screen instanceof CreativeScreen);
+ok('同窗 GodMode 且焦点在游戏自带输入框时按 G 可打开',
+  pressG() === true && gameObj.ui.screen instanceof CreativeScreen);
 const gameApi = frameWin.__erosclientCreativeInv;
 ok('同窗游戏侧公开入口与诊断可用', Boolean(gameApi) && gameApi.mode === 'game'
   && typeof gameApi.diag === 'function' && gameApi.diag().god === true);
@@ -245,7 +245,7 @@ if (fs.existsSync(USER)) {
   const u = fs.readFileSync(USER, 'utf8');
   ok('用户脚本含完整创背实现', u.includes("name: 'CreativeInv'") && u.includes('openDirect(g, new C(g))'));
   ok('用户脚本含手机端创背按钮', u.includes('erosclient-creative-btn') && u.includes('function openOnce()'));
-  ok('用户脚本含 GodMode 强绑定与 E 键', u.includes('function onGameKey(e)')
+  ok('用户脚本含 GodMode 强绑定与 G 键', u.includes('function onGameKey(e)')
     && u.includes('godBound') && u.includes('api.isGodOn')
     && u.includes('function localGodOn()') && u.includes('ae === g.ui.input'));
 } else {
@@ -269,7 +269,7 @@ for (const v of C.VARIANTS) {
   ok(v + ' __bundle-ui.js 含手机端创背按钮与 GodMode 门控', uiJs.includes('erosclient-creative-btn')
     && uiJs.includes('window.__erosclientCreativeInv') && uiJs.includes('api.isGodOn')
     && uiJs.includes("getMod('GodMode')"));
-  ok(v + ' __bundle-game.js 具备游戏侧安装与 E 键', gameJs.includes('openDirect(g, new C(g))')
+  ok(v + ' __bundle-game.js 具备游戏侧安装与 G 键', gameJs.includes('openDirect(g, new C(g))')
     && gameJs.includes("data.module !== 'creativeinv'") && gameJs.includes('function onGameKey(e)')
     && gameJs.includes('godBound') && gameJs.includes('function localGodOn()')
     && gameJs.includes('ae === g.ui.input'));

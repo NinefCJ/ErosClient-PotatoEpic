@@ -94,7 +94,7 @@
 
   const hint = document.createElement('div');
   hint.id = 'hint';
-  hint.textContent = 'Tab';
+  hint.textContent = 'RShift';
   // 提示条必须脱离文档流并挂进 #erosclient-root：裸 div 挂 body 会参与文档流，
   // 把页面撑出一整行、多出滚动条，那块区域还跟着吃鼠标点击。
   hint.style.cssText =
@@ -110,33 +110,45 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
   }
 
+  /* ClickGUI 开关改为右 Shift（RightShift）：避开游戏 Tab 比分表与 E 交互键。
+   * keydown/keyup 都在捕获阶段拦掉，防止游戏 keys.ShiftRight 状态残留卡住潜行。 */
+  function isRightShift(ev) {
+    return ev.code === 'ShiftRight' || (ev.key === 'Shift' && ev.location === 2);
+  }
+
   window.addEventListener('keydown', (event) => {
-    // 长按自动重复直接丢掉：按住 Tab/Insert 不放以前会连发几十次开关，面板看起来就是狂闪
+    // 长按自动重复直接丢掉：按住右 Shift 不放以前会连发几十次开关，面板看起来就是狂闪
     if (event.repeat || event.isComposing) {
       return;
     }
-    const isTab = event.key === 'Tab' || event.code === 'Tab';
-    const isInsert = event.key === 'Insert' || event.code === 'Insert';
-    if (!isTab && !isInsert && event.key !== 'Escape') {
+    const isPanelKey = isRightShift(event);
+    if (!isPanelKey && event.key !== 'Escape') {
       return;
     }
-    // 聊天框/输入框里按 Tab 仍走原生焦点切换，不抢
-    if ((isTab || isInsert) && inTypingTarget(document.activeElement)) {
+    // 聊天框/输入框里按右 Shift 仍走原生输入，不抢
+    if (isPanelKey && inTypingTarget(document.activeElement)) {
       return;
     }
 
-    const keyName = isTab ? 'Tab' : (isInsert ? 'Insert' : event.key);
+    const keyName = isPanelKey ? 'ShiftRight' : event.key;
     const request = new CustomEvent('erosclient:key', {
       detail: { key: keyName, keyCode: event.keyCode, handled: false }
     });
 
     window.dispatchEvent(request);
 
-    // Tab/Insert 兼作 ClickGUI 开关：无论 UI 层是否消费，都要拦掉焦点跳转，避免游戏失焦
-    if (isTab || isInsert || request.detail.handled) {
+    // 右 Shift 兼作 ClickGUI 开关：无论 UI 层是否消费，都要拦掉，避免触发游戏潜行/右探头
+    if (isPanelKey || request.detail.handled) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
+  }, true);
+
+  window.addEventListener('keyup', (event) => {
+    if (!isRightShift(event)) return;
+    if (inTypingTarget(document.activeElement)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }, true);
 })();
 

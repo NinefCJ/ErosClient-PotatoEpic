@@ -24291,7 +24291,7 @@ try{
 
   const hint = document.createElement('div');
   hint.id = 'hint';
-  hint.textContent = 'Tab';
+  hint.textContent = 'RShift';
   // 提示条必须脱离文档流并挂进 #erosclient-root：裸 div 挂 body 会参与文档流，
   // 把页面撑出一整行、多出滚动条，那块区域还跟着吃鼠标点击。
   hint.style.cssText =
@@ -24307,33 +24307,45 @@ try{
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
   }
 
+  /* ClickGUI 开关改为右 Shift（RightShift）：避开游戏 Tab 比分表与 E 交互键。
+   * keydown/keyup 都在捕获阶段拦掉，防止游戏 keys.ShiftRight 状态残留卡住潜行。 */
+  function isRightShift(ev) {
+    return ev.code === 'ShiftRight' || (ev.key === 'Shift' && ev.location === 2);
+  }
+
   window.addEventListener('keydown', (event) => {
-    // 长按自动重复直接丢掉：按住 Tab/Insert 不放以前会连发几十次开关，面板看起来就是狂闪
+    // 长按自动重复直接丢掉：按住右 Shift 不放以前会连发几十次开关，面板看起来就是狂闪
     if (event.repeat || event.isComposing) {
       return;
     }
-    const isTab = event.key === 'Tab' || event.code === 'Tab';
-    const isInsert = event.key === 'Insert' || event.code === 'Insert';
-    if (!isTab && !isInsert && event.key !== 'Escape') {
+    const isPanelKey = isRightShift(event);
+    if (!isPanelKey && event.key !== 'Escape') {
       return;
     }
-    // 聊天框/输入框里按 Tab 仍走原生焦点切换，不抢
-    if ((isTab || isInsert) && inTypingTarget(document.activeElement)) {
+    // 聊天框/输入框里按右 Shift 仍走原生输入，不抢
+    if (isPanelKey && inTypingTarget(document.activeElement)) {
       return;
     }
 
-    const keyName = isTab ? 'Tab' : (isInsert ? 'Insert' : event.key);
+    const keyName = isPanelKey ? 'ShiftRight' : event.key;
     const request = new CustomEvent('erosclient:key', {
       detail: { key: keyName, keyCode: event.keyCode, handled: false }
     });
 
     window.dispatchEvent(request);
 
-    // Tab/Insert 兼作 ClickGUI 开关：无论 UI 层是否消费，都要拦掉焦点跳转，避免游戏失焦
-    if (isTab || isInsert || request.detail.handled) {
+    // 右 Shift 兼作 ClickGUI 开关：无论 UI 层是否消费，都要拦掉，避免触发游戏潜行/右探头
+    if (isPanelKey || request.detail.handled) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
+  }, true);
+
+  window.addEventListener('keyup', (event) => {
+    if (!isRightShift(event)) return;
+    if (inTypingTarget(document.activeElement)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }, true);
 })();
 
@@ -35428,7 +35440,7 @@ function drawMusic(dt){
     if(MP.toastT&&performance.now()-MP.toastT>2400){ MP.toast=''; MP.toastT=0; }
     return;
   }
-  // 与 GUI 互斥：GUI 被 Tab 打开时收起播放器
+  // 与 GUI 互斥：GUI 被右 Shift 打开时收起播放器
   if(MP.open&&S.open) mpClose();
 
   const A=MP.openAnim;
@@ -51769,7 +51781,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
   /* ── GodMode：帧内拦截兜底 ─────────────────────────────────────────── */
   REG({
     name: 'GodMode',
-    desc: '血量、伤害、击退、死亡、落地、燃烧、虚空逐个拦；也可直接切到游戏原生创造模式（不走逐帧拦截）。开启后电脑按 E、手机点「创背」按钮呼出创造背包。',
+    desc: '血量、伤害、击退、死亡、落地、燃烧、虚空逐个拦；也可直接切到游戏原生创造模式（不走逐帧拦截）。开启后电脑按 G、手机点「创背」按钮呼出创造背包。',
     cat: 'Player',
     settings: [
       B('Net Lock', 'net', '接管联机包通道，关掉 LoginSpoof 也能单开', 1),
@@ -56914,7 +56926,7 @@ try{
   /* 同窗直接读 GodMode 状态，不依赖 postMessage config。
    * userscript 的 UI 链只在游戏 iframe 启动（_shell-mid 顶层 return），
    * 此时父页 config 发送端根本不存在；游戏帧必须能本地判定 GodMode，
-   * 否则 godBound 永远为 false，E 键与手机按钮都失效。 */
+   * 否则 godBound 永远为 false，G 键与手机按钮都失效。 */
   function localGodOn() {
     try {
       if (typeof getMod === 'function') {
@@ -57035,7 +57047,7 @@ try{
   register({
     game: 'potatoepic',
     name: 'CreativeInv',
-    desc: '绑定 GodMode：开启上帝模式后，电脑按 E、手机点「创背」按钮即可打开/关闭创造背包。',
+    desc: '绑定 GodMode：开启上帝模式后，电脑按 G、手机点「创背」按钮即可打开/关闭创造背包。',
     cat: 'Player',
     nm: { l: 'creativeinv', ls: 'creative inv', n: 'CreativeInv', ns: 'Creative Inv' },
     disp: '',
@@ -57054,7 +57066,7 @@ try{
 
   setInterval(() => { syncMirror(); syncConfig(); }, 250);
 
-  /* 手机端悬浮按钮与电脑端 E 键的统一入口：仅 GodMode 开启时生效，
+  /* 手机端悬浮按钮与电脑端 G 键的统一入口：仅 GodMode 开启时生效，
    * 发送一次性 open 命令，由游戏帧做打开/关闭切换。 */
   function sendOpen() {
     if (!isGodOn()) return false;
@@ -57091,12 +57103,12 @@ try{
     })
   };
 
-  /* 电脑端 E 键：焦点在父页文档时直接发 open 命令；焦点在游戏 iframe 内时
+  /* 电脑端 G 键：焦点在父页文档时直接发 open 命令；焦点在游戏 iframe 内时
    * 由游戏帧自己的 keydown 监听接手（iframe 内的按键不会冒泡到父页）。 */
   window.addEventListener('keydown', (e) => {
     if (!isGodOn() || isUiOpen()) return;
     if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-    if ((e.code || '') !== 'KeyE' && String(e.key || '').toLowerCase() !== 'e') return;
+    if ((e.code || '') !== 'KeyG' && String(e.key || '').toLowerCase() !== 'g') return;
     if (isTyping()) return;
 
     try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
@@ -57129,7 +57141,7 @@ try{
     }
 
     /* 强绑定下 GodMode 仍是总开关，背包打开/关闭不收起 GodMode 与镜像模块，
-     * 保证 E 键和手机端「创背」按钮可持续使用。 */
+     * 保证 G 键和手机端「创背」按钮可持续使用。 */
     syncConfig(true);
   });
 
@@ -57774,13 +57786,13 @@ try{
     }
 
     /* 跨帧 config 与同窗 GodMode 双来源：userscript 只在游戏 iframe 启动 UI 链，
-     * 没有父页发 config，必须能读同窗 GodMode，否则 E 键永远失效。 */
+     * 没有父页发 config，必须能读同窗 GodMode，否则 G 键永远失效。 */
     function effectiveGod() {
       return godBound || localGodOn();
     }
 
     /* 强绑定 GodMode：只更新待命状态，不再「开关一开就自动弹背包」；
-     * 呼出统一走电脑端 E 键或手机端「创背」按钮。GodMode 关闭时自动收起。 */
+     * 呼出统一走电脑端 G 键或手机端「创背」按钮。GodMode 关闭时自动收起。 */
     function setEnabled(next, god, panelOpen) {
       const local = localGodOn();
       godBound = Boolean(god) || local;
@@ -57807,7 +57819,7 @@ try{
       }
     }
 
-    /* E 键 / 手机按钮统一切换：背包已打开时按一次关闭，否则打开。 */
+    /* G 键 / 手机按钮统一切换：背包已打开时按一次关闭，否则打开。 */
     function toggleOnce() {
       const g = game();
 
@@ -57819,13 +57831,13 @@ try{
       openOnce();
     }
 
-    /* 游戏 iframe 内的 E 键不会冒泡到父文档，因此在游戏帧捕获阶段直接接手；
+    /* 游戏 iframe 内的 G 键不会冒泡到父文档，因此在游戏帧捕获阶段直接接手；
      * 仅在 GodMode 开启、ClickGUI 关闭、对局中且非输入态时拦截。
      * 游戏常把焦点留在自带的 g.ui.input 上（聊天/按键采集），不能把它当文本输入排除。 */
     function onGameKey(e) {
       if (!effectiveGod() || uiOpen) return;
       if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-      if ((e.code || '') !== 'KeyE' && String(e.key || '').toLowerCase() !== 'e') return;
+      if ((e.code || '') !== 'KeyG' && String(e.key || '').toLowerCase() !== 'g') return;
 
       const g = game();
 
@@ -58661,11 +58673,12 @@ window.addEventListener('keydown',e=>{
   // 长按的自动重复一律丢掉：以前按住一下就是几十次 keydown，面板开-关-开-关地闪
   if(e.repeat||e.isComposing) return;
   if(!document.getElementById('erosclient-root')) return;
-  const isToggleKey=(e.key==='Tab'||e.code==='Tab'||e.key==='Insert'||e.code==='Insert');
+  const isToggleKey=(e.code==='ShiftRight'||(e.key==='Shift'&&e.location===2));
   if(isToggleKey&&!isTypingEl(document.activeElement)){
     e.preventDefault();
     // 统一走 uiToggle，禁止裸写 S.open：裸写不会同步 data-erosclient-open 和
     // pointer-events，面板关掉之后鼠标还被覆盖层抓着就是这个原因
+    // 右 Shift 兼作 ClickGUI 开关（避开游戏 Tab 比分表 / E 交互键）
     if(!S.binding){ uiToggle(); killHint(); }
     return;
   }
@@ -59226,8 +59239,9 @@ requestAnimationFrame(frame);
 
     const stored = normalizeCode(key);
 
+    // 右 Shift 已专属 ClickGUI，左右 Shift 必须区分，避免与游戏潜行键互相误触发
     if (stored === 'ShiftLeft' || stored === 'ShiftRight') {
-      return code === 'ShiftLeft' || code === 'ShiftRight';
+      return code === stored;
     }
 
     if (stored === 'ControlLeft' || stored === 'ControlRight') {
@@ -59272,7 +59286,7 @@ requestAnimationFrame(frame);
   }
 
   function triggerBound(code) {
-    if (!code || code === 'Tab' || code === 'Escape') {
+    if (!code || code === 'Tab' || code === 'Escape' || code === 'ShiftRight') {
       return;
     }
 
@@ -59850,7 +59864,7 @@ requestAnimationFrame(frame);
       return;
     }
 
-    if (detail.key === 'Tab' || detail.key === 'Insert') {
+    if (detail.key === 'ShiftRight') {
       if (!S.binding && !S.bindBool) {
         toggle();
       }

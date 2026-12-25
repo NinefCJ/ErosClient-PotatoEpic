@@ -24,7 +24,7 @@ try{
   /* 同窗直接读 GodMode 状态，不依赖 postMessage config。
    * userscript 的 UI 链只在游戏 iframe 启动（_shell-mid 顶层 return），
    * 此时父页 config 发送端根本不存在；游戏帧必须能本地判定 GodMode，
-   * 否则 godBound 永远为 false，E 键与手机按钮都失效。 */
+   * 否则 godBound 永远为 false，G 键与手机按钮都失效。 */
   function localGodOn() {
     try {
       if (typeof getMod === 'function') {
@@ -145,7 +145,7 @@ try{
   register({
     game: 'potatoepic',
     name: 'CreativeInv',
-    desc: '绑定 GodMode：开启上帝模式后，电脑按 E、手机点「创背」按钮即可打开/关闭创造背包。',
+    desc: '绑定 GodMode：开启上帝模式后，电脑按 G、手机点「创背」按钮即可打开/关闭创造背包。',
     cat: 'Player',
     nm: { l: 'creativeinv', ls: 'creative inv', n: 'CreativeInv', ns: 'Creative Inv' },
     disp: '',
@@ -164,7 +164,7 @@ try{
 
   setInterval(() => { syncMirror(); syncConfig(); }, 250);
 
-  /* 手机端悬浮按钮与电脑端 E 键的统一入口：仅 GodMode 开启时生效，
+  /* 手机端悬浮按钮与电脑端 G 键的统一入口：仅 GodMode 开启时生效，
    * 发送一次性 open 命令，由游戏帧做打开/关闭切换。 */
   function sendOpen() {
     if (!isGodOn()) return false;
@@ -201,12 +201,12 @@ try{
     })
   };
 
-  /* 电脑端 E 键：焦点在父页文档时直接发 open 命令；焦点在游戏 iframe 内时
+  /* 电脑端 G 键：焦点在父页文档时直接发 open 命令；焦点在游戏 iframe 内时
    * 由游戏帧自己的 keydown 监听接手（iframe 内的按键不会冒泡到父页）。 */
   window.addEventListener('keydown', (e) => {
     if (!isGodOn() || isUiOpen()) return;
     if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-    if ((e.code || '') !== 'KeyE' && String(e.key || '').toLowerCase() !== 'e') return;
+    if ((e.code || '') !== 'KeyG' && String(e.key || '').toLowerCase() !== 'g') return;
     if (isTyping()) return;
 
     try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
@@ -239,7 +239,7 @@ try{
     }
 
     /* 强绑定下 GodMode 仍是总开关，背包打开/关闭不收起 GodMode 与镜像模块，
-     * 保证 E 键和手机端「创背」按钮可持续使用。 */
+     * 保证 G 键和手机端「创背」按钮可持续使用。 */
     syncConfig(true);
   });
 
@@ -884,13 +884,13 @@ try{
     }
 
     /* 跨帧 config 与同窗 GodMode 双来源：userscript 只在游戏 iframe 启动 UI 链，
-     * 没有父页发 config，必须能读同窗 GodMode，否则 E 键永远失效。 */
+     * 没有父页发 config，必须能读同窗 GodMode，否则 G 键永远失效。 */
     function effectiveGod() {
       return godBound || localGodOn();
     }
 
     /* 强绑定 GodMode：只更新待命状态，不再「开关一开就自动弹背包」；
-     * 呼出统一走电脑端 E 键或手机端「创背」按钮。GodMode 关闭时自动收起。 */
+     * 呼出统一走电脑端 G 键或手机端「创背」按钮。GodMode 关闭时自动收起。 */
     function setEnabled(next, god, panelOpen) {
       const local = localGodOn();
       godBound = Boolean(god) || local;
@@ -917,7 +917,7 @@ try{
       }
     }
 
-    /* E 键 / 手机按钮统一切换：背包已打开时按一次关闭，否则打开。 */
+    /* G 键 / 手机按钮统一切换：背包已打开时按一次关闭，否则打开。 */
     function toggleOnce() {
       const g = game();
 
@@ -929,13 +929,13 @@ try{
       openOnce();
     }
 
-    /* 游戏 iframe 内的 E 键不会冒泡到父文档，因此在游戏帧捕获阶段直接接手；
+    /* 游戏 iframe 内的 G 键不会冒泡到父文档，因此在游戏帧捕获阶段直接接手；
      * 仅在 GodMode 开启、ClickGUI 关闭、对局中且非输入态时拦截。
      * 游戏常把焦点留在自带的 g.ui.input 上（聊天/按键采集），不能把它当文本输入排除。 */
     function onGameKey(e) {
       if (!effectiveGod() || uiOpen) return;
       if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-      if ((e.code || '') !== 'KeyE' && String(e.key || '').toLowerCase() !== 'e') return;
+      if ((e.code || '') !== 'KeyG' && String(e.key || '').toLowerCase() !== 'g') return;
 
       const g = game();
 

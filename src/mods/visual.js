@@ -3714,7 +3714,7 @@ function drawMusic(dt){
     if(MP.toastT&&performance.now()-MP.toastT>2400){ MP.toast=''; MP.toastT=0; }
     return;
   }
-  // 与 GUI 互斥：GUI 被 Tab 打开时收起播放器
+  // 与 GUI 互斥：GUI 被右 Shift 打开时收起播放器
   if(MP.open&&S.open) mpClose();
 
   const A=MP.openAnim;

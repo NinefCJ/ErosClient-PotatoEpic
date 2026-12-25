@@ -17,11 +17,11 @@
 - ArrayList 逐行 CJK 字形补偿（`alLineFs`，中文/假名/韩文行 ×1.18）与跨 iOS/Android/Windows 的中文字体回退链。
 - 父帧统一 `Only In Game` 门控 `window.__erosHudInGame` 与游戏心跳 `playing` 字段，大厅与心跳过期自动收起叠加层。
 - 平板/iPad 判定 `EROSCLIENT_TABLET`、iOS 安全区探针与页签条安全区高度自适应。
-- `verify-v105-hud-mobile.js`、`verify-creativeinv.js`、`verify-clickgui-scroll.js` 专项验证纳入一键流水线（创背含双帧闭环与手机端按钮取证，滚动含 8 主题方向验证与 Fatality 拖动闭环）。
+- `verify-v105-hud-mobile.js`、`verify-creativeinv.js`、`verify-clickgui-scroll.js`、`verify-keybinds.js` 专项验证纳入一键流水线（创背含双帧闭环与手机端按钮取证，滚动含 8 主题方向验证与 Fatality 拖动闭环，按键含右 Shift/G 键验证）。
 - 源码仓库内新增 `dist/` 发布副本：当前版本 11 个发布资产与 `SHA256SUMS.txt` 纳入版本控制，与 GitHub Release 逐字节一致。
 - Fatality 按住内容区上下拖动滚动（`FT_STATE.listDrag`）；Rise / NextGen 桌面鼠标拖动滚动。
 - 手机端创背打开按钮 `#erosclient-creative-btn`：绑定 `GodMode`，上帝模式开启且存在游戏帧时显示在 `E` 悬浮球上方，点击切换原生创造背包，跟随悬浮球拖动定位，click/touchend 共享 400ms 去抖。
-- 电脑端按 `E` 键直接打开/关闭创造背包（父页与游戏帧捕获阶段双端接管，仅 GodMode 开启、ClickGUI 关闭、对局中且非输入态时生效）。
+- 电脑端按 `G` 键直接打开/关闭创造背包（父页与游戏帧捕获阶段双端接管，仅 GodMode 开启、ClickGUI 关闭、对局中且非输入态时生效）。
 
 ### [-] 删除的功能
 - 移除 `erosclient.al.v5` 旧迁移标记，升级为 `v6` 并清理独立字号键残留的历史默认值 0.5 / 0.8 / 0.85。
@@ -35,11 +35,12 @@
 - 创背 `CreativeInv` 拆为独立段并纳入 `userscript` / 扩展 `ui` / 扩展 `game` 三段，补齐 Chrome/MV3、MV2、Firefox Mobile 扩展版此前完全缺失的创造背包功能；游戏帧改为自承载 `postMessage` 配置与一次性 `open` 命令，不再依赖 `window.ErosClientGame` 桥，父页帧路由改用 `ErosClientGames.isGameFrame`，`opened` 回执按真实父 origin 发送。
 - 创背与 `GodMode` 强绑定：`GodMode` 为唯一总开关，`CreativeInv` 面板项作为镜像自动跟随；config 增加 `god` / `uiOpen` 门控，GodMode 关闭时自动收起已打开的创造背包并禁用 `E` 键与手机按钮；打开背包后不再收起开关，可反复切换。
 - 修复电脑端 `E` 键无响应：userscript 同窗形态新增 `localGodOn()` 双来源判定（不再依赖并不存在的父页 config 通道）；游戏自带 `g.ui.input` 不再被误判为文本输入态；游戏帧补挂 `__erosclientCreativeInv` 入口与 `diag()` 诊断；帧判定统一走 `ErosClientGames.isGameFrameLocation`。
-- `verify-creativeinv.js` 扩展至 53 PASS，覆盖 GodMode 强绑定、`E` 键开关、同窗 userscript 形态与游戏输入框焦点、ClickGUI 屏蔽与手机按钮切换。
+- `verify-creativeinv.js` 扩展至 53 PASS，覆盖 GodMode 强绑定、`G` 键开关、同窗 userscript 形态与游戏输入框焦点、ClickGUI 屏蔽与手机按钮切换。
+- 按键绑定调整以避开游戏冲突：ClickGUI 开关由 `Tab`/`Insert` 改为**右 Shift**（`RightShift`），捕获阶段同时拦截 `keydown`/`keyup` 防止游戏 `keys.ShiftRight` 状态残留，模块键位绑定精确区分左右 Shift；创造背包按键由 `E` 改为 `G`。新增 `verify-keybinds.js`（27 PASS）纳入一键流水线。
 - 修复默认 `Fatality` 主题 ClickGUI 滑不动：统一 `__scrollDispatch(delta, s)` 符号约定（`delta > 0` 为向下浏览），按各主题 scroll 存储方向分派；滑条拖动 `FT_STATE.drag` 与标题栏拖窗口 `FT_STATE.winDrag` 优先，位移超过 3px 才作废点击。
 - NextGen 滚动出口独立为 `window.__erosNextGenScrollBy`，不再覆写 `window.__erosRiseScrollBy`；`__dragBusy()` 纳入 `FT_STATE.winDrag` 与 `__erosRiseDragBusy()`，避免拖窗口/调值被抢滚动。
 - 一键流水线扩为 `build → pack → smoke → verify → dist → doctor`：每次构建自动同步当前版本发布资产进 `dist/` 并精确清理过期副本，`doctor` 增加 `dist/` SHA256 一致性自检；支持 `node unified-tools/build.js dist` 单独执行。
-- 一键验证基线扩至 46 个脚本，全量 0 FAIL，`doctor` OK；216 运行时模块 0 无执行体、0 段加载异常。
+- 一键验证基线扩至 47 个脚本，全量 0 FAIL，`doctor` OK；216 运行时模块 0 无执行体、0 段加载异常。
 
 ---
 
