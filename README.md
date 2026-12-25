@@ -151,12 +151,13 @@ Firefox 写入独立 profile 解除本地签名校验并打开 `about:debugging`
 # 一键入口：Windows 双击 build-all.bat（或 erosclient-unified/build.bat 兼容入口）
 #           Git Bash / macOS / Linux 执行 ./build-all.sh
 # 等价统一 CLI（一个脚本构建/验证/打包所有版本）：
-node unified-tools/build.js all                     # build → pack → smoke → verify → doctor
+node unified-tools/build.js all                     # build → pack → smoke → verify → dist → doctor
 node unified-tools/build.js all --version 1.0.5     # 指定版本跑完整流水线
 node unified-tools/build.js build                   # 仅构建当前版本（erosclient-1.0.5/）
 node unified-tools/build.js pack                    # 打 All-Plugins 包并生成安装器
-node unified-tools/build.js verify                  # 全套验证（44 脚本）
-node unified-tools/build.js doctor                  # 版本一致性/硬编码/产物完整性自检
+node unified-tools/build.js dist                    # 把当前版本 11 个发布资产同步进源码仓库 dist/
+node unified-tools/build.js verify                  # 全套验证（46 脚本）
+node unified-tools/build.js doctor                  # 版本一致性/硬编码/产物与 dist 副本自检
 node unified-tools/build.js list                    # 列出本地版本产物
 # 也可单独调用（均从 lib/config.js 派生版本，无硬编码）：
 node unified-tools/build-unified.js     # 产出 erosclient-1.0.5/
@@ -182,7 +183,13 @@ node unified-tools/verify-build-cli.js # 统一工具链：单一版本源/CLI/�
 node unified-tools/audit-dups.js        # 重名/同 id 审计
 node unified-tools/pack-all-plugins.js  # 打根目录 All-Plugins 包
 node unified-tools/gen-installer.js     # 生成一键安装器 zip / ps1 / sh / bat
+node unified-tools/stage-dist.js        # 同步当前版本发布资产到 dist/ 并生成 SHA256SUMS.txt
 ```
+
+**源码仓库内发布副本**：每次一键构建都会自动把当前版本的 11 个发布资产
+（双 userscript + 四端扩展包 + All.zip + 四项安装器）同步到 `dist/`，
+并生成 `dist/SHA256SUMS.txt`。该目录纳入版本控制，与 GitHub Release 资产逐字节一致；
+升版本时由 `stage-dist.js` 精确替换旧副本，`doctor` 对 `dist/` 做 SHA256 一致性自检。
 
 Windows 直接双击根目录 `build-all.bat`；`erosclient-unified/build.bat` 作为兼容入口委托同一条一键流水线。
 
@@ -203,8 +210,8 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 # 浏览器内实测后台桥接：artifacts/browser/bridge-lab/index.html（需放进扩展目录后加载）
 ```
 
-**当前基线**：一键流水线 `build → pack → smoke → verify → doctor` 全绿，
-35 个验证脚本 0 FAIL，doctor OK；`verify-rise-lowend.js` 的 CRLF 脆弱断言已修复并从 KNOWN-LEGACY 清单移除。
+**当前基线**：一键流水线 `build → pack → smoke → verify → dist → doctor` 全绿，
+46 个验证脚本 0 FAIL，doctor OK；`verify-rise-lowend.js` 的 CRLF 脆弱断言已修复并从 KNOWN-LEGACY 清单移除。
 真机联网抓包与扩展后台实测的操作步骤见
 [`1.0.1-真实环境验证指南`](erosclient-docs/1.0.1-真实环境验证指南.md)。
 
@@ -223,6 +230,7 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 │   ├── mods/                    面板侧模块声明
 │   ├── modules/                 独立下发的模块文件（复制到扩展根目录）
 │   └── ui/                      boot / 设置 / 主循环
+├── dist/                        当前版本发布资产副本（随构建自动同步，含 SHA256SUMS.txt）
 ├── build-all.bat / build-all.sh 一键双击入口（委托统一 CLI）
 ├── erosclient-unified/build.bat 兼容入口（委托根目录 build-all.bat）
 ├── erosclient-unified/tools/
@@ -230,7 +238,8 @@ node unified-tools/analyze-net-dump.js capture.json --out report.md
 │   └── build-manifest.json      上次构建的段清单
 ├── unified-tools/               构建 / 验证 / 冒烟 / 审计 / 合并 / 打包 / 安装器生成
 │   ├── lib/config.js            版本与产物路径的唯一派生配置
-│   ├── build.js                 统一调度 CLI（all / doctor / list ...）
+│   ├── build.js                 统一调度 CLI（all / dist / doctor / list ...）
+│   ├── stage-dist.js            发布资产同步进仓库 dist/ 并生成 SHA256SUMS.txt
 │   └── gen-installer.js         零基础自动安装器生成器
 └── erosclient-docs/               版本说明、接口清单、逆向分析
 ```

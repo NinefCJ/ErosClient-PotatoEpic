@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 echo "============================================================"
 echo "  ErosClient - One-Key Build + Verify"
-echo "  Pipeline: build -> pack -> smoke -> verify -> doctor"
+echo "  Pipeline: build -> pack -> smoke -> verify -> dist -> doctor"
 echo "============================================================"
 
 if ! command -v node >/dev/null 2>&1; then

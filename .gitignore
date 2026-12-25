@@ -48,3 +48,7 @@ Thumbs.db
 # 动态审计输出与安装器临时测试目录（artifacts/browser 下的实验室与截图保留）
 artifacts/*.json
 artifacts/installer-test*/
+
+# 源码仓库内随每次构建同步的当前版本发布副本（由 unified-tools/stage-dist.js 维护）
+!dist/
+!dist/**

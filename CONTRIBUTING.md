@@ -14,7 +14,7 @@
 ```bash
 git clone https://github.com/NinefCJ/ErosClient-PotatoEpic.git
 cd ErosClient-PotatoEpic
-node unified-tools/build.js all         # 一键跑完 build → pack → smoke → verify → doctor
+node unified-tools/build.js all         # 一键跑完 build → pack → smoke → verify → dist → doctor
 ```
 
 Windows 可直接双击根目录 `build-all.bat`（Git Bash / macOS / Linux 用 `./build-all.sh`）；
@@ -104,7 +104,7 @@ window.__erosclientDeep.onDraw((ctx, g) => {
 ### 3.5 加完自检
 
 - 在 `unified-tools/verify-unified.js` 的模块名列表里加一行断言；
-- 跑 `node unified-tools/build.js all`（一键 build → pack → smoke → verify → doctor）；
+- 跑 `node unified-tools/build.js all`（一键 build → pack → smoke → verify → dist → doctor）；
 - 确认 `audit-dups.js` 没有重名、`doctor` 无硬编码残留。
 
 ---

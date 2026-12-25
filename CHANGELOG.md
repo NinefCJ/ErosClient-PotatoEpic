@@ -18,6 +18,7 @@
 - 父帧统一 `Only In Game` 门控 `window.__erosHudInGame` 与游戏心跳 `playing` 字段，大厅与心跳过期自动收起叠加层。
 - 平板/iPad 判定 `EROSCLIENT_TABLET`、iOS 安全区探针与页签条安全区高度自适应。
 - `verify-v105-hud-mobile.js`、`verify-creativeinv.js`、`verify-clickgui-scroll.js` 专项验证纳入一键流水线（创背含双帧闭环与手机端按钮取证，滚动含 8 主题方向验证与 Fatality 拖动闭环）。
+- 源码仓库内新增 `dist/` 发布副本：当前版本 11 个发布资产与 `SHA256SUMS.txt` 纳入版本控制，与 GitHub Release 逐字节一致。
 - Fatality 按住内容区上下拖动滚动（`FT_STATE.listDrag`）；Rise / NextGen 桌面鼠标拖动滚动。
 - 手机端创背打开按钮 `#erosclient-creative-btn`：`CreativeInv` 功能开启且存在游戏帧时显示在 `E` 悬浮球上方，点击直接呼出原生创造背包，跟随悬浮球拖动定位，click/touchend 共享 400ms 去抖。
 
@@ -32,6 +33,7 @@
 - 创背 `CreativeInv` 拆为独立段并纳入 `userscript` / 扩展 `ui` / 扩展 `game` 三段，补齐 Chrome/MV3、MV2、Firefox Mobile 扩展版此前完全缺失的创造背包功能；游戏帧改为自承载 `postMessage` 配置与一次性 `open` 命令，不再依赖 `window.ErosClientGame` 桥，父页帧路由改用 `ErosClientGames.isGameFrame`，`opened` 回执按真实父 origin 发送。
 - 修复默认 `Fatality` 主题 ClickGUI 滑不动：统一 `__scrollDispatch(delta, s)` 符号约定（`delta > 0` 为向下浏览），按各主题 scroll 存储方向分派；滑条拖动 `FT_STATE.drag` 与标题栏拖窗口 `FT_STATE.winDrag` 优先，位移超过 3px 才作废点击。
 - NextGen 滚动出口独立为 `window.__erosNextGenScrollBy`，不再覆写 `window.__erosRiseScrollBy`；`__dragBusy()` 纳入 `FT_STATE.winDrag` 与 `__erosRiseDragBusy()`，避免拖窗口/调值被抢滚动。
+- 一键流水线扩为 `build → pack → smoke → verify → dist → doctor`：每次构建自动同步当前版本发布资产进 `dist/` 并精确清理过期副本，`doctor` 增加 `dist/` SHA256 一致性自检；支持 `node unified-tools/build.js dist` 单独执行。
 - 一键验证基线扩至 46 个脚本，全量 0 FAIL，`doctor` OK；216 运行时模块 0 无执行体、0 段加载异常。
 
 ---

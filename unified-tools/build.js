@@ -6,10 +6,11 @@
  * 命令：
  *   build [opts]    构建当前版本全部产物（user.js / mobile / 4 扩展包 / All.zip）
  *   pack            打 All-Plugins 包（需先 build）
+ *   dist, stage-dist 把当前版本 11 个发布资产同步进源码仓库 dist/（含 SHA256SUMS.txt）
  *   verify [name]   跑全套验证（或只跑名字含 name 的单个脚本）
  *   smoke           源码级行为冒烟（不依赖产物）
  *   gen [name]      生成 lab / 模块目录等展示产物
- *   all, onekey     一键完整流水线：build → pack → smoke → verify → doctor → 汇总
+ *   all, onekey     一键完整流水线：build → pack → smoke → verify → dist → doctor → 汇总
  *   list            列出本地产物版本与状态
  *   doctor          自检：版本一致性 / 硬编码残留 / 产物完整性
  *
@@ -23,6 +24,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const TOOLS = __dirname;
@@ -96,6 +98,11 @@ function cmdPack(version) {
   return run('gen-installer.js', [], childEnv(version));
 }
 
+function cmdDist(version) {
+  console.log('[dist] stage into source repo, version = ' + C.normalizeVersion(version || C.VERSION));
+  return run('stage-dist.js', [], childEnv(version));
+}
+
 /* 已知历史失败清单：断言对源码行/空白敏感的历史遗留项。
  * verify-rise-lowend.js 的 CRLF/LF 脆弱断言已修复（归一换行符后比对），
  * 现已全通过，故从清单移除，恢复验证完整性。当前无 known-legacy 项。 */
@@ -167,6 +174,9 @@ function cmdAll(version) {
   code = cmdVerify(version, null);
   steps.push(['verify', code]);
   if (code) return summarizePipeline(steps, t0, code);
+  code = cmdDist(version);
+  steps.push(['dist', code]);
+  if (code) return summarizePipeline(steps, t0, code);
   code = cmdDoctor();
   steps.push(['doctor', code]);
   return summarizePipeline(steps, t0, code);
@@ -222,6 +232,30 @@ function cmdDoctor() {
   ]);
   for (const f of need) ok(path.basename(f), fs.existsSync(f));
 
+  console.log('[doctor] 仓库内构建副本一致性（dist/）');
+  const distDir = path.join(C.ROOT, 'dist');
+  const sumsFile = path.join(distDir, 'SHA256SUMS.txt');
+  const sums = new Map();
+  if (fs.existsSync(sumsFile)) {
+    for (const line of fs.readFileSync(sumsFile, 'utf8').split('\n')) {
+      const m = /^([a-f0-9]{64})\s+(\S+)$/.exec(line.trim());
+      if (m) sums.set(m[2], m[1]);
+    }
+  }
+  ok('dist/SHA256SUMS.txt 存在且含全部资产', sums.size === need.length);
+  const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+  for (const f of need) {
+    const dst = path.join(distDir, path.basename(f));
+    const name = path.basename(f);
+    ok('dist/' + name, fs.existsSync(f) && fs.existsSync(dst)
+      && sha(f) === sha(dst) && sums.get(name) === sha(f));
+  }
+  const stale = fs.existsSync(distDir)
+    ? fs.readdirSync(distDir).filter((n) => n !== 'SHA256SUMS.txt' && !need.some((f) => path.basename(f) === n))
+    : [];
+  ok('dist/ 无过期资产副本', stale.length === 0);
+  if (stale.length) console.log('        ' + stale.join(', '));
+
   console.log('[doctor] 外围设施一致性');
   const rootRead = (f) => {
     const p = path.join(C.ROOT, f);
@@ -272,6 +306,8 @@ function main() {
   switch (a.cmd) {
     case 'build': code = cmdBuild(a.version); break;
     case 'pack': code = cmdPack(a.version); break;
+    case 'dist':
+    case 'stage-dist': code = cmdDist(a.version); break;
     case 'verify': code = cmdVerify(a.version, a.filter); break;
     case 'smoke': code = cmdSmoke(env); break;
     case 'gen': code = cmdGen(a.version, a.filter); break;

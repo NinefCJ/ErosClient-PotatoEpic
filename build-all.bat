@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 echo ============================================================
 echo   ErosClient - One-Key Build + Verify
-echo   Pipeline: build -^> pack -^> smoke -^> verify -^> doctor
+echo   Pipeline: build -^> pack -^> smoke -^> verify -^> dist -^> doctor
 echo ============================================================
 
 where node >nul 2>nul
