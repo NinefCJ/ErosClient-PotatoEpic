@@ -50,6 +50,8 @@ canvas.addEventListener('contextmenu',e=>{
 });
 /* ============ 触屏：单指拖动滚动分类卡片，双指不抢第一根手指 ============ */
 let __touchScroll=null;
+/* 桌面鼠标拖动滚动（仅 Rise/NextGen；Fatality 在自己绘制里处理以避开滑条/窗口拖动） */
+let __mouseScroll=null;
 function __globalFromClient(cx,cy){
   const s=Math.max(0.0001,S.inScale*K);
   return {gx:CX+(cx-CX)/s, gy:CY+(cy-CY)/s};
@@ -65,11 +67,26 @@ canvas.addEventListener('pointerdown',e=>{
   const b=e.button===2?1:(e.button===1?2:0);
   S.mx=e.clientX; S.my=e.clientY;
   S.down[b]=true; S.clicked[b]=true;
+  __mouseScroll = b === 0 ? { y: e.clientY, startY: e.clientY, active: false, style: __cgStyleIdx() } : null;
   if(b===1){ S.__rightDown=true; S.__rightDownAt=performance.now(); }
   try{canvas.setPointerCapture(e.pointerId);}catch(_){}
 });
 window.addEventListener('pointermove',e=>{
   S.mx=e.clientX; S.my=e.clientY;
+  if (__mouseScroll && S.down[0] && S.open && (__mouseScroll.style === 7 || __mouseScroll.style === 8)) {
+    const dy = e.clientY - __mouseScroll.y;
+    __mouseScroll.y = e.clientY;
+    if (!__mouseScroll.active && Math.abs(e.clientY - __mouseScroll.startY) > 8 && !__dragBusy()) {
+      __mouseScroll.active = true;
+      S.down[0] = false; S.clicked[0] = false;
+      try { clearAllDrag(); } catch (_) {}
+    }
+    if (__mouseScroll.active) {
+      const s = Math.max(0.0001, S.inScale * K);
+      __scrollDispatch(-dy / s, s);
+      return;
+    }
+  }
   if(!__touchScroll) return;
   const cp=S.cats&&S.cats[__touchScroll.i];
   if(!cp) return;
@@ -86,7 +103,7 @@ window.addEventListener('pointermove',e=>{
   cp.yOffset=v;
 });
 window.addEventListener('pointerup',e=>{
-  __touchScroll=null;
+  __touchScroll=null; __mouseScroll=null;
   const b=e.button===2?1:(e.button===1?2:0);
   if(b!==0&&b!==1&&b!==2){
     /* 某些嵌入环境 pointerup 的 button 为 -1/undefined；只按 b 清会漏掉
@@ -100,7 +117,7 @@ window.addEventListener('pointerup',e=>{
   if(!S.down[0]&&!S.down[2]){ try{ clearAllDrag(); }catch(_){} }
 });
 window.addEventListener('pointercancel',()=>{
-  __touchScroll=null;
+  __touchScroll=null; __mouseScroll=null;
   S.down=[false,false,false];
   try{ clearAllDrag(); }catch(_){}
 });
@@ -147,12 +164,18 @@ function __cgStyleIdx() {
 /* 正在调值（滑条 / 取色器 / Vesper 抽屉滑条）时不能抢滚动，否则拖滑条会把列表一起带走 */
 function __dragBusy() {
   if (S.dragSetting || S.pickerDrag) return true;
-  /* 默认 Fatality 主题的滑条会话挂在 FT_STATE.drag；旧版漏判它，
-   * 手指刚拖动数值滑块就被 touchmove 撤销按压、改去滚列表，
-   * 表现就是「滑块拖一下就再也拖不动」。 */
-  try { if (typeof FT_STATE !== 'undefined' && FT_STATE && FT_STATE.drag) return true; } catch (_) {}
+  /* 默认 Fatality 主题的滑条与标题栏窗口拖动挂在 FT_STATE.drag / FT_STATE.winDrag；
+   * 旧版漏判它，手指刚拖动数值滑块或拖窗口就被撤销按压、改去滚列表，
+   * 表现就是「滑块拖一下就再也拖不动」/「窗口拖不动反而在滚内容」。 */
+  try {
+    if (typeof FT_STATE !== 'undefined' && FT_STATE &&
+        (FT_STATE.drag || FT_STATE.winDrag)) return true;
+  } catch (_) {}
   if (typeof window.__erosVsDragBusy === 'function') {
     try { if (window.__erosVsDragBusy()) return true; } catch (_) { }
+  }
+  if (typeof window.__erosRiseDragBusy === 'function') {
+    try { if (window.__erosRiseDragBusy()) return true; } catch (_) { }
   }
   // 四套移植 UI 的滑条/取色器/列拖动：调值或拖列时不能抢滚动
   ['__erosSamDragBusy','__erosMoonDragBusy','__erosKrsDragBusy','__erosAstDragBusy'].forEach(function (k) {
@@ -161,28 +184,36 @@ function __dragBusy() {
   if (S.__skinDragBusy) { S.__skinDragBusy = false; return true; }
   return false;
 }
-function __scrollDispatch(dy, s) {
+/* 统一滚动分派：delta > 0 一律表示「向下浏览」（内容上移、scroll 增大）。
+ * 滚轮 / 触屏 / 鼠标拖动先换算成这一语义再进来，彻底消除各主题正负号不一致、
+ * 以及 Fatality 滚轮向下被 clamp 到 0、NextGen 无入口导致的「滑不动」。 */
+function __scrollDispatch(delta, s) {
+  if (!Number.isFinite(delta) || !delta) return;
+  const d = delta;
   /* 1.9.18：Config 面板开着时滚动先给它，别让分类卡片跟着滚 */
-  if (typeof window.__erosCfgScrollBy === 'function' && window.__erosCfgScrollBy(-dy / (s || 1))) return;
+  if (typeof window.__erosCfgScrollBy === 'function' && window.__erosCfgScrollBy(d)) return;
   const style = __cgStyleIdx();
   if (style === 3) {
-    if (typeof window.__erosSamScrollBy === 'function') { window.__erosSamScrollBy(dy / s); return; }
+    if (typeof window.__erosSamScrollBy === 'function') { window.__erosSamScrollBy(d); return; }
   } else if (style === 4) {
-    if (typeof window.__erosMoonScrollBy === 'function') { window.__erosMoonScrollBy(dy / s); return; }
+    if (typeof window.__erosMoonScrollBy === 'function') { window.__erosMoonScrollBy(d); return; }
   } else if (style === 5) {
-    if (typeof window.__erosKrsScrollBy === 'function') { window.__erosKrsScrollBy(dy / s); return; }
+    if (typeof window.__erosKrsScrollBy === 'function') { window.__erosKrsScrollBy(d); return; }
   } else if (style === 6) {
-    if (typeof window.__erosAstScrollBy === 'function') { window.__erosAstScrollBy(dy / s); return; }
+    if (typeof window.__erosAstScrollBy === 'function') { window.__erosAstScrollBy(d); return; }
   } else if (style === 7) {
-    if (typeof window.__erosRiseScrollBy === 'function') { window.__erosRiseScrollBy(dy / s); return; }
+    if (typeof window.__erosRiseScrollBy === 'function') { window.__erosRiseScrollBy(-d); return; }
+  } else if (style === 8) {
+    if (typeof window.__erosNextGenScrollBy === 'function') { window.__erosNextGenScrollBy(-d); return; }
   } else if (style === 2) {
-    if (typeof window.__erosVsScrollBy === 'function') { window.__erosVsScrollBy(-dy / s); return; }
+    if (typeof window.__erosVsScrollBy === 'function') { window.__erosVsScrollBy(d); return; }
   } else if (style === 1) {
     const g = __ftGeom();
-    if (g) { S.__ftScroll = (S.__ftScroll || 0) - dy / (g.win.s || 1); return; }
+    /* d 已按全局缩放 s 换算成设计增量；这里换回屏幕像素再按 Fatality 自身缩放换算 */
+    if (g) { S.__ftScroll = (S.__ftScroll || 0) + d * (s || 1) / (g.win.s || 1); return; }
   }
-  // Modern：沿用「在分类卡片内单指纵向拖动 = 滚动该分类」
-  const p = __globalFromClient(__tap.x, __tap.y);
+  // Modern：沿用「在分类卡片内纵向拖动 = 滚动该分类」，统一按增量累加
+  const p = __globalFromClient(__tap ? __tap.x : S.mx, __tap ? __tap.y : S.my);
   const cats = S.cats || [];
   let hit = -1;
   for (let i = 0; i < cats.length; i++) {
@@ -204,19 +235,21 @@ function __scrollDispatch(dy, s) {
   }
   if (hit < 0) return;
   const cp = cats[hit];
-  if (!__tap.sol) {
+  if (!__tap) __tap = { x: S.mx, y: S.my, lastY: S.my, moved: true, lock: false, style: style, sol: null };
+  if (!__tap.sol || __tap.sol.i !== hit) {
     __tap.sol = {
       i: hit,
       base: cp.scrollEase || 0,
+      applied: 0,
       max: (typeof window.__erosMaxScroll === 'function')
         ? window.__erosMaxScroll(hit)
         : Math.max(0, (typeof catContentH === 'function' ? catContentH(hit) : CAT_H) - T * 2)
     };
   }
-  const v = Math.max(0, Math.min(__tap.sol.max, __tap.sol.base - (t0y() - __tap.y) / s));
+  __tap.sol.applied += d;
+  const v = Math.max(0, Math.min(__tap.sol.max, __tap.sol.base + __tap.sol.applied));
   cp.scrollEase = v; cp.yOffset = v;
 }
-function t0y() { return S.my; }
 
 canvas.addEventListener('touchstart', e => {
   if (!uiShouldShow()) return;
@@ -307,7 +340,8 @@ window.addEventListener('touchmove', e => {
   S.dragSetting = null;
   S.pickerDrag = null;
   const s = Math.max(0.0001, S.inScale * K);
-  __scrollDispatch(dy, s);
+  // 手指向上(dy<0) = 向下浏览：统一取负号
+  __scrollDispatch(-dy / s, s);
 }, { passive: false });
 
 function __tapEnd() {
@@ -333,7 +367,8 @@ canvas.addEventListener('wheel',e=>{
   if(style>0){
     e.preventDefault();
     const s=Math.max(0.0001,S.inScale*K);
-    __scrollDispatch(e.deltaY,s);
+    // 滚轮向下(deltaY>0) = 向下浏览：与触屏共用同一增量语义
+    __scrollDispatch(e.deltaY / s, s);
     return;
   }
   // 面板外滚动直接放行，让页面自己滚：以前无条件 preventDefault，整个网页被锁住滚不动

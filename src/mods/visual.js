@@ -1607,6 +1607,7 @@ function drawFatalityClickGui(a, dt) {
 
   if (!S.down[0]) {
     FT_STATE.drag = null;
+    FT_STATE.listDrag = null;
     /* 窗口拖动结束：把设计坐标位置持久化（参考项目 saveLayout） */
     if (FT_STATE.winDrag && !FT_MOBILE) {
       try { localStorage.setItem('erosclient-ft-layout', JSON.stringify({ x: FT_STATE.win.x, y: FT_STATE.win.y, cat: FT_STATE.cat })); } catch (_) {}
@@ -1783,6 +1784,22 @@ function drawFatalityClickGui(a, dt) {
       }
       ctx.restore();
     } catch (_) {}
+  }
+
+  /* 桌面按住内容区上下拖动 = 滚动列表；滑条/窗口拖动优先占用按压状态。
+   * 超过阈值才清 clicked[0]，避免按下滑条第一帧就丢掉调值点击。 */
+  if (S.down[0] && !FT_STATE.drag && !FT_STATE.winDrag &&
+      gmx > contentX - 4 && gmy > contentTop - 4 && gmy < contentTop + contentH + 4) {
+    if (!FT_STATE.listDrag) FT_STATE.listDrag = { y: gmy, s: FT_STATE.scroll };
+  } else {
+    FT_STATE.listDrag = null;
+  }
+  if (FT_STATE.listDrag && S.down[0]) {
+    const off = gmy - FT_STATE.listDrag.y;
+    if (Math.abs(off) > 3) {
+      FT_STATE.scroll = FT_STATE.listDrag.s - off;
+      S.clicked[0] = false;
+    }
   }
 
   if (typeof S.__ftScroll === 'number' && S.__ftScroll !== 0) {

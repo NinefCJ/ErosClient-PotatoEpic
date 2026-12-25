@@ -129,7 +129,8 @@ ok('guard orphan canvas hidden',
   && u.includes('#erosclient-root>canvas.erosclient-hud{position:absolute!important;left:0!important;top:0!important'));
 ok('non-modern wheel dispatch',
   u.includes('const style=__cgStyleIdx();')
-  && (u.match(/__scrollDispatch\(e\.deltaY,s\)/g) || []).length >= 1
+  && (u.match(/__scrollDispatch\(e\.deltaY \/ s, s\)/g) || []).length >= 1
+  && u.includes('__scrollDispatch(-dy / s, s)')
   && u.includes('if(!uiPointerHit(e.clientX,e.clientY)&&!S.down[0]) return;'));
 /* 8 套主题共享 frame()：触摸点击必须在 onRender 之前兑现，否则所有主题
    第一帧都读不到点击，表现为手机端慢一拍 / 快速连点丢点击。 */

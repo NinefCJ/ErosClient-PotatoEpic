@@ -2265,9 +2265,11 @@ function drawNextGenClickGui(a, dt) {
       setTheme(i) { RST.theme = ((Number(i) | 0) % RISE_THEMES.length + RISE_THEMES.length) % RISE_THEMES.length; RST.selT = RST.theme; },
       pages: NG_PAGES.map((p) => p.label), themes: RISE_THEMES.length
     };
-    window.__erosRiseScrollBy = function (d) {
-      const k = NGST.page === 5 ? 1 : 1;
-      NGST.scrollT = clamp(NGST.scrollT + d * 150 * k, -NGST.maxScroll, 0);
+    /* 单独暴露 NextGen 的滚动入口：旧版覆写 __erosRiseScrollBy，
+       Rise 主题的滚轮/触屏滚动会错打到 NGST 上，且 NextGen(style=8)
+       在 main.js 无分派分支，表现就是「界面滑不动」。 */
+    window.__erosNextGenScrollBy = function (d) {
+      NGST.scrollT = clamp(NGST.scrollT + d * 150, -NGST.maxScroll, 0);
     };
   } catch (_) {}
 }
