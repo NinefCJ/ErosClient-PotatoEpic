@@ -2129,7 +2129,7 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
       [['cores',16,1,64,1], ['memory',16,1,64,1]],
       [['webdriver',1]]);
 
-  def('LoginSpoof', 'loginspoof', 'Misc', 'Spoofs account state and login.',
+  def('LoginSpoof', 'loginspoof', 'Misc', 'Account suite: Spoof / Email Register / Both / Real Account (real Bili login).',
       [],
       [['super',1], ['unlocks',1], ['loggedIn',1], ['gate',1], ['net',1], ['restore',1]]);
 

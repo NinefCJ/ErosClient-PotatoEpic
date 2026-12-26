@@ -215,6 +215,22 @@ const COOKIE_BRIDGE = `
   function listener(msg, sender, res) {
     if (!msg) return false;
     if (msg.type === 'erosclient-bili-http') return httpBridge(msg, res);
+    /* Real Account 模式：读取浏览器已登录的 B 站 Cookie，交给游戏原生 loginBili 握手 */
+    if (msg.type === 'erosclient-cookie-get') {
+      var dom = String(msg.domain || '.bilibili.com');
+      var url = 'https://' + dom.replace(/^\\.+/, '') + '/';
+      if (!api || !api.getAll) { reply(res, { ok: false, cookies: [] }); return true; }
+      api.getAll({ url: url }, function (list) {
+        var out = [];
+        for (var i = 0; i < (list || []).length; i += 1) {
+          var c = list[i];
+          if (!c || !c.name) continue;
+          out.push({ name: c.name, value: c.value, domain: c.domain, path: c.path, secure: !!c.secure });
+        }
+        reply(res, { ok: true, cookies: out });
+      });
+      return true;
+    }
     if (msg.type !== 'erosclient-cookie-set') return false;
     if (!api || !api.set) { reply(res, { ok: false, count: -1 }); return false; }
     var cookies = Array.isArray(msg.cookies) ? msg.cookies : [];

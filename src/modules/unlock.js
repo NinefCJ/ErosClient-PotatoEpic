@@ -1047,6 +1047,10 @@ try{
       }
 
       timer = setInterval(() => {
+        if (realAccountActive()) {
+          if (enabled) setEnabled(false);
+          return;
+        }
         if (!enabled) {
           return;
         }
@@ -1063,12 +1067,24 @@ try{
       }
     }
 
+    function realAccountActive() {
+      try {
+        const api = window.__erosclientAccount;
+        return Boolean(api && typeof api.wantReal === 'function' && api.wantReal());
+      } catch (_) {
+        return false;
+      }
+    }
+
     function setEnabled(next) {
-      if (enabled === next) {
+      /* Real Account（真实账号）模式：UnLock 自动停用并回滚，
+       * 账号身份与时装所有权完全由服务端 /api/account/me 权威决定。 */
+      const target = realAccountActive() ? false : Boolean(next);
+      if (enabled === target) {
         return;
       }
 
-      if (next) {
+      if (target) {
         const acc = account();
         previousUnlocks = acc?.data ? { ...(acc.data.unlocks || {}) } : null;
         previousOwned = acc?.data && Array.isArray(acc.data.owned) ? acc.data.owned.slice() : null;

@@ -3518,10 +3518,10 @@ try{
       {
         id: 'loginspoof',
         name: 'LoginSpoof',
-        desc: '账号套件双模式：Spoof=本地登录闸门伪装；Register=邮箱注册/验证码登录并下发真 token；Both=两者联动。',
+        desc: '账号套件：Spoof=本地登录闸门伪装；Register=邮箱注册/登录；Both=两者联动；Real Account=读取浏览器真实 B 站登录态并走游戏原生握手，关闭全部伪造。',
         defaultOn: false,
         settings: [
-          { t: 'e', n: 'Mode', k: 'mode', d: '0=Spoof / 1=Register / 2=Both（快捷键 Ctrl+Shift+B 打开注册面板）', v: 0, vals: ['Spoof', 'Register', 'Both'] },
+          { t: 'e', n: 'Mode', k: 'mode', d: '0=Spoof / 1=Register / 2=Both / 3=Real Account（真实 B 站账号，快捷键 Ctrl+Shift+B 打开面板）', v: 0, vals: ['Spoof', 'Register', 'Both', 'Real Account'] },
           { t: 'b', n: 'Logged In', k: 'loggedIn', v: true },
           { t: 'b', n: 'Super Account', k: 'super', v: true },
           { t: 'b', n: 'Unlock All Cosmetics', k: 'unlocks', v: true },

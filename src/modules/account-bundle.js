@@ -10,6 +10,8 @@ try{
  *   Mode=1 Register : 只走邮箱验证码注册 / 登录，产出真 token
  *   Mode=2 Both     : 注册成功后把 cookie 写进浏览器，并把真 token 推送到游戏 iframe，
  *                     再由游戏侧的 LoginSpoof 用真 token 完成伪装
+ *   Mode=3 Real     : 读取浏览器已登录的真实 B 站 Cookie，走游戏原生 loginBili 握手，
+ *                     关闭全部本地伪造位，Account.data 由服务端 /api/account/me 权威下发
  *
  * 注册接口与 Node 版 B站小号注册机逐条对齐：MD5、encodeParam、signParams、commonParams。
  * Cookie 写入逻辑取自 erosclient-goldenhour/modules/Misc/CookieLogin.js。
@@ -140,9 +142,10 @@ try{
   }
   function mode() {
     const n = Number(opt('mode', 0));
-    return Number.isFinite(n) ? Math.max(0, Math.min(2, Math.round(n))) : 0;
+    return Number.isFinite(n) ? Math.max(0, Math.min(3, Math.round(n))) : 0;
   }
-  function wantRegister() { return mode() >= 1; }
+  function wantRegister() { return mode() >= 1 && mode() <= 2; }
+  function wantReal() { return mode() === 3; }
   /* 修复：原实现 `mode()===2` 让 Spoof/Register 两种模式拿到的 token 永远不下发，
    * 这正是「两个模式都不可以」的直接原因之一。只要 Push To Game 打开，三种模式都下发。 */
   function wantPush() { return !!opt('pushToken', 1); }
@@ -380,8 +383,17 @@ try{
   function buildConfig(forceOn) {
     const m = mod();
     const on = typeof forceOn === 'boolean' ? forceOn : !!m && !!m.on;
+    /* Real Account：关闭全部本地伪造位，让 Account.data 完全由服务端 /api/account/me 决定 */
+    if (wantReal()) {
+      return {
+        channel: ACCOUNT_CHANNEL, type: 'config', on, real: true,
+        loggedIn: false, super: false, unlocks: false, gate: false,
+        net: false, restore: false, forge: false, inject: false,
+        guard: false, reload: false, cloak: false
+      };
+    }
     return {
-      channel: ACCOUNT_CHANNEL, type: 'config', on,
+      channel: ACCOUNT_CHANNEL, type: 'config', on, real: false,
       loggedIn: !!opt('loggedIn', 1), super: !!opt('super', 1),
       unlocks: !!opt('unlocks', 1), gate: !!opt('gate', 1),
       net: !!opt('net', 1), restore: !!opt('restore', 1),
@@ -420,6 +432,54 @@ try{
     return n;
   }
 
+  /* ------------------------------------------------- Real Account（真实账号） */
+  const REAL_COOKIE_NAMES = /^(SESSDATA|bili_jct|DedeUserID|DedeUserID__ckMd5|sid|buvid3|buvid4)$/;
+  let lastRealLoginAt = 0;
+
+  /* 从浏览器已登录的 bilibili.com 读取真实 Cookie（需扩展 cookies 权限），
+   * 写回当前页 document.cookie，使 Toy.profile() 能识别真实 B 站身份。 */
+  function readRealCookies() {
+    if (inGameFrame()) return Promise.resolve(0);
+    return new Promise((resolve) => {
+      const rt = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage)
+        || (typeof browser !== 'undefined' && browser.runtime && browser.runtime.sendMessage) || null;
+      if (!rt) { resolve(0); return; }
+      try {
+        rt({ type: 'erosclient-cookie-get', domain: '.bilibili.com' }, (res) => {
+          const list = res && Array.isArray(res.cookies) ? res.cookies : [];
+          let n = 0;
+          for (const c of list) {
+            if (!c || !REAL_COOKIE_NAMES.test(c.name) || !c.value) continue;
+            try {
+              document.cookie = c.name + '=' + c.value + '; domain=.bilibili.com; path=/';
+              n += 1;
+            } catch (_) {}
+          }
+          resolve(n);
+        });
+      } catch (_) { resolve(0); }
+    });
+  }
+
+  /* 同步真实 Cookie 并让游戏帧调用原生 Account.loginBili()：
+   * Toy.profile() -> toyOpenId -> /api/account/bili -> 服务端签发真 token。
+   * 全程不构造本地假 token，不写 makeData，不覆盖服务端 Account.data。 */
+  async function startRealLogin(force) {
+    const now = Date.now();
+    if (!force && now - lastRealLoginAt < 3000) return { cookies: 0, frames: 0 };
+    lastRealLoginAt = now;
+    const cookies = await readRealCookies();
+    let frames = 0;
+    for (const f of gameFrames()) {
+      try {
+        f.contentWindow.postMessage({ channel: ACCOUNT_CHANNEL, type: 'real-login' }, GAME_ORIGIN);
+        frames += 1;
+      } catch (_) {}
+    }
+    log('[真实账号] 同步 ' + cookies + ' 项 B 站 Cookie，向 ' + frames + ' 个游戏帧发起原生 loginBili 握手');
+    return { cookies, frames };
+  }
+
   /* 游戏帧重载后会重新执行本段，但父帧 pushConfig 的去重键没变，不会再次下发。
    * 因此游戏帧启动后主动 config-request，父帧按当前设置立即回推。 */
   if (!inGameFrame()) {
@@ -429,6 +489,10 @@ try{
         if (e.data.channel !== ACCOUNT_CHANNEL) return;
         if (e.data.type === 'pong') {
           try { log('[游戏帧] ' + JSON.stringify(e.data.state)); } catch (_) {}
+          return;
+        }
+        if (e.data.type === 'real-login-result') {
+          log('[真实账号] 握手' + (e.data.ok ? '成功：' + (e.data.name || '已登录') : '失败：' + (e.data.reason || 'unknown')));
           return;
         }
         if (e.data.type !== 'config-request') return;
@@ -832,7 +896,8 @@ try{
   const api = {
     md5, encodeParam, signParams, commonParams, failHint,
     checkRegion, sendCode, login, applyCookies, pushToken,
-    cookiesFromToken, domainsFromToken, mode, wantRegister,
+    cookiesFromToken, domainsFromToken, mode, wantRegister, wantReal,
+    readRealCookies, startRealLogin,
     loadPool, savePool, poolAdd, poolValid, poolStats, farmOne, farmAuto, farmState, farmApiBase, farmProbe,
     makeMailbox, extractCode, pseudoLogin, pseudoBase, installGameToken,
     reloadGame() {
@@ -881,8 +946,9 @@ try{
       // 预先建好面板并默认隐藏，保证 DOM 一定存在；openPanel 由 consumeOpenPanel 兑现
       try { buildPanel(); } catch (_) {}
       this.consumeOpenPanel();
-      /* 把 9 个本地伪装开关下发到游戏帧；原先这些设置项无人消费。 */
+      /* 把 9 个本地伪装开关下发到游戏帧；Real Account 模式下全为 false。 */
       try { pushConfig(true); } catch (_) {}
+      if (wantReal()) { try { startRealLogin(true); } catch (_) {} }
     },
     onDisable() {
       try { pushConfig(false); } catch (_) {}
@@ -890,6 +956,7 @@ try{
     onRender() {
       this.consumeOpenPanel();
       try { pushConfig(true); } catch (_) {}
+      if (wantReal()) { try { startRealLogin(false); } catch (_) {} }
     }
   };
 
@@ -1271,6 +1338,25 @@ try{
         return true;
       }
       gstate.configOn = true;
+      if (d.real === true) {
+        /* 真实账号模式：清除此前 Spoof 留下的假 token / 闸门伪造，
+         * 不写任何本地凭据，由游戏原生 loginBili 与服务端 /api/account/me 决定身份。 */
+        gstate.realAccount = true;
+        try { localStorage.removeItem('erosclient.gate.spoof'); } catch (_) {}
+        try {
+          const s = readStore();
+          if (s && typeof s.token === 'string' && s.token.indexOf('spoof-') === 0) {
+            s.token = '';
+            s.account = null;
+            s.offline = false;
+            writeStore(s);
+          }
+        } catch (_) {}
+        gstate.at = Date.now();
+        if (!inGameFrame()) startRealLogin(true);
+        return true;
+      }
+      gstate.realAccount = false;
       if (cfg.loggedIn || cfg.super || cfg.unlocks) {
         const s = readStore();
         const data = (s.account && typeof s.account === 'object') ? s.account : fakeAccount();
@@ -1317,6 +1403,21 @@ try{
       if (e.data.channel !== ACCOUNT_CHANNEL) return;
       if (e.data.type === 'token') { installToken(e.data.token); return; }
       if (e.data.type === 'rearm') { rearm(); return; }
+      if (e.data.type === 'real-login') {
+        const acc = accountObject();
+        const replyReal = (payload) => {
+          try { window.parent.postMessage(Object.assign({ channel: ACCOUNT_CHANNEL, type: 'real-login-result' }, payload), '*'); } catch (_) {}
+        };
+        if (!acc || typeof acc.loginBili !== 'function') {
+          replyReal({ ok: false, reason: 'no-loginBili' });
+          return;
+        }
+        Promise.resolve().then(() => acc.loginBili()).then(
+          () => replyReal({ ok: true, name: acc.name }),
+          (err) => replyReal({ ok: false, reason: String(err && err.message || err) })
+        );
+        return;
+      }
       if (e.data.type === 'config') { applyConfig(e.data); return; }
       if (e.data.type === 'reload') { applyAndReload(); return; }
       if (e.data.type === 'ping') {
@@ -1416,7 +1517,7 @@ try{
     root.appendChild(title);
 
     const hint = document.createElement('div');
-    hint.textContent = '模式 ' + ['Spoof 本地伪装', 'Register 邮箱注册', 'Both 联动'][mode()] +
+    hint.textContent = '模式 ' + ['Spoof 本地伪装', 'Register 邮箱注册', 'Both 联动', 'Real Account 真实账号'][mode()] +
       ' · 在 LoginSpoof 设置里改 Mode（Ctrl+Shift+B 开关本面板）';
     hint.style.cssText = 'font-size:11px;color:#8fa6c4;margin-bottom:4px';
     root.appendChild(hint);
@@ -1637,7 +1738,7 @@ try{
     panelOpen = show;
     p.style.display = show ? 'block' : 'none';
     if (show) {
-      log('Mode=' + ['Spoof', 'Register', 'Both'][mode()] +
+      log('Mode=' + ['Spoof', 'Register', 'Both', 'Real Account'][mode()] +
         ' · Transport=' + (Number(opt('transport', 0)) === 1 ? 'Background' : 'Direct'));
     }
     return p;
