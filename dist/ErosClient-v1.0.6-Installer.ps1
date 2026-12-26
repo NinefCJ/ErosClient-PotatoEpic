@@ -10,10 +10,10 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$Version = "1.0.5"
-$Tag = "v1.0.5"
-$Prefix = "ErosClient-v1.0.5"
-$ReleaseBase = "https://github.com/NinefCJ/ErosClient-PotatoEpic/releases/download/v1.0.5"
+$Version = "1.0.6"
+$Tag = "v1.0.6"
+$Prefix = "ErosClient-v1.0.6"
+$ReleaseBase = "https://github.com/NinefCJ/ErosClient-PotatoEpic/releases/download/v1.0.6"
 $GameUrl = "https://www.bilibili.com/"
 if (-not $ScriptDir) {
   $ScriptDir = if ($env:EROS_SCRIPT_DIR) { $env:EROS_SCRIPT_DIR } elseif ($MyInvocation.MyCommand.Path) { Split-Path -Parent $MyInvocation.MyCommand.Path } else { (Get-Location).Path }

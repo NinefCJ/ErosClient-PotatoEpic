@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ErosClient v1.0.5 一键安装扩展（macOS / Linux，双击或在终端运行）
+# ErosClient v1.0.6 一键安装扩展（macOS / Linux，双击或在终端运行）
 set -euo pipefail
 
-VERSION="1.0.5"
-PREFIX="ErosClient-v1.0.5"
-BASE="https://github.com/NinefCJ/ErosClient-PotatoEpic/releases/download/v1.0.5"
+VERSION="1.0.6"
+PREFIX="ErosClient-v1.0.6"
+BASE="https://github.com/NinefCJ/ErosClient-PotatoEpic/releases/download/v1.0.6"
 GAME="https://www.bilibili.com/"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${EROS_INSTALL_ROOT:-$HOME/.local/share/ErosClient/v$VERSION}"
@@ -49,7 +49,7 @@ find_browser() {
   return 1
 }
 
-say_cn "ErosClient v1.0.5 自动安装（独立配置，不改动原有浏览器）"
+say_cn "ErosClient v1.0.6 自动安装（独立配置，不改动原有浏览器）"
 CHROME_ZIP="$(get_pack "$PREFIX-chrome.zip")" || { say_cn "缺少 chrome.zip 且无法下载"; exit 1; }
 EXT_DIR="$(expand_pack "$CHROME_ZIP" "$ROOT/extension-chrome")"
 PROFILE="$ROOT/profile-chrome"

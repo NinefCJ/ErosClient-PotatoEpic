@@ -5,6 +5,35 @@
 
 ---
 
+## 1.0.6（正式发版）
+
+版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.5` 升为 `1.0.6`，
+产物目录 `erosclient-1.0.6/`、文件名 `ErosClient-v1.0.6-*`，tag `v1.0.6` 与 Release 同步发布
+（11 个资产，大小/SHA256 与本地构建一致）。**主特性：LoginSpoof 账号套件**。总览见 `erosclient-docs/1.0.6-版本总览.md`。
+
+标记约定：`[+]` 新增功能 · `[-]` 删除的功能 · `[*]` 在原有基础上增强的功能。
+
+### [+] 新增功能
+- `LoginSpoof → Mode=3 Real Account`：读取浏览器已登录的真实 B 站 Cookie（扩展 `cookies` 权限 + 后台 `erosclient-cookie-get` 白名单），向游戏帧发 `real-login` 触发原生 `Account.loginBili()` 完成 `Toy.profile() → /api/account/bili` 握手，由服务端签发真 token 与权威 `Account.data`；`UnLock` 在该模式下自动停用并回滚。
+- 真实账号诊断入口 `window.__erosclientAccount.realStatus()`；扩展后台 `COOKIE_BRIDGE` 补齐 `erosclient-cookie-get`。
+- 创背 `CreativeInv` 与 `GodMode` 强绑定，电脑端按 `G` 打开/关闭，手机端 `#erosclient-creative-btn` 悬浮按钮呼出；创背与 UnLock 均拆为独立段补齐扩展版游戏侧注入。
+- `UnLock` 依据角色时装系统逆向成果 Hook 判权链，全解锁 12 件基础时装、17 件披风与活动外观并广播合法联机 `look` 包。
+- 源码仓库 `dist/` 存放当前版本 11 个发布资产与 `SHA256SUMS.txt`，随一键构建自动同步；Chrome MV3 manifest 补 `bilibilitoy.com` 游戏帧 MAIN world `__bundle-game.js` 注入。
+- `verify-creativeinv.js`、`verify-keybinds.js`、`verify-fashion-modules.js`、`verify-real-account.js` 专项验证纳入一键流水线（55 / 27 / 28 / 24 PASS）。
+
+### [-] 删除的功能
+- 移除 `CreativeInv` 独立开启与「开一次自动关开关」语义：改由 `GodMode` 强绑定并通过 `G` 键 / 手机悬浮按钮切换。
+- ClickGUI 开关由 `Tab`/`Insert` 改为右 Shift（归还游戏比分表）；创造背包按键由 `E` 改为 `G`（归还游戏右探头）。
+
+### [*] 原有基础上增强的功能
+- Real Account 可靠性：游戏侧 `applyConfig` 识别 `real:true` 后强制清零 `S.loginspoof` 并调用 `restoreLoginSpoof()`；切换时 `cleanRealResidue()` 一次性清理先前 Spoof / Register 的本地凭据与内存伪造位，不清除真实会话；未登录 B 站 30s 退避、握手成功回显并重推 config。
+- 按键绑定：右 Shift 捕获阶段同时拦 `keydown`/`keyup` 防状态残留、模块键位精确区分左右 Shift；创背 `G` 键补 `keyup` 兜底、父页面板打开态自动关闭后下发 `open`、游戏帧 `window.game` 无条件兜底监听（修复 Windows Chrome 开启 GodMode 后按 G 无响应）。
+- 修复默认 `Fatality` 主题 ClickGUI 滑不动：统一 `__scrollDispatch(delta, s)` 符号约定，补齐 Fatality/Rise/NextGen 拖动滚动与 NextGen 独立滚动出口。
+- `.gitattributes` 将 `dist/**` 与 `ErosClient-v*.user.js` 标记为 `binary`，防止换行符转换破坏与 Release 的 SHA256 一致性。
+- 一键验证基线扩至 49 个脚本，全量 0 FAIL，`doctor` OK；运行时模块 216 项，0 无执行体、0 段加载异常。
+
+---
+
 ## 1.0.5（正式发版）
 
 版本号唯一来源 `erosclient-unified/tools/segments.json` 由 `1.0.4` 升为 `1.0.5`，
