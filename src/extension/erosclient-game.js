@@ -11271,6 +11271,18 @@
 
     diag.cfg += 1;
 
+    /* Real Account：即使 LoginSpoof 面板项仍为 on，也必须强制清零游戏侧
+     * S.loginspoof 的全部伪造位并还原此前挂钩，否则 stepLoginSpoof 会继续
+     * 按旧设置覆写真实 Account.data（super/unlocks/gate/net/cloak）。 */
+    if (data.channel === 'erosclient-account' && data.real === true) {
+      S.loginspoof = Object.assign({}, S.loginspoof || {}, {
+        on: false, loggedIn: false, super: false, unlocks: false,
+        gate: false, net: false, forge: false, inject: false,
+        cloak: false, restore: true
+      });
+      try { restoreLoginSpoof(); } catch (_) {}
+    }
+
     /* Rise 移植通道：riseSync() 把 2D ESP / TEST / UnLock 的参数按模块名
        发到 rise-combat / rise-misc。此前游戏侧没有任何监听，这些面板设置
        全部石沉大海。统一合入 S[module]，让 stepESP 等 step 直接消费。 */

@@ -435,6 +435,46 @@ try{
   /* ------------------------------------------------- Real Account（真实账号） */
   const REAL_COOKIE_NAMES = /^(SESSDATA|bili_jct|DedeUserID|DedeUserID__ckMd5|sid|buvid3|buvid4)$/;
   let lastRealLoginAt = 0;
+  const realState = { cleaned: false, cookies: 0, frames: 0, lastResult: null, lastAt: 0 };
+
+  /* 一次性清理此前 Spoof / Register 模式留下的本地凭据与内存伪造位，
+   * 避免小号 token 或 data.super 在 Real Account 下继续覆盖真实身份。 */
+  function cleanRealResidue() {
+    if (realState.cleaned) return false;
+    realState.cleaned = true;
+    try { localStorage.removeItem('erosclient.gate.spoof'); } catch (_) {}
+    try {
+      const s = readStore();
+      if (s && (s.token || s.account || s.offline)) {
+        s.token = '';
+        s.account = null;
+        s.offline = false;
+        writeStore(s);
+      }
+    } catch (_) {}
+    const acc = accountObject();
+    if (acc) {
+      try {
+        acc.token = '';
+        acc.data = null;
+        acc.offline = false;
+        if (typeof acc.load === 'function') acc.load();
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  function realStatus() {
+    const acc = accountObject();
+    return {
+      mode: mode(), real: wantReal(),
+      cookies: realState.cookies, frames: realState.frames,
+      lastResult: realState.lastResult, lastAt: realState.lastAt,
+      loggedIn: Boolean(acc && acc.loggedIn),
+      name: (acc && acc.name) || '',
+      hasToken: Boolean(acc && acc.token)
+    };
+  }
 
   /* 从浏览器已登录的 bilibili.com 读取真实 Cookie（需扩展 cookies 权限），
    * 写回当前页 document.cookie，使 Toy.profile() 能识别真实 B 站身份。 */
@@ -466,9 +506,16 @@ try{
    * 全程不构造本地假 token，不写 makeData，不覆盖服务端 Account.data。 */
   async function startRealLogin(force) {
     const now = Date.now();
-    if (!force && now - lastRealLoginAt < 3000) return { cookies: 0, frames: 0 };
+    const gap = force ? 0 : (realState.cookies === 0 ? 30000 : 3000);
+    if (now - lastRealLoginAt < gap) return { cookies: realState.cookies, frames: 0 };
     lastRealLoginAt = now;
     const cookies = await readRealCookies();
+    realState.cookies = cookies;
+    realState.lastAt = now;
+    if (!cookies) {
+      log('[真实账号] 浏览器未登录 B 站（未读到 SESSDATA），请先在 bilibili.com 登录；30s 后重试');
+      return { cookies: 0, frames: 0 };
+    }
     let frames = 0;
     for (const f of gameFrames()) {
       try {
@@ -476,6 +523,7 @@ try{
         frames += 1;
       } catch (_) {}
     }
+    realState.frames = frames;
     log('[真实账号] 同步 ' + cookies + ' 项 B 站 Cookie，向 ' + frames + ' 个游戏帧发起原生 loginBili 握手');
     return { cookies, frames };
   }
@@ -492,7 +540,16 @@ try{
           return;
         }
         if (e.data.type === 'real-login-result') {
-          log('[真实账号] 握手' + (e.data.ok ? '成功：' + (e.data.name || '已登录') : '失败：' + (e.data.reason || 'unknown')));
+          realState.lastResult = {
+            ok: Boolean(e.data.ok), name: e.data.name || '',
+            loggedIn: Boolean(e.data.loggedIn), reason: e.data.reason || ''
+          };
+          log('[真实账号] 握手' + (e.data.ok
+            ? '成功：' + (e.data.name || '已登录')
+            : '失败：' + (e.data.reason || 'unknown')));
+          if (e.data.ok) {
+            try { pushConfig(true); } catch (_) {}
+          }
           return;
         }
         if (e.data.type !== 'config-request') return;
@@ -897,7 +954,7 @@ try{
     md5, encodeParam, signParams, commonParams, failHint,
     checkRegion, sendCode, login, applyCookies, pushToken,
     cookiesFromToken, domainsFromToken, mode, wantRegister, wantReal,
-    readRealCookies, startRealLogin,
+    readRealCookies, startRealLogin, realStatus, cleanRealResidue,
     loadPool, savePool, poolAdd, poolValid, poolStats, farmOne, farmAuto, farmState, farmApiBase, farmProbe,
     makeMailbox, extractCode, pseudoLogin, pseudoBase, installGameToken,
     reloadGame() {
@@ -1326,6 +1383,7 @@ try{
         /* 记录原始存储用于 Restore On Disable */
         try { backup.store = localStorage.getItem(STORE_KEY); } catch (_) { backup.store = null; }
         backup.applied = true;
+        realState.cleaned = false;
       }
       if (!cfg.on) {
         if (cfg.restore && backup.applied && backup.store !== null) {
@@ -1339,19 +1397,10 @@ try{
       }
       gstate.configOn = true;
       if (d.real === true) {
-        /* 真实账号模式：清除此前 Spoof 留下的假 token / 闸门伪造，
+        /* 真实账号模式：一次性清除此前 Spoof / Register 留下的本地凭据与内存伪造位，
          * 不写任何本地凭据，由游戏原生 loginBili 与服务端 /api/account/me 决定身份。 */
         gstate.realAccount = true;
-        try { localStorage.removeItem('erosclient.gate.spoof'); } catch (_) {}
-        try {
-          const s = readStore();
-          if (s && typeof s.token === 'string' && s.token.indexOf('spoof-') === 0) {
-            s.token = '';
-            s.account = null;
-            s.offline = false;
-            writeStore(s);
-          }
-        } catch (_) {}
+        cleanRealResidue();
         gstate.at = Date.now();
         if (!inGameFrame()) startRealLogin(true);
         return true;
@@ -1413,8 +1462,8 @@ try{
           return;
         }
         Promise.resolve().then(() => acc.loginBili()).then(
-          () => replyReal({ ok: true, name: acc.name }),
-          (err) => replyReal({ ok: false, reason: String(err && err.message || err) })
+          () => replyReal({ ok: true, name: acc.name, loggedIn: Boolean(acc.loggedIn) }),
+          (err) => replyReal({ ok: false, loggedIn: Boolean(acc.loggedIn), reason: String(err && err.message || err) })
         );
         return;
       }

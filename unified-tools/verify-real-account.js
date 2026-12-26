@@ -30,6 +30,7 @@ function extractFn(src, marker) {
 }
 
 const suite = C.readSrc('modules/account-bundle.js');
+const gameJs = C.readSrc('extension/erosclient-game.js');
 const buildUnified = fs.readFileSync(path.join(__dirname, 'build-unified.js'), 'utf8');
 const bundleB = C.readSrc('mods/bundle-b.js');
 const settings = C.readSrc('ui/settings.js');
@@ -50,8 +51,7 @@ ok('游戏原生 loginBili 握手', suite.includes('async function startRealLogi
   && suite.includes("type: 'real-login'") && suite.includes('acc.loginBili()')
   && suite.includes("type: 'real-login-result'"));
 ok('applyConfig 清理伪造残留', suite.includes('if (d.real === true)')
-  && suite.includes("localStorage.removeItem('erosclient.gate.spoof')")
-  && suite.includes("s.token.indexOf('spoof-') === 0"));
+  && suite.includes('cleanRealResidue();'));
 ok('不构造假 token 与 makeData', suite.includes('s.token = s.token || (\'spoof-\'')
   && !suite.includes('startRealLogin() {\n    const s = { token: \'spoof-'));
 ok('面板与日志文案覆盖 Real Account', suite.includes('Real Account 真实账号')
@@ -59,6 +59,14 @@ ok('面板与日志文案覆盖 Real Account', suite.includes('Real Account 真�
 ok('UnLock 在真实账号模式自动停用并回滚',
   C.readSrc('modules/UnLock.js').includes('function realAccountActive()')
   && C.readSrc('modules/UnLock.js').includes('const target = realAccountActive() ? false : Boolean(next);'));
+ok('游戏侧强制清零 S.loginspoof 并还原挂钩',
+  gameJs.includes("data.channel === 'erosclient-account' && data.real === true")
+  && gameJs.includes('restoreLoginSpoof();')
+  && gameJs.includes('on: false, loggedIn: false, super: false, unlocks: false'));
+ok('一次性清理残留与真实账号诊断 / 退避',
+  suite.includes('function cleanRealResidue()') && suite.includes('function realStatus()')
+  && suite.includes('realState.cookies === 0 ? 30000 : 3000')
+  && suite.includes('realState.lastResult'));
 
 console.log('=== B. vm 运行时 ===');
 const fns = [
@@ -67,7 +75,9 @@ const fns = [
   extractFn(suite, 'function wantReal()'),
   extractFn(suite, 'function buildConfig(forceOn)'),
   extractFn(suite, 'function readRealCookies()'),
-  extractFn(suite, 'async function startRealLogin(force)')
+  extractFn(suite, 'async function startRealLogin(force)'),
+  extractFn(suite, 'function cleanRealResidue()'),
+  extractFn(suite, 'function realStatus()')
 ].join('\n\n');
 ok('抽取 AccountSuite 核心函数', fns.includes('function mode()')
   && fns.includes('function buildConfig(forceOn)')
@@ -103,6 +113,12 @@ const ctx = {
       }
     }
   },
+  STORE_KEY: 'mcjs-account',
+  realState: { cleaned: false, cookies: 0, frames: 0, lastResult: null, lastAt: 0 },
+  readStore() { return ctx.localStore || {}; },
+  writeStore(s) { ctx.localStore = s; },
+  accountObject() { return ctx.fakeAcc; },
+  fakeAcc: { token: 'register-small-account', data: { super: true, owned: ['hat:crown'] }, offline: true, loggedIn: true, name: 'Small', load() { ctx.fakeAcc.loaded = true; } },
   document: {
     get cookie() { return Object.entries(cookieJar).map(([k, v]) => k + '=' + v).join('; '); },
     set cookie(line) {
@@ -118,7 +134,7 @@ const ctx = {
 };
 ctx.testMode = 3;
 vm.createContext(ctx);
-vm.runInContext(fns + '\nthis.api = { mode, wantRegister, wantReal, buildConfig, readRealCookies, startRealLogin };', ctx);
+vm.runInContext('let lastRealLoginAt = 0;\n' + fns + '\nthis.api = { mode, wantRegister, wantReal, buildConfig, readRealCookies, startRealLogin, cleanRealResidue, realStatus };', ctx);
 const a = ctx.api;
 
 ok('mode=3 识别为 Real Account 且非 Register',
@@ -145,6 +161,21 @@ ok('readRealCookies 仅写白名单真实 Cookie', runtimeMsgs.length === 1
   && cookieJar.DedeUserID === '12345' && !('EVIL_INJECT' in cookieJar));
 ok('startRealLogin 向游戏帧发 real-login 握手',
   logs.length > 0 && frameWin.posted.some((m) => m.type === 'real-login'));
+
+/* 一次性清理：清除 Register 小号 token 与内存伪造位，且重复调用不清除真实会话 */
+ctx.localStore = { token: 'register-small-account', account: { super: true }, offline: true };
+const cleaned1 = a.cleanRealResidue();
+const cleaned2 = a.cleanRealResidue();
+ctx.localStore.token = 'server-real-token';
+ctx.fakeAcc.token = 'server-real-token';
+ok('cleanRealResidue 仅清理一次且不清除真实会话',
+  cleaned1 === true && cleaned2 === false
+  && ctx.localStore.token === 'server-real-token'
+  && ctx.fakeAcc.token === 'server-real-token'
+  && ctx.fakeAcc.data === null && ctx.fakeAcc.loaded === true);
+const status = a.realStatus();
+ok('realStatus 暴露真实账号诊断字段', status.mode === 3 && status.real === true
+  && status.cookies === 3 && status.hasToken === true);
 
 console.log('=== C. 构建产物取证 ===');
 const USER = C.USER;

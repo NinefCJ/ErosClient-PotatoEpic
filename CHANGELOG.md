@@ -17,11 +17,12 @@
 - ArrayList 逐行 CJK 字形补偿（`alLineFs`，中文/假名/韩文行 ×1.18）与跨 iOS/Android/Windows 的中文字体回退链。
 - 父帧统一 `Only In Game` 门控 `window.__erosHudInGame` 与游戏心跳 `playing` 字段，大厅与心跳过期自动收起叠加层。
 - 平板/iPad 判定 `EROSCLIENT_TABLET`、iOS 安全区探针与页签条安全区高度自适应。
-- `verify-v105-hud-mobile.js`、`verify-creativeinv.js`、`verify-clickgui-scroll.js`、`verify-keybinds.js`、`verify-fashion-modules.js`、`verify-real-account.js` 专项验证纳入一键流水线（创背含双帧闭环与手机端按钮取证，滚动含 8 主题方向验证与 Fatality 拖动闭环，按键含右 Shift/G 键验证，时装含 UnLock/LoginSpoof 双模块全解锁闭环，真实账号含 Cookie 白名单与原生握手验证）。
+- `verify-v105-hud-mobile.js`、`verify-creativeinv.js`、`verify-clickgui-scroll.js`、`verify-keybinds.js`、`verify-fashion-modules.js`、`verify-real-account.js` 专项验证纳入一键流水线（创背含双帧闭环与手机端按钮取证，滚动含 8 主题方向验证与 Fatality 拖动闭环，按键含右 Shift/G 键验证，时装含 UnLock/LoginSpoof 双模块全解锁闭环，真实账号含 Cookie 白名单、原生握手、一次性清理与诊断 24 PASS）。
 - 源码仓库内新增 `dist/` 发布副本：当前版本 11 个发布资产与 `SHA256SUMS.txt` 纳入版本控制，与 GitHub Release 逐字节一致。
 - 依据游戏角色时装系统逆向成果增强 `UnLock`：Hook `Cosmetics.owned/has`、`Capes.unlocked`、`Account.took`、`NetClient.sendLook`，全解锁 12 件基础时装、17 件披风与活动外观，并广播合法联机 `look` 包；UnLock 拆为独立段纳入 `userscript` / `ui` / `game`，补齐扩展版游戏侧判权。
 - `LoginSpoof` 伪造 `Account.data.owned` / `skin` 全量角色时装数据源（含活动兜底与六字段默认外观），`Unlock All Cosmetics` 开关统一驱动。
 - `LoginSpoof → Mode=3 Real Account`：读取浏览器已登录的真实 B 站 Cookie（扩展 `cookies` 权限 + `erosclient-cookie-get` 白名单），触发游戏原生 `Account.loginBili()` 完成 `Toy.profile() → /api/account/bili` 握手，关闭全部本地伪造位，`Account.data` 完全由服务端 `/api/account/me` 决定；`UnLock` 在该模式下自动停用并回滚，不覆盖服务端权威身份。
+- 增强 `Real Account` 模式可靠性：游戏侧 `applyConfig` 识别 `real:true` 后强制清零 `S.loginspoof` 全部伪造位并调用 `restoreLoginSpoof()`，避免 `LoginSpoof` 面板开启时旧伪装继续覆写真实 `Account.data`；切换时一次性清理先前 Spoof/Register 的本地凭据（含邮箱小号 token）与内存伪造位；新增 `window.__erosclientAccount.realStatus()` 诊断、未登录 B 站 30s 退避、握手成功回显并重推 config。
 - Fatality 按住内容区上下拖动滚动（`FT_STATE.listDrag`）；Rise / NextGen 桌面鼠标拖动滚动。
 - 手机端创背打开按钮 `#erosclient-creative-btn`：绑定 `GodMode`，上帝模式开启且存在游戏帧时显示在 `E` 悬浮球上方，点击切换原生创造背包，跟随悬浮球拖动定位，click/touchend 共享 400ms 去抖。
 - 电脑端按 `G` 键直接打开/关闭创造背包（父页与游戏帧捕获阶段双端接管，仅 GodMode 开启、ClickGUI 关闭、对局中且非输入态时生效）。
