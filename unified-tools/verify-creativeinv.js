@@ -42,11 +42,17 @@ ok('强绑定 GodMode：config 下发 god/uiOpen 且禁用独立开启',
   && src.includes('uiOpen: isUiOpen()') && src.includes('function isGodOn()')
   && src.includes('function syncMirror()') && src.includes('if (!isGodOn()) return false;')
   && src.includes('if (!isGodOn()) {'));
-ok('电脑端 G 键监听（父页 + 游戏帧捕获）',
-  src.includes("window.addEventListener('keydown', (e) => {")
+ok('电脑端 G 键监听（父页 + 游戏帧捕获，含 keyup 兜底）',
+  src.includes('function onParentG(e)')
+  && src.includes("window.addEventListener('keydown', onParentG, true)")
+  && src.includes("window.addEventListener('keyup', onParentG, true)")
   && src.includes("window.addEventListener('keydown', onGameKey, true)")
+  && src.includes("window.addEventListener('keyup', onGameKey, true)")
   && src.includes('function onGameKey(e)') && src.includes("'KeyG'")
   && src.includes('function toggleOnce()') && src.includes('if (!effectiveGod()) return;'));
+ok('Windows Chrome 游戏帧无条件兜底监听', src.includes('function onFallbackG(e)')
+  && src.includes("window.addEventListener('keydown', onFallbackG, true)")
+  && src.includes("window.addEventListener('keyup', onFallbackG, true)"));
 ok('同窗 GodMode 双来源与游戏自带输入框豁免',
   src.includes('function localGodOn()') && src.includes('function effectiveGod()')
   && src.includes('function isGameFrameHere()') && src.includes('mode: \'game\'')
@@ -84,7 +90,7 @@ let panelOpen = false;
 const parentWin = {
   location: { origin: PARENT_ORIGIN, hostname: 'www.bilibili.com', pathname: '/toy/potatoepic/' },
   parent: null,
-  addEventListener(type, fn) { if (type === 'message' || type === 'keydown') listeners.parent.push({ type, fn }); },
+  addEventListener(type, fn) { if (type === 'message' || type === 'keydown' || type === 'keyup') listeners.parent.push({ type, fn }); },
   postMessage() {}
 };
 parentWin.parent = parentWin;
@@ -99,7 +105,7 @@ const parentProxy = {
 const frameWin = {
   location: { origin: GAME_ORIGIN, hostname: 'www.bilibilitoy.com', pathname: '/toy/potatoepic/' },
   parent: parentProxy,
-  addEventListener(type, fn) { if (type === 'message' || type === 'keydown') listeners.game.push({ type, fn }); },
+  addEventListener(type, fn) { if (type === 'message' || type === 'keydown' || type === 'keyup') listeners.game.push({ type, fn }); },
   postMessage(data, target) {
     if (target !== GAME_ORIGIN) throw new Error('bad frame targetOrigin: ' + target);
     deliver('game', 'message', { origin: PARENT_ORIGIN, source: parentProxy, data });
@@ -169,7 +175,7 @@ function pressG() {
   clock += 400;
   let prevented = false;
   deliver('game', 'keydown', {
-    code: 'KeyG', key: 'g', repeat: false, isComposing: false,
+    type: 'keydown', code: 'KeyG', key: 'g', repeat: false, isComposing: false,
     preventDefault() { prevented = true; }, stopPropagation() {}
   });
   return prevented;
@@ -196,11 +202,18 @@ ok('电脑端按 G 打开原生创造背包', pressG() === true
 ok('电脑端再按 G 关闭创造背包', pressG() === true && gameObj.ui.screen === null);
 ok('电脑端再按 G 可重复打开', pressG() === true && gameObj.ui.screen instanceof CreativeScreen);
 
-/* 3. ClickGUI 打开时 G 键不抢占 */
+/* 3. ClickGUI 打开时 keydown 不抢占；keyup 兜底可恢复 Chrome 吞掉 keydown 的情况 */
 panelOpen = true;
 parentTick();
-ok('ClickGUI 打开时 G 键不拦截也不切换', pressG() === false
+ok('ClickGUI 打开时 G 键 keydown 不拦截也不切换', pressG() === false
   && gameObj.ui.screen instanceof CreativeScreen);
+clock += 400;
+let upPrevented = false;
+deliver('game', 'keyup', {
+  type: 'keyup', code: 'KeyG', key: 'g', repeat: false, isComposing: false,
+  preventDefault() { upPrevented = true; }, stopPropagation() {}
+});
+ok('Chrome keydown 被吞时 keyup 兜底可切换背包', upPrevented === true && gameObj.ui.screen === null);
 panelOpen = false;
 parentTick();
 
@@ -247,7 +260,8 @@ if (fs.existsSync(USER)) {
   ok('用户脚本含手机端创背按钮', u.includes('erosclient-creative-btn') && u.includes('function openOnce()'));
   ok('用户脚本含 GodMode 强绑定与 G 键', u.includes('function onGameKey(e)')
     && u.includes('godBound') && u.includes('api.isGodOn')
-    && u.includes('function localGodOn()') && u.includes('ae === g.ui.input'));
+    && u.includes('function localGodOn()') && u.includes('ae === g.ui.input')
+    && u.includes('function onFallbackG(e)'));
 } else {
   ok('用户脚本产物存在', false, 'missing ' + USER);
 }
@@ -272,7 +286,7 @@ for (const v of C.VARIANTS) {
   ok(v + ' __bundle-game.js 具备游戏侧安装与 G 键', gameJs.includes('openDirect(g, new C(g))')
     && gameJs.includes("data.module !== 'creativeinv'") && gameJs.includes('function onGameKey(e)')
     && gameJs.includes('godBound') && gameJs.includes('function localGodOn()')
-    && gameJs.includes('ae === g.ui.input'));
+    && gameJs.includes('ae === g.ui.input') && gameJs.includes('function onFallbackG(e)'));
 }
 
 console.log('=== RESULT pass=' + pass + ' fail=' + fail + ' ===');

@@ -57207,19 +57207,31 @@ try{
   };
 
   /* 电脑端 G 键：焦点在父页文档时直接发 open 命令；焦点在游戏 iframe 内时
-   * 由游戏帧自己的 keydown 监听接手（iframe 内的按键不会冒泡到父页）。 */
-  window.addEventListener('keydown', (e) => {
-    if (!isGodOn() || isUiOpen()) return;
+   * 由游戏帧自己的 keydown 监听接手（iframe 内的按键不会冒泡到父页）。
+   * Windows Chrome 下 keydown 偶发被吞或 data-erosclient-open 状态滞后，
+   * 因此补 keyup 兜底，并允许 G 键先关面板再发一次 open。 */
+  function onParentG(e) {
+    if (!isGodOn()) return;
     if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
     if ((e.code || '') !== 'KeyG' && String(e.key || '').toLowerCase() !== 'g') return;
     if (isTyping()) return;
+
+    if (isUiOpen() && e.type === 'keydown') {
+      try {
+        if (typeof CustomEvent === 'function') {
+          document.dispatchEvent(new CustomEvent('erosclient:key', { detail: { key: 'Escape' } }));
+        }
+      } catch (_) {}
+    }
 
     try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
     const now = performance.now();
     if (now - lastParentKey < 350) return;
     lastParentKey = now;
     sendOpen();
-  }, true);
+  }
+  window.addEventListener('keydown', onParentG, true);
+  window.addEventListener('keyup', onParentG, true);
 
   window.addEventListener('message', (event) => {
     if (event.origin !== GAME_ORIGIN && event.origin !== location.origin) {
@@ -57938,7 +57950,7 @@ try{
      * 仅在 GodMode 开启、ClickGUI 关闭、对局中且非输入态时拦截。
      * 游戏常把焦点留在自带的 g.ui.input 上（聊天/按键采集），不能把它当文本输入排除。 */
     function onGameKey(e) {
-      if (!effectiveGod() || uiOpen) return;
+      if (!effectiveGod() || (uiOpen && e.type === 'keydown')) return;
       if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
       if ((e.code || '') !== 'KeyG' && String(e.key || '').toLowerCase() !== 'g') return;
 
@@ -57962,6 +57974,7 @@ try{
     }
 
     window.addEventListener('keydown', onGameKey, true);
+    window.addEventListener('keyup', onGameKey, true);
 
     /* 同窗 userscript 形态下父页 API 未挂载，这里补一份游戏侧入口供手机按钮与控制台使用。 */
     window.__erosclientCreativeInv = {
@@ -58023,6 +58036,51 @@ try{
       }
     }, 500);
   }
+
+  /* Windows Chrome 兜底：当扩展帧判定与实际游戏上下文不一致、installGame()
+   * 未挂载时，只要当前窗口持有 window.game 且 GodMode 开启，就直接响应 G 键。
+   * 已安装游戏侧 __erosclientCreativeInv 的上下文跳过，避免双触发。 */
+  let lastFallbackG = 0;
+  function onFallbackG(e) {
+    if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    if ((e.code || '') !== 'KeyG' && String(e.key || '').toLowerCase() !== 'g') return;
+    const api = window.__erosclientCreativeInv;
+    if (api && api.mode === 'game') return;
+    if (!localGodOn()) return;
+
+    let g = null;
+    try { g = window.game || null; } catch (_) { return; }
+    if (!g || g.state !== 'play' || !g.player || !g.ui) return;
+
+    let C = null;
+    try {
+      C = typeof window.CreativeScreen === 'function'
+        ? window.CreativeScreen
+        : (typeof CreativeScreen === 'function' ? CreativeScreen : null);
+    } catch (_) {}
+    if (!C) return;
+
+    try { e.preventDefault(); e.stopPropagation(); } catch (_) {}
+    const now = performance.now();
+    if (now - lastFallbackG < 350) return;
+    lastFallbackG = now;
+
+    try {
+      const ui = g.ui;
+      if (ui.screen && ui.screen instanceof C) {
+        if (typeof ui.close === 'function') ui.close();
+        else ui.screen = null;
+      } else {
+        if (ui.screen && typeof ui.screen.close === 'function') ui.screen.close();
+        const screen = new C(g);
+        ui.screen = screen;
+        if (typeof ui.hideInput === 'function') ui.hideInput();
+        if (typeof screen.layout === 'function') screen.layout();
+      }
+    } catch (_) {}
+  }
+  window.addEventListener('keydown', onFallbackG, true);
+  window.addEventListener('keyup', onFallbackG, true);
 })();
 }catch(_e){try{window.__SX_FAIL.push('modules/Player/CreativeInv.js')}catch(_){};__SX_ERRS.push('SEG@modules/Player/CreativeInv.js: '+(_e&&_e.message));}
 ;try{window.__SX_SEGS.push('modules/Player/CreativeInv.js')}catch(_){}

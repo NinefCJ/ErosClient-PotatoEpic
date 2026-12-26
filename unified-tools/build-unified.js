@@ -148,11 +148,27 @@ function normalizeManifest(j, variant) {
     });
   } else {
     j.manifest_version = 3;
+    if (!hp.includes('https://*.bilibilitoy.com/*')) hp.push('https://*.bilibilitoy.com/*');
     j.host_permissions = hp;
     j.background = { service_worker: 'background-360.js' };
     for (const cs of (j.content_scripts || [])) {
       if (Array.isArray(cs.js) && cs.js.includes('__bundle-ui.js')) cs.world = 'MAIN';
     }
+    /* Windows Chrome：游戏实际跑在 bilibilitoy.com 的跨域 iframe 中，
+     * 若只匹配 bilibili.com，__bundle-game.js 根本不会注入游戏帧，
+     * 于是 GodMode 开了但 G 键监听、CreativeScreen 直开全部缺席。
+     * 单独给游戏帧注入 game bundle，避免 __bundle-ui.js 二次注入重复建 UI。 */
+    const gameFrame = {
+      matches: ['https://www.bilibilitoy.com/toy/potatoepic/*'],
+      js: ['__bundle-game.js'],
+      run_at: 'document_start',
+      all_frames: true,
+      world: 'MAIN'
+    };
+    const has = (j.content_scripts || []).some((cs) =>
+      Array.isArray(cs.matches) && cs.matches.includes(gameFrame.matches[0])
+      && Array.isArray(cs.js) && cs.js.includes('__bundle-game.js'));
+    if (!has) j.content_scripts = (j.content_scripts || []).concat([gameFrame]);
   }
   j.permissions = perms;
   j.version = VERSION;

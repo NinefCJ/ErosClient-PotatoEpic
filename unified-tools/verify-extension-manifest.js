@@ -54,6 +54,12 @@ if (bundles.chrome) {
   const cs = (j.content_scripts || [])[0] || {};
   ok('chrome content_scripts 使用 world=MAIN 注入 bundle',
     cs.world === 'MAIN' && Array.isArray(cs.js) && cs.js.includes('__bundle-ui.js') && cs.js.includes('__bundle-game.js'));
+  const frameCs = (j.content_scripts || []).find((x) =>
+    Array.isArray(x.matches) && x.matches.includes('https://www.bilibilitoy.com/toy/potatoepic/*'));
+  ok('chrome 注入 bilibilitoy 游戏帧 game bundle（G 键/GodMode 生效前提）',
+    Boolean(frameCs) && frameCs.world === 'MAIN' && frameCs.all_frames === true
+    && Array.isArray(frameCs.js) && frameCs.js.length === 1 && frameCs.js[0] === '__bundle-game.js'
+    && j.host_permissions.includes('https://*.bilibilitoy.com/*'));
 }
 
 /* ---------- Firefox / Mobile / MV2：严格 MV2 + MAIN world 注入桥 ---------- */
