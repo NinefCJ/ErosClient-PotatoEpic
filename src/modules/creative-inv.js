@@ -309,7 +309,7 @@ try{
      * survival，UI.prototype.open 也会把 CreativeScreen 降级为普通背包。
      * 因此当原生 CreativeScreen 不存在时，挂载自实现的创造背包 Screen，
      * 直接接入游戏 UI 的 screen.draw/screen.mouseDown/screen.wheel 管线。 */
-    function ErosCreativeScreen(g) {
+    function CanvasErosCreativeScreen(g) {
       this.game = g;
       this.__erosCreativeInv = true;
       this.gw = 468;
@@ -387,7 +387,7 @@ try{
       return 64;
     }
 
-    ErosCreativeScreen.prototype.refreshItems = function () {
+    CanvasErosCreativeScreen.prototype.refreshItems = function () {
       const items = safeItems();
       const tab = this.tabs[this.tab];
       const ids = tab ? tab.ids : (items ? Object.keys(items) : []);
@@ -397,7 +397,7 @@ try{
       if (this.page >= pages) this.page = pages - 1;
     };
 
-    ErosCreativeScreen.prototype.layout = function () {
+    CanvasErosCreativeScreen.prototype.layout = function () {
       const ui = this.game && this.game.ui;
 
       if (!ui) return;
@@ -405,7 +405,7 @@ try{
       this.y = Math.floor((ui.h - this.gh) / 2);
     };
 
-    ErosCreativeScreen.prototype.draw = function (ui) {
+    CanvasErosCreativeScreen.prototype.draw = function (ui) {
       const c = ui && ui.ctx;
 
       if (!c) return;
@@ -515,7 +515,7 @@ try{
       c.restore();
     };
 
-    ErosCreativeScreen.prototype.hit = function (rects, x, y) {
+    CanvasErosCreativeScreen.prototype.hit = function (rects, x, y) {
       for (let i = 0; i < rects.length; i += 1) {
         const r = rects[i];
 
@@ -525,7 +525,7 @@ try{
       return null;
     };
 
-    ErosCreativeScreen.prototype.give = function (id, count) {
+    CanvasErosCreativeScreen.prototype.give = function (id, count) {
       const inv = this.game && this.game.player && this.game.player.inv;
 
       if (!inv || !Array.isArray(inv.slots) || !safeItems()[id]) return false;
@@ -543,7 +543,7 @@ try{
       return true;
     };
 
-    ErosCreativeScreen.prototype.mouseDown = function (ui, x, y, button) {
+    CanvasErosCreativeScreen.prototype.mouseDown = function (ui, x, y, button) {
       if (this.closeRect && this.hit([this.closeRect], x, y)) {
         try { this.game.ui.close(); } catch (_) {}
         return;
@@ -572,7 +572,7 @@ try{
       }
     };
 
-    ErosCreativeScreen.prototype.wheel = function (ui, e) {
+    CanvasErosCreativeScreen.prototype.wheel = function (ui, e) {
       const pages = Math.max(1, Math.ceil(this.items.length / this.perPage));
 
       if (pages <= 1) return;
@@ -581,16 +581,228 @@ try{
       this.page = (this.page + dir + pages) % pages;
     };
 
-    ErosCreativeScreen.prototype.key = function (ui, e) {
+    CanvasErosCreativeScreen.prototype.key = function (ui, e) {
       if (e && (e.code === 'Escape' || e.code === 'KeyG')) {
         try { e.preventDefault(); } catch (_) {}
         try { this.game.ui.close(); } catch (_) {}
       }
     };
 
-    ErosCreativeScreen.prototype.close = function () {
+    CanvasErosCreativeScreen.prototype.close = function () {
       this.closed = true;
     };
+
+    function hitRects(rects, x, y) {
+      for (let i = 0; i < rects.length; i += 1) {
+        const r = rects[i];
+
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return r;
+      }
+
+      return null;
+    }
+
+    /* 基于游戏原生 ContainerScreen 的创造背包：直接复用 drawSlots / clickSlot /
+     * takeOutput / quickMove / key 与 slot.creative 的「无限取物」语义，
+     * 只补分类标签、翻页、关闭按钮与每页物品槽。ContainerScreen 不可用时
+     * 退回上面的 CanvasErosCreativeScreen。 */
+    let ContainerCreativeClass = null;
+    function getContainerCreativeClass() {
+      if (ContainerCreativeClass) return ContainerCreativeClass;
+      const Base = (typeof ContainerScreen === 'function') ? ContainerScreen : null;
+
+      if (!Base) return null;
+
+      ContainerCreativeClass = class ErosCreativeScreen extends Base {
+        constructor(g) {
+          super(g, 'inventory', 468, 316, '创造背包');
+          this.__erosCreativeInv = true;
+          this.cols = 9;
+          this.rows = 5;
+          this.perPage = this.cols * this.rows;
+          this.page = 0;
+          this.tab = 0;
+          this.tabRects = [];
+          this.closeRect = null;
+          this.items = [];
+          this.closed = false;
+          this.tabs = buildCreativeTabs();
+          this.refreshCreativeItems();
+          this.addPlayerSlots(170, 242);
+        }
+
+        refreshCreativeItems() {
+          const items = safeItems();
+          const tab = this.tabs[this.tab];
+          const ids = tab ? tab.ids : (items ? Object.keys(items) : []);
+
+          this.items = ids.filter((id) => Boolean(items && items[id]));
+          const pages = Math.max(1, Math.ceil(this.items.length / this.perPage));
+
+          if (this.page >= pages) this.page = pages - 1;
+          this.slots = this.slots.filter((s) => s.group !== 'container');
+          const start = this.page * this.perPage;
+          const pageItems = this.items.slice(start, start + this.perPage);
+
+          for (let i = 0; i < pageItems.length; i += 1) {
+            const id = pageItems[i];
+
+            this.slots.push({
+              x: 8 + 18 * (i % this.cols),
+              y: 52 + 18 * Math.floor(i / this.cols),
+              group: 'container',
+              idx: i,
+              creative: true,
+              output: true,
+              get: () => ({ id, count: maxStackSafe(id), dmg: 0 }),
+              set: () => {},
+              accept: () => false,
+              onTake: () => {}
+            });
+          }
+        }
+
+        drawBase(ui) {
+          try { ui.dim(.6); } catch (_) {}
+          const c = ui && ui.ctx;
+
+          if (!c) return;
+          this.tabRects = [];
+          c.save();
+          c.fillStyle = 'rgba(18, 20, 28, 0.96)';
+          c.fillRect(this.x, this.y, this.gw, this.gh);
+          c.strokeStyle = '#6ea8ff';
+          c.lineWidth = 2;
+          c.strokeRect(this.x + 1, this.y + 1, this.gw - 2, this.gh - 2);
+
+          try {
+            if (typeof Font !== 'undefined' && Font && typeof Font.draw === 'function') {
+              Font.draw(c, '创造背包 · ErosClient', this.x + 10, this.y + 6, '#e8f0ff', false);
+            } else {
+              c.fillStyle = '#e8f0ff';
+              c.font = 'bold 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+              c.textBaseline = 'middle';
+              c.fillText('创造背包 · ErosClient', this.x + 10, this.y + 13);
+            }
+          } catch (_) {}
+
+          this.closeRect = { x: this.x + this.gw - 24, y: this.y + 4, w: 20, h: 18 };
+          c.fillStyle = 'rgba(190, 60, 60, 0.78)';
+          c.fillRect(this.closeRect.x, this.closeRect.y, this.closeRect.w, this.closeRect.h);
+          c.fillStyle = '#ffffff';
+          c.font = '12px "Microsoft YaHei", sans-serif';
+          c.textBaseline = 'middle';
+          c.fillText('×', this.closeRect.x + 6, this.closeRect.y + 9);
+
+          let tx = this.x + 8;
+
+          for (let i = 0; i < this.tabs.length; i += 1) {
+            const t = this.tabs[i];
+            const w = Math.max(38, t.name.length * 12 + 14);
+
+            if (tx + w > this.x + this.gw - 28) break;
+            const r = { x: tx, y: this.y + 26, w, h: 18, tab: i };
+
+            this.tabRects.push(r);
+            c.fillStyle = i === this.tab ? '#3b74d6' : 'rgba(255,255,255,0.10)';
+            c.fillRect(r.x, r.y, r.w, r.h);
+            c.strokeStyle = i === this.tab ? '#8fc0ff' : 'rgba(255,255,255,0.18)';
+            c.lineWidth = 1;
+            c.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+            c.fillStyle = '#f4f7ff';
+            c.fillText(t.name, r.x + 7, r.y + 9);
+            tx += w + 4;
+          }
+
+          const pages = Math.max(1, Math.ceil(this.items.length / this.perPage));
+
+          c.fillStyle = '#aebbd4';
+          c.font = '11px "Microsoft YaHei", "PingFang SC", sans-serif';
+          c.textBaseline = 'middle';
+          c.fillText('左键取一组 / Shift+左键填满背包 / 数字键取到热键栏 / 滚轮翻页 / G 或 Esc 关闭 · 第 '
+            + (this.page + 1) + '/' + pages + ' 页 · 共 ' + this.items.length + ' 件',
+          this.x + 8, this.y + this.gh - 11);
+          c.restore();
+        }
+
+        mouseDown(ui, x, y, button, shift) {
+          if (this.closeRect && hitRects([this.closeRect], x, y)) {
+            try { this.game.ui.close(); } catch (_) {}
+            return;
+          }
+
+          const tab = hitRects(this.tabRects, x, y);
+
+          if (tab) {
+            this.tab = tab.tab;
+            this.page = 0;
+            this.refreshCreativeItems();
+            return;
+          }
+
+          const slot = this.slotAt(x, y);
+
+          if (slot && slot.creative) {
+            const st = slot.get();
+
+            if (shift) {
+              try { this.takeOutput(ui, slot, true); } catch (_) {}
+            } else if (button === 2 && st) {
+              ui.cursor = { ...st, count: 1 };
+            } else {
+              super.mouseDown(ui, x, y, button, shift);
+            }
+
+            return;
+          }
+
+          super.mouseDown(ui, x, y, button, shift);
+        }
+
+        quickMove(slot) {
+          if (slot && slot.creative) {
+            try { this.takeOutput(this.game.ui, slot, true); } catch (_) {}
+            return;
+          }
+
+          return super.quickMove(slot);
+        }
+
+        wheel(ui, e) {
+          const pages = Math.max(1, Math.ceil(this.items.length / this.perPage));
+
+          if (pages <= 1) return;
+          const dir = e && e.deltaY > 0 ? 1 : -1;
+
+          this.page = (this.page + dir + pages) % pages;
+          this.refreshCreativeItems();
+        }
+
+        key(ui, e) {
+          if (e && (e.code === 'Escape' || e.code === 'KeyG')) {
+            try { e.preventDefault(); } catch (_) {}
+            try { this.game.ui.close(); } catch (_) {}
+            return true;
+          }
+
+          try { return super.key(ui, e); } catch (_) { return false; }
+        }
+
+        changed() {
+          try {
+            const inv = this.game.player && this.game.player.inv;
+
+            if (inv && typeof inv.changed === 'function') inv.changed();
+          } catch (_) {}
+        }
+
+        close() {
+          this.closed = true;
+        }
+      };
+
+      return ContainerCreativeClass;
+    }
 
     function openScreen(g) {
       const C = creativeClass();
@@ -603,7 +815,17 @@ try{
         }
       }
 
-      return { screen: new ErosCreativeScreen(g), kind: 'eros' };
+      const CC = getContainerCreativeClass();
+
+      if (CC) {
+        try {
+          return { screen: new CC(g), kind: 'eros-container' };
+        } catch (err) {
+          lastOpenError = String(err && err.message || err);
+        }
+      }
+
+      return { screen: new CanvasErosCreativeScreen(g), kind: 'eros-canvas' };
     }
 
     function isCreative(screen) {
@@ -1305,8 +1527,14 @@ try{
           godBound, uiOpen, state: g && g.state,
           activeTag: (document.activeElement && document.activeElement.tagName) || '',
           screen: (sc && sc.constructor && sc.constructor.name) || '',
-          creativeKind: sc && isCreative(sc) ? (sc.__erosCreativeInv ? 'eros' : 'native') : lastCreativeKind,
+          creativeKind: sc && isCreative(sc)
+            ? (sc.__erosCreativeInv
+              ? ((typeof ContainerScreen === 'function' && sc instanceof ContainerScreen)
+                ? 'eros-container' : 'eros-canvas')
+              : 'native')
+            : lastCreativeKind,
           nativeCreativeScreen: Boolean(creativeClass()),
+          containerScreenReady: Boolean(getContainerCreativeClass()),
           itemCount: safeItems() ? Object.keys(safeItems()).length : 0,
           lastOpenError
         };
