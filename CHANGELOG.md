@@ -19,7 +19,7 @@
 - 创背 `CreativeInv` 与 `GodMode` 强绑定，电脑端按 `G` 打开/关闭，手机端 `#erosclient-creative-btn` 悬浮按钮呼出；创背与 UnLock 均拆为独立段补齐扩展版游戏侧注入。
 - `UnLock` 依据角色时装系统逆向成果 Hook 判权链，全解锁 12 件基础时装、17 件披风与活动外观并广播合法联机 `look` 包。
 - 源码仓库 `dist/` 存放当前版本 11 个发布资产与 `SHA256SUMS.txt`，随一键构建自动同步；Chrome MV3 manifest 补 `bilibilitoy.com` 游戏帧 MAIN world `__bundle-game.js` 注入。
-- `verify-creativeinv.js`、`verify-keybinds.js`、`verify-fashion-modules.js`、`verify-real-account.js` 专项验证纳入一键流水线（55 / 27 / 28 / 24 PASS）。
+- `verify-creativeinv.js`、`verify-keybinds.js`、`verify-fashion-modules.js`、`verify-real-account.js`、`verify-creative-fallback.js` 专项验证纳入一键流水线（55 / 27 / 28 / 24 / 20 PASS）。
 
 ### [-] 删除的功能
 - 移除 `CreativeInv` 独立开启与「开一次自动关开关」语义：改由 `GodMode` 强绑定并通过 `G` 键 / 手机悬浮按钮切换。
@@ -30,7 +30,8 @@
 - 按键绑定：右 Shift 捕获阶段同时拦 `keydown`/`keyup` 防状态残留、模块键位精确区分左右 Shift；创背 `G` 键补 `keyup` 兜底、父页面板打开态自动关闭后下发 `open`、游戏帧 `window.game` 无条件兜底监听（修复 Windows Chrome 开启 GodMode 后按 G 无响应）。
 - 修复默认 `Fatality` 主题 ClickGUI 滑不动：统一 `__scrollDispatch(delta, s)` 符号约定，补齐 Fatality/Rise/NextGen 拖动滚动与 NextGen 独立滚动出口。
 - `.gitattributes` 将 `dist/**` 与 `ErosClient-v*.user.js` 标记为 `binary`，防止换行符转换破坏与 Release 的 SHA256 一致性。
-- 一键验证基线扩至 49 个脚本，全量 0 FAIL，`doctor` OK；运行时模块 216 项，0 无执行体、0 段加载异常。
+- 创背 `CreativeInv` 结构性修复：离线游戏样本仅保留 `typeof CreativeScreen` 引用与 `CREATIVE_TABS` 注册残留、并无 `CreativeScreen` 类定义，且 `Game.prototype.setMode` 在枪战页把 `creative` 强制打回 `survival`、`UI.prototype.open` 会降级 `CreativeScreen`，导致此前依赖原生类的创背始终打不开；现新增自实现 `ErosCreativeScreen` 直接接入游戏 `UI.screen` 绘制/鼠标/滚轮/按键管线，支持分类标签、全物品网格、左键 +64 / 右键 +1 写入手持槽、热键栏选槽与滚轮翻页，并在 `diag()` 暴露 `nativeCreativeScreen / creativeKind / itemCount / lastOpenError`。
+- 一键验证基线扩至 50 个脚本，全量 0 FAIL，`doctor` OK；运行时模块 216 项，0 无执行体、0 段加载异常。
 
 ---
 

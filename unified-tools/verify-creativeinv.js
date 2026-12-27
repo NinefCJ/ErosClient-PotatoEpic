@@ -35,7 +35,8 @@ ok('游戏帧自承载 config 监听', src.includes("data.channel !== CHANNEL") 
 ok('父页帧路由走 ErosClientGames', src.includes('ErosClientGames.isGameFrame(frame)'));
 ok('parentTargetOrigin 兼容同源与跨域', src.includes('function parentTargetOrigin()')
   && src.includes("}, parentTargetOrigin());"));
-ok('原生创造背包直开与回执', src.includes('openDirect(g, new C(g))')
+ok('原生/自研创造背包直开与回执', src.includes('function openScreen(g)')
+  && src.includes('openDirect(g, opened.screen)')
   && src.includes("type: 'opened'") && src.includes('syncConfig(true);'));
 ok('强绑定 GodMode：config 下发 god/uiOpen 且禁用独立开启',
   src.includes('enabled: godOn') && src.includes('god: godOn')
@@ -256,7 +257,8 @@ console.log('=== D. 构建产物取证 ===');
 const USER = C.USER;
 if (fs.existsSync(USER)) {
   const u = fs.readFileSync(USER, 'utf8');
-  ok('用户脚本含完整创背实现', u.includes("name: 'CreativeInv'") && u.includes('openDirect(g, new C(g))'));
+  ok('用户脚本含完整创背实现', u.includes("name: 'CreativeInv'")
+    && u.includes('openDirect(g, opened.screen)') && u.includes('function ErosCreativeScreen(g)'));
   ok('用户脚本含手机端创背按钮', u.includes('erosclient-creative-btn') && u.includes('function openOnce()'));
   ok('用户脚本含 GodMode 强绑定与 G 键', u.includes('function onGameKey(e)')
     && u.includes('godBound') && u.includes('api.isGodOn')
@@ -283,7 +285,8 @@ for (const v of C.VARIANTS) {
   ok(v + ' __bundle-ui.js 含手机端创背按钮与 GodMode 门控', uiJs.includes('erosclient-creative-btn')
     && uiJs.includes('window.__erosclientCreativeInv') && uiJs.includes('api.isGodOn')
     && uiJs.includes("getMod('GodMode')"));
-  ok(v + ' __bundle-game.js 具备游戏侧安装与 G 键', gameJs.includes('openDirect(g, new C(g))')
+  ok(v + ' __bundle-game.js 具备游戏侧安装、自研屏幕与 G 键',
+    gameJs.includes('openDirect(g, opened.screen)') && gameJs.includes('function ErosCreativeScreen(g)')
     && gameJs.includes("data.module !== 'creativeinv'") && gameJs.includes('function onGameKey(e)')
     && gameJs.includes('godBound') && gameJs.includes('function localGodOn()')
     && gameJs.includes('ae === g.ui.input') && gameJs.includes('function onFallbackG(e)'));

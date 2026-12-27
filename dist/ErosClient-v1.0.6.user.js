@@ -57460,6 +57460,8 @@ try{
     let godBound = false;
     let uiOpen = false;
     let lastGameKey = 0;
+    let lastOpenError = '';
+    let lastCreativeKind = '';
     const xzeIconCache = new Map();
     let blankItemIcon = null;
     const BLANK_ICON = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
@@ -57484,7 +57486,318 @@ try{
       }
     }
 
+    /* 当前游戏版本（含 v128188 离线样本）只保留了对 CreativeScreen 的
+     * typeof 引用与 CREATIVE_TABS 物品注册残留，并没有定义 CreativeScreen 类；
+     * 原版 Game.prototype.setMode 在 POTATO 枪战页还会把 creative 强制打回
+     * survival，UI.prototype.open 也会把 CreativeScreen 降级为普通背包。
+     * 因此当原生 CreativeScreen 不存在时，挂载自实现的创造背包 Screen，
+     * 直接接入游戏 UI 的 screen.draw/screen.mouseDown/screen.wheel 管线。 */
+    function ErosCreativeScreen(g) {
+      this.game = g;
+      this.__erosCreativeInv = true;
+      this.gw = 468;
+      this.gh = 316;
+      this.cols = 9;
+      this.rows = 5;
+      this.perPage = this.cols * this.rows;
+      this.page = 0;
+      this.tab = 0;
+      this.tabRects = [];
+      this.slotRects = [];
+      this.hotbarRects = [];
+      this.closeRect = null;
+      this.items = [];
+      this.closed = false;
+      this.tabs = buildCreativeTabs();
+      this.refreshItems();
+    }
+
+    function safeItems() {
+      try {
+        return (typeof ITEMS !== 'undefined' && ITEMS && typeof ITEMS === 'object') ? ITEMS : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function buildCreativeTabs() {
+      const items = safeItems();
+      const all = items ? Object.keys(items).filter((id) => Boolean(items[id])) : [];
+
+      try {
+        if (typeof CREATIVE_TABS !== 'undefined' && Array.isArray(CREATIVE_TABS) && CREATIVE_TABS.length) {
+          const tabs = CREATIVE_TABS.map((t) => ({
+            id: t && t.id,
+            name: (t && t.name) || String(t && t.id || 'Tab'),
+            ids: (typeof creativeTabItems === 'function' && t && t.id)
+              ? Array.from(creativeTabItems(t.id) || [])
+              : []
+          })).filter((t) => t.ids.length);
+
+          if (tabs.length) return tabs;
+        }
+      } catch {
+
+      }
+
+      const groups = [
+        { id: 'building', name: '方块', match: /_(block|plank|log|stone|dirt|sand|brick|wool|slab|stairs|glass|ore)$/ },
+        { id: 'tools', name: '工具', match: /_(pickaxe|axe|shovel|hoe|sword|bow|arrow|shears|rod)$/ },
+        { id: 'food', name: '食物', match: /^(apple|bread|cooked_|raw_|golden_|melon|carrot|potato|beef|chicken|pork|fish)/ },
+        { id: 'redstone', name: '红石', match: /redstone|repeater|comparator|piston|lever|button|torch|tnt|dispenser/ },
+        { id: 'other', name: '全部', match: null }
+      ];
+
+      return groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        ids: g.match ? all.filter((id) => {
+          try { return g.match.test(String(items[id].key || id)); } catch { return false; }
+        }) : all
+      })).filter((t) => t.ids.length);
+    }
+
+    function maxStackSafe(id) {
+      try {
+        if (typeof maxStack === 'function') {
+          const n = Number(maxStack(id));
+          if (Number.isFinite(n) && n > 0) return Math.min(64, Math.floor(n));
+        }
+      } catch {
+
+      }
+
+      return 64;
+    }
+
+    ErosCreativeScreen.prototype.refreshItems = function () {
+      const items = safeItems();
+      const tab = this.tabs[this.tab];
+      const ids = tab ? tab.ids : (items ? Object.keys(items) : []);
+      this.items = ids.filter((id) => Boolean(items && items[id]));
+      const pages = Math.max(1, Math.ceil(this.items.length / this.perPage));
+
+      if (this.page >= pages) this.page = pages - 1;
+    };
+
+    ErosCreativeScreen.prototype.layout = function () {
+      const ui = this.game && this.game.ui;
+
+      if (!ui) return;
+      this.x = Math.floor((ui.w - this.gw) / 2);
+      this.y = Math.floor((ui.h - this.gh) / 2);
+    };
+
+    ErosCreativeScreen.prototype.draw = function (ui) {
+      const c = ui && ui.ctx;
+
+      if (!c) return;
+      const x = this.x || 0;
+      const y = this.y || 0;
+
+      this.tabRects = [];
+      this.slotRects = [];
+      this.hotbarRects = [];
+
+      c.save();
+      c.fillStyle = 'rgba(16, 19, 28, 0.94)';
+      c.fillRect(x, y, this.gw, this.gh);
+      c.strokeStyle = '#6ea8ff';
+      c.lineWidth = 2;
+      c.strokeRect(x + 1, y + 1, this.gw - 2, this.gh - 2);
+
+      c.fillStyle = '#e8f0ff';
+      c.font = 'bold 12px "Microsoft YaHei", "PingFang SC", sans-serif';
+      c.textBaseline = 'middle';
+      c.fillText('创造背包 · ErosClient', x + 10, y + 14);
+
+      this.closeRect = { x: x + this.gw - 24, y: y + 4, w: 20, h: 18 };
+      c.fillStyle = 'rgba(190, 60, 60, 0.75)';
+      c.fillRect(this.closeRect.x, this.closeRect.y, this.closeRect.w, this.closeRect.h);
+      c.fillStyle = '#ffffff';
+      c.fillText('×', this.closeRect.x + 6, this.closeRect.y + 9);
+
+      let tx = x + 8;
+
+      for (let i = 0; i < this.tabs.length; i += 1) {
+        const t = this.tabs[i];
+        const w = Math.max(38, t.name.length * 12 + 14);
+
+        if (tx + w > x + this.gw - 28) break;
+        const r = { x: tx, y: y + 26, w, h: 18, tab: i };
+
+        this.tabRects.push(r);
+        c.fillStyle = i === this.tab ? '#3b74d6' : 'rgba(255,255,255,0.10)';
+        c.fillRect(r.x, r.y, r.w, r.h);
+        c.strokeStyle = i === this.tab ? '#8fc0ff' : 'rgba(255,255,255,0.18)';
+        c.lineWidth = 1;
+        c.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+        c.fillStyle = '#f4f7ff';
+        c.fillText(t.name, r.x + 7, r.y + 9);
+        tx += w + 4;
+      }
+
+      const gx = x + 9;
+      const gy = y + 52;
+      const cell = 18;
+      const gap = 2;
+      const start = this.page * this.perPage;
+      const pageItems = this.items.slice(start, start + this.perPage);
+
+      for (let i = 0; i < this.perPage; i += 1) {
+        const col = i % this.cols;
+        const row = Math.floor(i / this.cols);
+        const px = gx + col * (cell + gap);
+        const py = gy + row * (cell + gap);
+
+        if (ui.img && ui.img.slot && typeof ui.sprite === 'function') ui.sprite('slot', px, py);
+        else {
+          c.fillStyle = 'rgba(255,255,255,0.08)';
+          c.fillRect(px, py, cell, cell);
+          c.strokeStyle = 'rgba(255,255,255,0.22)';
+          c.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+        }
+
+        const id = pageItems[i];
+
+        if (id) {
+          this.slotRects.push({ x: px, y: py, w: cell, h: cell, id });
+          try { ui.drawItem({ id, count: 1, dmg: 0 }, px + 1, py + 1); } catch (_) {}
+        }
+      }
+
+      const hy = y + this.gh - 40;
+
+      for (let i = 0; i < 9; i += 1) {
+        const px = gx + i * (cell + gap);
+        const py = hy;
+
+        if (ui.img && ui.img.slot && typeof ui.sprite === 'function') ui.sprite('slot', px, py);
+        else {
+          c.fillStyle = 'rgba(255,255,255,0.08)';
+          c.fillRect(px, py, cell, cell);
+          c.strokeStyle = 'rgba(255,255,255,0.22)';
+          c.strokeRect(px + 0.5, py + 0.5, cell - 1, cell - 1);
+        }
+
+        this.hotbarRects.push({ x: px, y: py, w: cell, h: cell, idx: i });
+        const stack = this.game.player && this.game.player.inv && this.game.player.inv.slots[i];
+
+        if (stack) {
+          try { ui.drawItem(stack, px + 1, py + 1); } catch (_) {}
+        }
+      }
+
+      const pages = Math.max(1, Math.ceil(this.items.length / this.perPage));
+
+      c.fillStyle = '#aebbd4';
+      c.font = '11px "Microsoft YaHei", "PingFang SC", sans-serif';
+      c.fillText('左键 +' + '64 / 右键 +1 · 滚轮翻页 · G 或 Esc 关闭 · 第 '
+        + (this.page + 1) + '/' + pages + ' 页 · 共 ' + this.items.length + ' 件',
+      gx, y + this.gh - 11);
+      c.restore();
+    };
+
+    ErosCreativeScreen.prototype.hit = function (rects, x, y) {
+      for (let i = 0; i < rects.length; i += 1) {
+        const r = rects[i];
+
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return r;
+      }
+
+      return null;
+    };
+
+    ErosCreativeScreen.prototype.give = function (id, count) {
+      const inv = this.game && this.game.player && this.game.player.inv;
+
+      if (!inv || !Array.isArray(inv.slots) || !safeItems()[id]) return false;
+      const n = Math.max(1, Math.min(maxStackSafe(id), Number(count) || 1));
+      const sel = Math.max(0, Math.min(8, Number(inv.sel) || 0));
+      const cur = inv.slots[sel];
+
+      if (cur && cur.id === id && typeof cur.count === 'number') {
+        cur.count = Math.min(maxStackSafe(id), cur.count + n);
+      } else {
+        inv.slots[sel] = { id, count: n, dmg: 0 };
+      }
+
+      try { if (typeof inv.changed === 'function') inv.changed(); } catch (_) {}
+      return true;
+    };
+
+    ErosCreativeScreen.prototype.mouseDown = function (ui, x, y, button) {
+      if (this.closeRect && this.hit([this.closeRect], x, y)) {
+        try { this.game.ui.close(); } catch (_) {}
+        return;
+      }
+
+      const tab = this.hit(this.tabRects, x, y);
+
+      if (tab) {
+        this.tab = tab.tab;
+        this.page = 0;
+        this.refreshItems();
+        return;
+      }
+
+      const slot = this.hit(this.slotRects, x, y);
+
+      if (slot) {
+        this.give(slot.id, button === 2 ? 1 : maxStackSafe(slot.id));
+        return;
+      }
+
+      const hotbar = this.hit(this.hotbarRects, x, y);
+
+      if (hotbar && this.game.player && this.game.player.inv) {
+        this.game.player.inv.sel = hotbar.idx;
+      }
+    };
+
+    ErosCreativeScreen.prototype.wheel = function (ui, e) {
+      const pages = Math.max(1, Math.ceil(this.items.length / this.perPage));
+
+      if (pages <= 1) return;
+      const dir = e && e.deltaY > 0 ? 1 : -1;
+
+      this.page = (this.page + dir + pages) % pages;
+    };
+
+    ErosCreativeScreen.prototype.key = function (ui, e) {
+      if (e && (e.code === 'Escape' || e.code === 'KeyG')) {
+        try { e.preventDefault(); } catch (_) {}
+        try { this.game.ui.close(); } catch (_) {}
+      }
+    };
+
+    ErosCreativeScreen.prototype.close = function () {
+      this.closed = true;
+    };
+
+    function openScreen(g) {
+      const C = creativeClass();
+
+      if (C) {
+        try {
+          return { screen: new C(g), kind: 'native' };
+        } catch (err) {
+          lastOpenError = String(err && err.message || err);
+        }
+      }
+
+      return { screen: new ErosCreativeScreen(g), kind: 'eros' };
+    }
+
     function isCreative(screen) {
+      try {
+        if (screen && screen.__erosCreativeInv === true) {
+          return true;
+        }
+      } catch {
+
+      }
+
       const C = creativeClass();
 
       try {
@@ -58034,9 +58347,8 @@ try{
       }
 
       const g = game();
-      const C = creativeClass();
 
-      if (!g || !C || g.state !== 'play' || !g.player || !g.ui) {
+      if (!g || g.state !== 'play' || !g.player || !g.ui) {
         return;
       }
 
@@ -58052,14 +58364,18 @@ try{
           return;
         }
 
-        openDirect(g, new C(g));
-      } catch {
+        const opened = openScreen(g);
 
+        openDirect(g, opened.screen);
+        lastCreativeKind = opened.kind;
+        lastOpenError = '';
+      } catch (err) {
+        lastOpenError = String(err && err.message || err);
       } finally {
         opening = false;
       }
 
-      finish();
+      if (isCreative(g.ui.screen)) finish();
     }
 
     function closeIfOpen() {
@@ -58165,11 +58481,17 @@ try{
       isUiOpen: () => uiOpen,
       diag: () => {
         const g = game();
+        const sc = g && g.ui && g.ui.screen;
+
         return {
           mode: 'game', god: effectiveGod(), localGod: localGodOn(),
           godBound, uiOpen, state: g && g.state,
           activeTag: (document.activeElement && document.activeElement.tagName) || '',
-          screen: (g && g.ui && g.ui.screen && g.ui.screen.constructor && g.ui.screen.constructor.name) || ''
+          screen: (sc && sc.constructor && sc.constructor.name) || '',
+          creativeKind: sc && isCreative(sc) ? (sc.__erosCreativeInv ? 'eros' : 'native') : lastCreativeKind,
+          nativeCreativeScreen: Boolean(creativeClass()),
+          itemCount: safeItems() ? Object.keys(safeItems()).length : 0,
+          lastOpenError
         };
       }
     };
