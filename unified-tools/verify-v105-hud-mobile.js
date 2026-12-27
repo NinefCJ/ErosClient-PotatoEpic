@@ -102,9 +102,9 @@ const tmp = path.join(ROOT, '.work', 'audit-v105.json');
 cp.execFileSync(process.execPath, [path.join(ROOT, 'unified-tools', 'audit-modules-runtime.js'), '--json', tmp], { stdio: 'ignore' });
 const audit = JSON.parse(fs.readFileSync(tmp, 'utf8'));
 const onNames = audit.rows.filter((r) => r.defaultOn).map((r) => r.name).sort();
-const expectedOn = ['ACShield', 'Anti-CheatDetecter', 'Arraylist', 'CustomServer', 'Friends', 'FxQuality', 'Interface', 'Teams'];
-ok('默认开启 8 项均为核心引擎/列表', JSON.stringify(onNames) === JSON.stringify(expectedOn), onNames.join(', '));
-for (const n of ['Watermark', 'MusicPlayer', 'DynamicIsland', 'Notifications', 'ToggleSounds']) {
+const expectedOn = ['ACShield', 'Anti-CheatDetecter', 'Arraylist', 'CustomServer', 'Friends', 'FxQuality', 'Interface', 'Teams', 'Watermark'];
+ok('默认开启 9 项均为核心引擎/HUD 列表', JSON.stringify(onNames) === JSON.stringify(expectedOn), onNames.join(', '));
+for (const n of ['MusicPlayer', 'DynamicIsland', 'Notifications', 'ToggleSounds']) {
   const row = audit.rows.find((r) => r.name === n);
   ok(n + ' 已注册且默认关闭', !!row && !row.defaultOn);
 }

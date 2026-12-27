@@ -34836,7 +34836,7 @@ register({
   ],
   renderOrder:2,
   onRender:drawWatermark,
-  defaultOn:false,
+  defaultOn:true,
   onEnable(){}
 });
 }catch(_e){try{window.__SX_FAIL.push('modules/Visual/Watermark.js')}catch(_){};__SX_ERRS.push('SEG@modules/Visual/Watermark.js: '+(_e&&_e.message));}

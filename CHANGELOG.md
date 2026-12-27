@@ -31,6 +31,7 @@
 - 修复默认 `Fatality` 主题 ClickGUI 滑不动：统一 `__scrollDispatch(delta, s)` 符号约定，补齐 Fatality/Rise/NextGen 拖动滚动与 NextGen 独立滚动出口。
 - `.gitattributes` 将 `dist/**` 与 `ErosClient-v*.user.js` 标记为 `binary`，防止换行符转换破坏与 Release 的 SHA256 一致性。
 - 创背 `CreativeInv` 结构性修复：离线游戏样本仅保留 `typeof CreativeScreen` 引用与 `CREATIVE_TABS` 注册残留、并无 `CreativeScreen` 类定义，且 `Game.prototype.setMode` 在枪战页把 `creative` 强制打回 `survival`、`UI.prototype.open` 会降级 `CreativeScreen`，导致此前依赖原生类的创背始终打不开；现新增继承游戏原生 `ContainerScreen` 的 `ErosCreativeScreen`：复用 `drawSlots / takeOutput / quickMove / key` 与 `slot.creative` 无限取物语义，45 个创造槽标记 `creative:true, output:true`，配合原生 `addPlayerSlots` 的 36 个玩家槽；支持分类标签、滚轮翻页、左键取满栈 / 右键取 1 / Shift+左键填满背包 / 数字键取到热键栏，缺 `ContainerScreen` 时回退 Canvas 自绘版，`diag()` 暴露 `nativeCreativeScreen / containerScreenReady / creativeKind / itemCount / lastOpenError`。
+- Arraylist 与 Watermark 默认打开：`Watermark` 恢复 `defaultOn:true`（仍受 `__erosHudInGame` 大厅门控，仅对局显示），默认开启核心模块 8 → 9 项；`verify-v105-hud-mobile.js` 同步更新断言。
 - 一键验证基线扩至 50 个脚本，全量 0 FAIL，`doctor` OK；运行时模块 216 项，0 无执行体、0 段加载异常。
 
 ---
