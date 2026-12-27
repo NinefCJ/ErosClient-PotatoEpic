@@ -2938,8 +2938,8 @@ function sevenGlow(width){
 }
 
 function drawWatermark(dt){
-  /* 大厅不显示：遵循模块自己的 Only In Game 开关 */
-  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('Watermark',true)) return;
+  /* 大厅同样显示：Only In Game 默认关，用户可在设置里开回仅对局显示 */
+  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('Watermark',false)) return;
   ctx.save(); ctx.scale(K,K);
   const wm=getMod('Watermark');
   wm.anim=clamp(animate(wm.on?1:0,wm.anim,dt*10),0,1);
@@ -5953,8 +5953,8 @@ function alMigrateScale(){
 function drawArrayList(dt){
   const cfg=alCfg();
   if(!cfg) return;
-  /* 大厅/心跳过期不画：Only In Game 默认开，用户可在设置里关掉以强制常显 */
-  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('Arraylist',true)) return;
+  /* 大厅同样显示：Only In Game 默认关，用户可在设置里开回仅对局显示 */
+  if(typeof window.__erosHudInGame==='function'&&!window.__erosHudInGame('Arraylist',false)) return;
   for(const m of MODS) m.animList=clamp(animate(m.on?1:0,m.animList,dt*12),0,1);
   if(!cfg.on) return;
   alMigrateScale();

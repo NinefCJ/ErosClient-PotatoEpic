@@ -2660,7 +2660,14 @@ S('Fire Interval', 'fireDelay', 0, 0, 500, 10, '两次自动开火的最小间�
         }
 
         seen.add(entry.n);
-        merged.push(entry);
+        const item = Object.assign({}, entry);
+
+        /* ArrayList / Watermark 默认在大厅也显示；用户可按需打开 Only In Game */
+        if (item.n === 'Only In Game' && (def.name === 'Arraylist' || def.name === 'Watermark')) {
+          item.v = false;
+        }
+
+        merged.push(item);
       }
 
       def.settings = merged;

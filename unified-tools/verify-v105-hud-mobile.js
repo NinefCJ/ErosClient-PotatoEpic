@@ -66,13 +66,22 @@ ok('游戏帧推 playing 状态', /playing: Boolean\(g && g\.state === 'play'\)/
 ok('大厅空闲心跳推 playing:false', /gameReady: false, playing: false, fresh: false/.test(game));
 ok('__erosHudInGame 统一门控存在', /window\.__erosHudInGame = function \(modName, fallback\)/.test(core));
 for (const [fn, mod] of [
-  ['drawArrayList', 'Arraylist'], ['drawWatermark', 'Watermark'],
   ['drawMusic', 'MusicPlayer'], ['drawIsland', 'DynamicIsland']
 ]) {
   const re = new RegExp('function ' + fn + '\\([^)]*\\)\\{[\\s\\S]{0,320}__erosHudInGame\\(\\x27' + mod + '\\x27,true\\)');
   ok(fn + ' 接入 Only In Game', re.test(visual));
 }
+for (const [fn, mod] of [
+  ['drawArrayList', 'Arraylist'], ['drawWatermark', 'Watermark']
+]) {
+  const re = new RegExp('function ' + fn + '\\([^)]*\\)\\{[\\s\\S]{0,320}__erosHudInGame\\(\\x27' + mod + '\\x27,false\\)');
+  ok(fn + ' 大厅常显（Only In Game 默认关）', re.test(visual));
+}
 ok('通知模块接入 Only In Game', /const module = getMod\('Notifications'\);[\s\S]{0,220}__erosHudInGame\('Notifications',true\)/.test(visual));
+const settings = C.readSrc('ui/settings.js');
+ok('augment 为 Arraylist/Watermark 注入 Only In Game 默认关',
+  settings.includes("item.n === 'Only In Game' && (def.name === 'Arraylist' || def.name === 'Watermark')")
+  && settings.includes('item.v = false;'));
 
 const gateBlock = sliceBetween(core, '  window.__erosHudInGame = function', '\n  window.addEventListener(\'message\'', '__erosHudInGame');
 if (gateBlock) {
